@@ -760,8 +760,17 @@ NTSTATUS __stdcall NtReadFile(uint32_t handle, uint32_t event, uint32_t apc_rout
         if (offset >= file->disc_entry.size && length) {
             status = kStatusEndOfFile;
         } else {
-            const ULONGLONG start = GetTickCount64();
+            // Timed with the performance counter (GetTickCount64 moves in steps of 15.6 ms), with the thread's own CPU
+            // time over the read: a read that is slow while the thread ran is the drive or Windows, one where the
+            // thread hardly ran waited to be scheduled (issue 29: reads of 80-200 ms on an NVMe drive in 0.4.2, none
+            // of it waiting for another read).
+            LARGE_INTEGER start, end, frequency;
+            FILETIME created, exited, kernel_before, user_before, kernel_after, user_after;
+            GetThreadTimes(GetCurrentThread(), &created, &exited, &kernel_before, &user_before);
+            QueryPerformanceCounter(&start);
             read = static_cast<uint32_t>(g_disc->read(file->disc_entry, offset, buffer, length));
+            QueryPerformanceCounter(&end);
+            GetThreadTimes(GetCurrentThread(), &created, &exited, &kernel_after, &user_after);
             if (read == 0 && length) {
                 status = kStatusUnsuccessful;
                 // The game goes on with whatever the buffer held, so a damaged or incomplete image shows only as a
@@ -779,10 +788,17 @@ NTSTATUS __stdcall NtReadFile(uint32_t handle, uint32_t event, uint32_t apc_rout
             // asynchronous (an event or an APC), which a disc image answers at once anyway.
             // Of that, how long it waited for another thread's read of the image (the reads take turns): a short read
             // of the music behind a long one of the city is a wait, a slow drive is a read (issue 29).
-            if (const ULONGLONG ms = GetTickCount64() - start; ms >= 20) {
+            QueryPerformanceFrequency(&frequency);
+            const double ms = static_cast<double>(end.QuadPart - start.QuadPart) * 1000.0 / static_cast<double>(frequency.QuadPart);
+            if (ms >= 20) {
+                const auto ticks = [](const FILETIME& t) { return (static_cast<uint64_t>(t.dwHighDateTime) << 32) | t.dwLowDateTime; };
+                const double cpu_ms = static_cast<double>(ticks(kernel_after) + ticks(user_after) - ticks(kernel_before) -
+                                                          ticks(user_before)) / 10000.0;
                 const unsigned long long waited = XdvdfsImage::last_read_wait_us() / 1000;
-                log_line("disc: read of %s took %llu ms, %llu of them waiting for another read (offset %llX, %X bytes%s)",
-                         file->location.xbox_path.c_str(), ms, waited, static_cast<unsigned long long>(offset), length,
+                log_line("disc: read of %s took %.1f ms (thread %lu, priority %d, ran %.1f ms of it), %llu waiting for "
+                         "another read (offset %llX, %X bytes%s)",
+                         file->location.xbox_path.c_str(), ms, GetCurrentThreadId(), GetThreadPriority(GetCurrentThread()),
+                         cpu_ms, waited, static_cast<unsigned long long>(offset), length,
                          event || apc_routine ? ", asked async" : "");
             }
         }

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.3
+
+### Fixed
+
+- **The log's line about the session before** no longer says "froze" after a session that ended normally: it read
+  that session's own line about the one before it.
+
+### Changed
+
+- **Short hitches at the same places of every race** (issue 29) are not gone in 0.4.2 for everyone: the music's
+  reads no longer wait for other reads, yet some still take 80 to 200 ms. A slow read now says in the log how long
+  the read itself took, precisely, which thread made it, at what priority, and how much of that time the thread ran.
+
 ## 0.4.2 (2026-11-28)
 
 ### New
