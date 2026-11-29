@@ -107,6 +107,12 @@ if(WIN32)
         /BASE:0x10000 /FIXED /DYNAMICBASE:NO /LARGEADDRESSAWARE
         /SAFESEH:NO /INCREMENTAL:NO /RELEASE
     )
+    # The pictures and translation the game looks for beside mc3.exe, as the packages have them: without them a build
+    # started from its own folder showed the game's radar with mc3port's HUD, and had no HD HUD nor Português.
+    foreach(folder hud_mc3port hud_redrawn translations)
+        add_custom_command(TARGET mc3 POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/${folder} $<TARGET_FILE_DIR:mc3>/${folder})
+    endforeach()
     add_dependencies(mc3 mc3runtime)
 
     # Tests: ctest --test-dir build/pc-x86 -C Release. They need no game file; disc_real uses MC3_TEST_DISC if set.
