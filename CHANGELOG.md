@@ -10,11 +10,15 @@
   The start of a race now runs at the frame rate's step, and the steps after it are recorded with the replay.
 - **mc3port's HUD chosen while playing** now shows its own radar at once; it needed a restart (the game's radar
   stayed).
+- **Ambient occlusion** (issue 33) no longer leaves grey copies of pedestrians and dark streaks beside lamp posts
+  and benches, nor lines on shutters and at people's feet: an object in front of a wall is no longer taken for a
+  corner, and the shading is smoothed. It is a little lighter overall.
 - **The log's line about the session before** no longer says "froze" after a session that ended normally: it read
   that session's own line about the one before it.
 
 ### Changed
 
+- **Car liveries** are enlarged four times with "Sharp 2D" (twice before): their stripes have smaller steps close up.
 - **Short hitches at the same places of every race** (issue 29) are not gone in 0.4.2 for everyone: the music's
   reads no longer wait for other reads, yet some still take 80 to 200 ms. A slow read now says in the log how long
   the read itself took, precisely, which thread made it, at what priority, and how much of that time the thread ran.
