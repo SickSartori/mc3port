@@ -257,12 +257,18 @@ int g_presents_without = 0;  // presents since the last dial was read
 }  // namespace
 
 // hud_style 0 and 1 and hud_aspect apply at once: read once a frame (hud_settings_refresh), not at every draw.
-// hud_style 2 (the redrawn pictures) still needs a restart: its folder is read when the renderer starts.
+// The style's replacement pictures (hud_mc3port's radar, hud_redrawn) follow it too, at the next frame shown; hud_style
+// 2's narrower side arcs still need a restart (renderer_game.cpp).
 std::atomic<int> g_live_hud_style{-1};
 std::atomic<bool> g_live_hud_aspect{false};
 
+const char* hud_replacement_folder(int style) { return style == 2 ? "hud_redrawn" : style == 1 ? "hud_mc3port" : ""; }
+
 void hud_settings_refresh() {
-    g_live_hud_style = static_cast<int>(setting("hud_style"));
+    const int style = static_cast<int>(setting("hud_style"));
+    static std::atomic<int> folder_style{static_cast<int>(setting_at_start("hud_style"))};  // nv2a.cpp set its folder
+    if (folder_style.exchange(style) != style) renderer_replacement_folder(hud_replacement_folder(style));
+    g_live_hud_style = style;
     g_live_hud_aspect = setting("hud_aspect") != 0;
 }
 

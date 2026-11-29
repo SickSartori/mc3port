@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- **mc3port's HUD chosen while playing** now shows its own radar at once; it needed a restart (the game's radar
+  stayed).
 - **The log's line about the session before** no longer says "froze" after a session that ended normally: it read
   that session's own line about the one before it.
 
