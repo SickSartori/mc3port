@@ -136,15 +136,26 @@ uint32_t* const g_fixed_mode = reinterpret_cast<uint32_t*>(0x534770);
 
 std::atomic<float> g_frame_period{0};  // seconds between the game's shown frames; 0 until measured
 
+// Also from the GPU thread (time_frame_shown), at any moment of the game's frame: only the fixed step, which the time
+// manager reads once a frame (and a replay records, replay_fixed_step). The steps a second the game's physics read
+// (0x4B2D50) are set from that step by the time manager itself, on the game's thread (0x20BA1F): written from here,
+// in the middle of a frame, a race and its replay could read them at other frames (issue 30).
 void use_fixed_step(float step) {
     *g_fixed_step = step;
-    *g_steps_per_second = 1.0f / step;
     static float logged = 0;  // only clear changes (the step follows the frame rate)
     if (step > logged * 1.2f || step < logged / 1.2f) {
         log_line("time: fixed frame step %.4f s", step);
         logged = step;
     }
 }
+
+// From a race's start (the race's state 2, a new race or its replay) to the moment it goes (state 3, half a second of
+// the countdown later) the fixed step is the frame rate's: 1/30, 1/60 or 1/120 s. Measured there, it took the pace of
+// the loading screen's last frames in a new race (2/60 or 3/120 s) and not in its replay, which starts from the race
+// already loaded: the car settled otherwise on its wheels, and the replay, checked against the race every 30 frames,
+// ended at once (issue 30). time_frame_shown leaves the step alone in between and measures afresh after it.
+std::atomic<bool> g_race_starting{false};
+float nominal_step() { return 1.0f / std::clamp(setting_at_start("frame_rate"), 30.0f, 120.0f); }
 
 void __cdecl set_fixed_step(float rate, uint32_t count) {
     *g_fixed_rate = rate;
@@ -153,6 +164,7 @@ void __cdecl set_fixed_step(float rate, uint32_t count) {
     const float period = g_frame_period;
     use_fixed_step(period > 0 ? period : 1.0f / (static_cast<float>(count) * rate));
     *g_step = *g_fixed_step;
+    *g_steps_per_second = 1.0f / *g_fixed_step;
 }
 // The shortest step and the unit steps are whole multiples of: 1/60 s as on the Xbox, 1/120 s at 120 fps
 // (apply_hle_patches sets it before the game runs).
@@ -187,6 +199,51 @@ __declspec(naked) void quantize_frame_step() {
         mov eax, 0x004B2D70
         movss dword ptr [eax], xmm0
         push 0x0020B776
+        ret
+    }
+}
+
+// A replay is the race played again from its inputs, checked against the car's recorded place every 30 frames
+// (0x2DAC0): any difference ends it ("EndReplay", issue 30). The time manager records the measured step in the
+// replay's stream (0x20E9C0, 2 bytes in 1/65535 s) and reads it back when playing (0x20E2D0), but not the fixed step
+// (0x20B942), constant on the Xbox. Here the fixed step follows the frames shown (time_frame_shown), on another
+// thread: at 60 and 120 fps it changed at other frames in the replay than in the race, and the replay ended within
+// a second or two. The fixed step now goes in the stream too while one is open ([0x534AC4]), read back when it plays
+// ([0x534A9C]), the same 2 bytes as the measured step; with no stream it is used as it is.
+const float kReplayStepScale = 65535.0f;
+__declspec(naked) void replay_fixed_step() {  // replaces "movss xmm0,[4B2D58h]" at 0x20B942, back at 0x20B94A
+    __asm {
+        mov eax, 0x004B2D58
+        movss xmm0, dword ptr [eax]  // the fixed step
+        mov eax, 0x00534AC4
+        cmp dword ptr [eax], 0
+        je done                      // no replay stream open
+        sub esp, 16
+        movups [esp], xmm1           // the game's clock, used after
+        mov eax, 0x00534A9C
+        cmp byte ptr [eax], 0
+        je record
+        mov eax, 0x0020E2D0          // playing: the step as it was recorded
+        call eax
+        jmp decode
+    record:
+        mulss xmm0, kReplayStepScale
+        cvtss2si eax, xmm0
+        push eax                     // kept
+        push eax
+        mov edx, 0x0020E9C0
+        call edx
+        add esp, 4
+        pop eax
+    decode:
+        movzx eax, ax                // both ways the step the stream holds, so that the race and its replay agree
+        cvtsi2ss xmm0, eax
+        mov eax, 0x00448D88          // the game's 1/65535
+        mulss xmm0, dword ptr [eax]
+        movups xmm1, [esp]
+        add esp, 16
+    done:
+        push 0x0020B94A
         ret
     }
 }
@@ -401,6 +458,31 @@ __declspec(naked) void unlock_cache_traced() {  // thiscall (list, notify), ret 
     }
 }
 
+// The race's state (0x1C3B70, thiscall (state), ret 4; called with 2 by 0x273537 for a new race and for its replay):
+// from 2 to the next state the fixed step is the frame rate's (g_race_starting).
+void __stdcall race_state_changed(uint32_t state) {
+    if (state == 2) {
+        g_race_starting = true;
+        g_frame_period = nominal_step();
+        use_fixed_step(g_frame_period);
+    } else {
+        g_race_starting = false;
+    }
+}
+__declspec(naked) void race_state_set() {
+    __asm {
+        pushad
+        push dword ptr [esp + 36]  // the state
+        call race_state_changed
+        popad
+        push esi                   // the 6 bytes the jump covers
+        push edi
+        mov edi, dword ptr [esp + 0Ch]
+        push 0x001C3B76
+        ret
+    }
+}
+
 struct JumpPatch {
     const char* name;
     uint32_t address;
@@ -424,6 +506,10 @@ const JumpPatch kJumpPatches[] = {
     {"time manager fixed step", 0x0020BB00, {0x8B, 0x44, 0x24, 0x08, 0x85}, reinterpret_cast<const void*>(&set_fixed_step)},
     {"time manager round-up", 0x0020B737, {0xF3, 0x0F, 0x10, 0x0D, 0xF0},
      reinterpret_cast<const void*>(&quantize_frame_step)},
+    {"race state, the step at a start", 0x001C3B70, {0x56, 0x57, 0x8B, 0x7C, 0x24, 0x0C},
+     reinterpret_cast<const void*>(&race_state_set)},
+    {"time manager fixed step in replays", 0x0020B942, {0xF3, 0x0F, 0x10, 0x05, 0x58, 0x2D, 0x4B, 0x00},
+     reinterpret_cast<const void*>(&replay_fixed_step)},
     {"D3D kick-off", 0x004163E7, {0x8B, 0x88, 0x10, 0x04, 0x10}, reinterpret_cast<const void*>(&kick_off_without_trap)},
     {"D3D read of GET", 0x00416260, {0x8B, 0x81, 0x20, 0x1C, 0x00}, reinterpret_cast<const void*>(&read_get_without_trap)},
 };
@@ -479,6 +565,10 @@ void time_frame_shown(uint32_t vblanks) {
     static uint32_t recent[8] = {};
     static uint32_t shown = 0;
     scale_field_of_view();  // the in-game menu changes it while playing
+    if (g_race_starting) {
+        shown = 0;  // the frames of the start forgotten, measured afresh after it
+        return;
+    }
     recent[shown++ % 8] = std::min<uint32_t>(vblanks, 8);
     if (shown < 8) return;
     uint32_t total = 0;
@@ -496,6 +586,7 @@ void time_frame_shown(uint32_t vblanks) {
     static float sixtieths = 0;
     sixtieths = step_sixtieths(sixtieths, average * step_rate());  // in 1/120 s at 120 fps
     const float period = std::max(sixtieths / step_rate(), floor);
+    if (g_race_starting) return;  // a start began while this was measured
     g_frame_period = period;
     if (*g_fixed_mode == 1) use_fixed_step(period);
 }

@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- **Replays at 60 and 120 fps** (issue 30) no longer stop after a second or two. The game replays a race by playing
+  it again from the same inputs and ends the replay at the first difference from the race; at 60 and 120 fps the
+  race's start and its frame steps followed the loading screen and the frames shown, which the replay did not repeat.
+  The start of a race now runs at the frame rate's step, and the steps after it are recorded with the replay.
 - **mc3port's HUD chosen while playing** now shows its own radar at once; it needed a restart (the game's radar
   stayed).
 - **The log's line about the session before** no longer says "froze" after a session that ended normally: it read
