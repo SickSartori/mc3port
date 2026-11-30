@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "pc/hud.h"
+#include "pc/input_hle.h"
 #include "pc/log.h"
 #include "pc/renderer_d3d11.h"
 #include "pc/settings.h"
@@ -94,7 +95,9 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     // screen effect: narrowing half of it doubled letters ("Unwrittten").
     // Only while driving (the radar shows): the credits scroll their lines up through the same band over the menus' 3D
     // city, and each line was squeezed and let go as it passed.
-    const bool letter = now - g_radar_seen < 1000 && texture != 0 && top >= 0.72f * height &&
+    // The camera before a race shows the title with no radar yet (issue 34): there the game is past a loading screen
+    // and not back in a menu, which the credits are.
+    const bool letter = (now - g_radar_seen < 1000 || input_in_world()) && texture != 0 && top >= 0.72f * height &&
                         bottom <= 0.835f * height && bottom - top <= 0.045f * height && right - left < width / 4;
     // The longest lines start over the radar's ring, where letters and the ring's icons share the place ("di B...ig
     // Tymers", "d...i Baby"): what tells them apart is the font's pages, which the radar never uses. A letter on a page

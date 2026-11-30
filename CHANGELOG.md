@@ -11,6 +11,8 @@
 
 ### Fixed
 
+- **The song's title keeps its shape in the camera before a race** (issue 34): there it was drawn a third too wide,
+  as the radar that tells mc3port a race is on is not up yet.
 - **Replays at 60 and 120 fps** (issue 30) no longer stop after a second or two. The game replays a race by playing
   it again from the same inputs and ends the replay at the first difference from the race; at 60 and 120 fps the
   race's start and its frame steps followed the loading screen and the frames shown, which the replay did not repeat.

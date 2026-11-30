@@ -18,6 +18,9 @@ void install_input_hle(const Xbe& xbe);
 
 // For "@<file>" entries of MC3_INPUT_SCRIPT (times relative to the game opening a file).
 void input_note_file_opened(const std::string& path);
+// Past a loading screen and not back in a menu (its background's file): in the city or a race, the camera before a
+// race too, when no HUD is up yet.
+bool input_in_world();
 
 // Watches the controllers' Back+Start (the in-game menu) from every frame the port shows, so a tap counts whatever
 // the game's own polling pace.

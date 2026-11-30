@@ -375,6 +375,7 @@ bool read_host(uint32_t index, XboxGamepad& pad) {
     return true;
 }
 
+std::atomic<bool> g_in_world{false};  // input_in_world
 bool g_in_garage = false;  // pace_directions (direction_pace.h) applies only there
 DirectionPace g_pace[kPorts];
 
@@ -521,6 +522,8 @@ const Redirect kRedirects[] = {
 
 }  // namespace
 
+bool input_in_world() { return g_in_world; }
+
 void input_note_file_opened(const std::string& path) {
     std::string lower = path;
     for (char& c : lower) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
@@ -534,6 +537,8 @@ void input_note_file_opened(const std::string& path) {
         g_in_garage = false;
         log_line("input: out of the garage");
     }
+    if (lower.find("flash\loadscreen") != std::string::npos) g_in_world = true;
+    if (lower.find("flash\bg_") != std::string::npos) g_in_world = false;
     const ULONGLONG now = GetTickCount64() - g_start_ms;
     for (auto& [name, times] : g_events) {
         if (lower.find(name) != std::string::npos) times.push_back(now);
