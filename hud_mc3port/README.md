@@ -7,3 +7,6 @@ texture each replaces.
 - The radar (`4177E4BEB6F9DB13.png`): a dark band with a thin line in the HUD's colour and the N in a disc, like the
   port's dials. The game draws the map, the opponents and the checkpoints on it, so they keep their places.
 - Made with `draw_radar_mc3port.py` (sick-xport, `tools/saves`) from the game's texture.
+- The Xbox's White and Black buttons (`FF5D5A73F5BFD123.png`, `BCF413672238F826.png`; Change colour in the
+  dealership and the game's hints) as today's LB and RB bumpers, light and dark like the originals. Made with
+  `draw_buttons.py` (sick-xport, `tools/saves`); the same two are in `hud_redrawn`.

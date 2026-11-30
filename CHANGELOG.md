@@ -2,6 +2,12 @@
 
 ## 0.4.3
 
+### Improved
+
+- **LB and RB instead of White and Black**: the game showed the original Xbox's round White and Black buttons (Change
+  colour in the dealership, its hints), which are LB and RB on today's controllers; with the HUD mc3port or HD they
+  are drawn as LB and RB bumpers. The game's own HUD keeps the original pictures.
+
 ### Fixed
 
 - **Replays at 60 and 120 fps** (issue 30) no longer stop after a second or two. The game replays a race by playing
