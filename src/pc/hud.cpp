@@ -583,6 +583,8 @@ float draw_small_caps(ImDrawList* list, ImFont* font, float size, float centre_x
             }
         }
         list->AddText(font, run_size, at, gold, run.text.c_str());
+        // Michroma has one weight: written again a little to the right, it reads as the game's bold letters.
+        list->AddText(font, run_size, ImVec2(at.x + run_size / 22, at.y), gold, run.text.c_str());
         x += font->CalcTextSizeA(run_size, FLT_MAX, 0, run.text.c_str()).x;
     }
     return width;
@@ -608,7 +610,7 @@ void draw_song_title(ImDrawList* list, const HudFonts& fonts, const ShownPicture
         const float size = pic.window_height * 0.034f, centre_x = pic.window_left + pic.window_width / 2;
         const std::string first = text.substr(0, line_end);
         const std::string second = line_end == std::string::npos ? "" : text.substr(line_end + 1);
-        const float top = pic.window_top + pic.window_height * 0.74f, pitch = pic.window_height * 0.05f;
+        const float top = pic.window_top + pic.window_height * 0.80f, pitch = pic.window_height * 0.042f;
         // A soft dark plate behind, for the contrast the game's letters lacked over a bright car or road.
         const float width = std::max(draw_small_caps(nullptr, fonts.title, size, 0, 0, first, fade),
                                      draw_small_caps(nullptr, fonts.title, size, 0, 0, second, fade)) + size * 1.6f;
