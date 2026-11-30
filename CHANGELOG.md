@@ -16,6 +16,8 @@
 - **No grid over the glow of lamps, signs and headlights above 1x** (issue 32): the game blurs its glow with samples
   one of its own pixels apart, which left a comb of fine lines at a higher internal resolution; mc3port blurs it once
   more at the game's size before it is added to the picture.
+- **The car in the garage turns by dragging the mouse**: hold the left button and drag. On a keyboard it turned with
+  J and L only, far from the other keys; those and a controller's right stick work as before.
 - **Shorter credits in the launcher**: the translation, Dear ImGui, SDL and the music. The fonts' licences stay in
   `docs\licenses` and in THIRD_PARTY.md.
 - **LB and RB instead of White and Black**: the game showed the original Xbox's round White and Black buttons (Change

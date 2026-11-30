@@ -24,6 +24,7 @@
 #include "pc/keyboard_bindings.h"
 #include "pc/launcher_ui.h"
 #include "pc/log.h"
+#include "pc/mouse_stick.h"
 #include "pc/settings.h"
 
 namespace xport::pc {
@@ -447,6 +448,38 @@ void __stdcall XInputClose(uint32_t handle) {
     if (Port* port = port_of(handle)) port->open = false;
 }
 
+// In the garage the car turns with the right stick: on a keyboard J and L, far from the other keys (asked for, 30 Nov
+// 2026). There, dragging the mouse with its left button held turns the car too: the cursor's movement becomes the
+// stick's deflection, by its speed, so the same at any frame rate (mouse_stick.h, as sm2port's mouse look). The keys
+// and a controller's stick keep working; the drag adds to them.
+// shortcut: the drag also works with mc3port's own menu open over the garage; test for it if that bothers.
+void garage_mouse_drag(XboxGamepad& pad) {
+    static POINT last{};
+    static LARGE_INTEGER then{};
+    static bool dragging = false;
+    static float carry_x = 0, carry_y = 0;
+    const bool held = game_has_focus() && (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+    POINT at{};
+    LARGE_INTEGER now, frequency;
+    GetCursorPos(&at);
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&frequency);
+    if (held && dragging) {
+        const float seconds = std::clamp(static_cast<float>(now.QuadPart - then.QuadPart) / frequency.QuadPart, 0.004f, 0.1f);
+        const float gain = 32767.0f / (500.0f * seconds);  // full tilt at 500 pixels a second
+        const int dx = at.x - last.x, dy = at.y - last.y;
+        pad.thumb_rx = mouse_to_stick(pad.thumb_rx, dx * gain, carry_x);
+        pad.thumb_ry = mouse_to_stick(pad.thumb_ry, -dy * gain, carry_y);
+        if (dx) pad.thumb_rx = mouse_skip_dead_zone(pad.thumb_rx, 0.25f);  // a guess at the garage's dead zone
+        if (dy) pad.thumb_ry = mouse_skip_dead_zone(pad.thumb_ry, 0.25f);
+    } else {
+        carry_x = carry_y = 0;
+    }
+    dragging = held;
+    last = at;
+    then = now;
+}
+
 uint32_t __stdcall XInputGetState(uint32_t handle, XboxInputState* state) {
     std::lock_guard<std::mutex> lock(g_mutex);
     Port* port = port_of(handle);
@@ -459,6 +492,7 @@ uint32_t __stdcall XInputGetState(uint32_t handle, XboxInputState* state) {
         pad.buttons = combo_filter(port->index, pad.buttons, now);
     }
     if (g_in_garage) pace_garage_directions(port->index, pad);
+    if (g_in_garage && port->index == 0) garage_mouse_drag(pad);
     if (std::memcmp(&pad, &port->last, sizeof(pad)) != 0) {
         port->last = pad;
         ++port->packet_number;
