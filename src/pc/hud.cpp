@@ -551,7 +551,7 @@ ULONGLONG g_song_at = 0;
 
 // One line as the game writes its title: small capitals (a lower-case letter is a smaller capital), gold with a dark
 // edge, centred on centre_x. Letters outside ASCII are drawn as they are, at the smaller size. Returns the line's
-// width; with no list it only measures.
+// width.
 float draw_small_caps(ImDrawList* list, ImFont* font, float size, float centre_x, float top, const std::string& text,
                      float fade) {
     struct Run {
@@ -568,24 +568,35 @@ float draw_small_caps(ImDrawList* list, ImFont* font, float size, float centre_x
     const float small_size = size * 0.78f;
     float width = 0;
     for (const Run& run : runs) width += font->CalcTextSizeA(run.low ? small_size : size, FLT_MAX, 0, run.text.c_str()).x;
-    if (!list) return width;
     const ImU32 gold = IM_COL32(232, 176, 84, static_cast<int>(255 * fade));
     const ImU32 edge = IM_COL32(20, 12, 4, static_cast<int>(230 * fade));
     const float e = std::max(1.0f, size / 14);
-    float x = centre_x - width / 2;
-    for (const Run& run : runs) {
-        const float run_size = run.low ? small_size : size;
-        // shortcut: the baseline taken at 0.8 of the size, near enough for Michroma; read the font's ascent if it changes
-        const ImVec2 at(x, top + (size - run_size) * 0.8f);
-        for (int dx = -1; dx <= 1; ++dx) {
-            for (int dy = -1; dy <= 1; ++dy) {
-                if (dx || dy) list->AddText(font, run_size, ImVec2(at.x + dx * e, at.y + dy * e), edge, run.text.c_str());
+    // For contrast over a bright car or road, a soft dark halo around the letters instead of a plate behind them (the
+    // plate was not liked, 30 Nov 2026): a faint wide ring, then the dark edge, then the gold, each over the whole line.
+    const ImU32 halo = IM_COL32(0, 0, 0, static_cast<int>(70 * fade));
+    for (int pass = 0; pass < 3; ++pass) {
+        float x = centre_x - width / 2;
+        for (const Run& run : runs) {
+            const float run_size = run.low ? small_size : size;
+            // shortcut: the baseline taken at 0.8 of the size, near enough for Michroma; read the font's ascent if it changes
+            const ImVec2 at(x, top + (size - run_size) * 0.8f);
+            if (pass < 2) {
+                const float r = pass == 0 ? e * 2.6f : e;
+                for (int dx = -1; dx <= 1; ++dx) {
+                    for (int dy = -1; dy <= 1; ++dy) {
+                        if (dx || dy) {
+                            list->AddText(font, run_size, ImVec2(at.x + dx * r, at.y + dy * r), pass == 0 ? halo : edge,
+                                          run.text.c_str());
+                        }
+                    }
+                }
+            } else {
+                list->AddText(font, run_size, at, gold, run.text.c_str());
+                // Michroma has one weight: written again a little to the right, it reads as the game's bold letters.
+                list->AddText(font, run_size, ImVec2(at.x + run_size / 22, at.y), gold, run.text.c_str());
             }
+            x += font->CalcTextSizeA(run_size, FLT_MAX, 0, run.text.c_str()).x;
         }
-        list->AddText(font, run_size, at, gold, run.text.c_str());
-        // Michroma has one weight: written again a little to the right, it reads as the game's bold letters.
-        list->AddText(font, run_size, ImVec2(at.x + run_size / 22, at.y), gold, run.text.c_str());
-        x += font->CalcTextSizeA(run_size, FLT_MAX, 0, run.text.c_str()).x;
     }
     return width;
 }
@@ -610,13 +621,8 @@ void draw_song_title(ImDrawList* list, const HudFonts& fonts, const ShownPicture
         const float size = pic.window_height * 0.034f, centre_x = pic.window_left + pic.window_width / 2;
         const std::string first = text.substr(0, line_end);
         const std::string second = line_end == std::string::npos ? "" : text.substr(line_end + 1);
-        const float top = pic.window_top + pic.window_height * 0.80f, pitch = pic.window_height * 0.042f;  // its plate ends at 0.89, above the game's rear-view mirror (from 0.91)
-        // A soft dark plate behind, for the contrast the game's letters lacked over a bright car or road.
-        const float width = std::max(draw_small_caps(nullptr, fonts.title, size, 0, 0, first, fade),
-                                     draw_small_caps(nullptr, fonts.title, size, 0, 0, second, fade)) + size * 1.6f;
-        list->AddRectFilled(ImVec2(centre_x - width / 2, top - size * 0.35f),
-                            ImVec2(centre_x + width / 2, top + (second.empty() ? 0 : pitch) + size * 1.4f),
-                            IM_COL32(8, 8, 10, static_cast<int>(140 * fade)), size * 0.4f);
+        // The second line ends at 0.88, above the game's rear-view mirror (from 0.91).
+        const float top = pic.window_top + pic.window_height * 0.80f, pitch = pic.window_height * 0.042f;
         draw_small_caps(list, fonts.title, size, centre_x, top, first, fade);
         if (!second.empty()) draw_small_caps(list, fonts.title, size, centre_x, top + pitch, second, fade);
         return;

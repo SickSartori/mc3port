@@ -7,7 +7,7 @@
 - **The song's title redrawn**: on a song change the title and the artist are drawn by mc3port, sharp at any
   resolution, in place of the game's letters, with every HUD. With mc3port's HUD it is in its style, in a dark band
   low between the radar and the dials; with the game's HUD and the HD one it is written as the game's own (two gold
-  lines in small capitals, in the same place), on a soft dark plate for contrast.
+  lines in small capitals, in the same place), with a soft dark halo for contrast.
 - **The side arcs end above the radar and the dials with the game's HUD too**, as they already did with the HD one,
   instead of running under them; the nitrous's fill now shrinks with its arc.
 - **Shorter credits in the launcher**: the translation, Dear ImGui, SDL and the music. The fonts' licences stay in
