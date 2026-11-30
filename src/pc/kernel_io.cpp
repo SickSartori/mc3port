@@ -30,6 +30,7 @@
 #include "pc/archive_mods.h"
 #include "pc/handles.h"
 #include "pc/kernel_internal.h"
+#include "pc/launcher_ui.h"
 #include "pc/loading_screen.h"
 #include "pc/log.h"
 #include "pc/profile.h"
@@ -694,6 +695,19 @@ NTSTATUS __stdcall NtCreateFile(uint32_t* file_handle, uint32_t desired_access, 
              location->xbox_path.c_str(), disposition, options, static_cast<uint32_t>(status));
     if (status >= 0) input_note_file_opened(location->xbox_path);
     if (status >= 0 && lower(location->xbox_path).find("\\flash\\loadscreen_") != std::string::npos) note_loading_screen();
+    if (status >= 0) {  // the legal screen, until the game opens another screen or a film
+        const std::string path = lower(location->xbox_path);
+        if (path.find("\\flash\\legal") != std::string::npos && path.ends_with("_x.xbck")) {
+            std::vector<uint8_t> bytes(static_cast<size_t>(std::min<uint64_t>(unmodded_size(*file), 1 << 20)));
+            bytes.resize(read_unmodded(*file, 0, bytes.data(), bytes.size()));
+            legal_screen_opened(bytes.data(), bytes.size());
+        } else if (path.ends_with("\\video\\mc3intro.bik") && setting("skip_intro") != 0) {
+            legal_screen_covers_intro();
+            legal_screen_closed();
+        } else if (path.find("\\flash\\") != std::string::npos || path.find("\\video\\") != std::string::npos) {
+            legal_screen_closed();
+        }
+    }
     complete(io_status, status, information);
     if (status < 0) return status;
     if (location->device == Device::Disc) {

@@ -120,6 +120,7 @@ struct Texts {
         *profile_quality, *profile_balanced, *profile_performance;
     const char *rumble, *rumble_sub;
     const char *gamma, *gamma_sub, *brightness, *brightness_sub;
+    const char *port_legal, *port_credits;  // mc3port's notices on the legal screen (draw_legal_screen)
 };
 
 const Texts kEnglish = {
@@ -227,6 +228,10 @@ const Texts kEnglish = {
     "Controller rumble", "How strongly the controllers rumble: 100% is the game's own, 0 turns it off",
     "Gamma", "The 3D scene only, with the modern effects on or off: more is lighter", "Brightness",
     "The 3D scene only: more lifts the dark parts, less darkens it",
+    "mc3port is an unofficial PC port by SickSartori. It is not affiliated with, endorsed by or sponsored by Rockstar "
+    "Games, Take-Two Interactive or Microsoft. It contains no game files: you need your own copy of the game.",
+    "Built with Dear ImGui (MIT) and SDL (zlib); fonts Barlow and Michroma (SIL Open Font License); launcher music made "
+    "with ElevenLabs Music.",
 };
 
 const Texts kItalian = {
@@ -340,6 +345,11 @@ const Texts kItalian = {
     "Vibrazione del controller", "Quanto vibrano i controller: 100% \xC3\xA8 quella del gioco, 0 la spegne",
     "Gamma", "Solo la scena 3D, con gli effetti moderni accesi o spenti: di pi\xC3\xB9 \xC3\xA8 pi\xC3\xB9 chiaro", "Luminosit\xC3\xA0",
     "Solo la scena 3D: di pi\xC3\xB9 schiarisce le parti scure, di meno scurisce",
+    "mc3port \xC3\xA8 un port per PC non ufficiale di SickSartori. Non \xC3\xA8 affiliato a Rockstar Games, Take-Two "
+    "Interactive o Microsoft, n\xC3\xA9 approvato o sponsorizzato da loro. Non contiene file del gioco: serve la propria "
+    "copia del gioco.",
+    "Realizzato con Dear ImGui (MIT) e SDL (zlib); caratteri Barlow e Michroma (SIL Open Font License); musica del "
+    "launcher creata con ElevenLabs Music.",
 };
 
 // Portuguese (Brazil). The game itself has no Portuguese: its own menus stay in English, and are named so here.
@@ -449,6 +459,11 @@ const Texts kPortuguese = {
     "Vibração do controle", "O quanto os controles vibram: 100% é a do próprio jogo, 0 desliga",
     "Gama", "Só a cena 3D, com os efeitos modernos ligados ou desligados: mais é mais claro", "Brilho",
     "Só a cena 3D: mais clareia as partes escuras, menos escurece",
+    "mc3port é um port não oficial para PC feito por SickSartori. Não é afiliado, endossado nem patrocinado pela Rockstar "
+    "Games, pela Take-Two Interactive ou pela Microsoft. Não contém arquivos do jogo: você precisa da sua própria cópia "
+    "do jogo.",
+    "Feito com Dear ImGui (MIT) e SDL (zlib); fontes Barlow e Michroma (SIL Open Font License); música do launcher "
+    "criada com ElevenLabs Music.",
 };
 
 const Texts kSpanish = {
@@ -557,6 +572,11 @@ const Texts kSpanish = {
     "Vibración del mando", "Cuánto vibran los mandos: 100% es la del propio juego, 0 la apaga",
     "Gamma", "Solo la escena 3D, con los efectos modernos activados o no: más es más claro", "Brillo",
     "Solo la escena 3D: más aclara las partes oscuras, menos oscurece",
+    "mc3port es un port no oficial para PC hecho por SickSartori. No está afiliado a Rockstar Games, Take-Two "
+    "Interactive ni Microsoft, ni cuenta con su aprobación o patrocinio. No contiene archivos del juego: necesitas tu "
+    "propia copia del juego.",
+    "Hecho con Dear ImGui (MIT) y SDL (zlib); fuentes Barlow y Michroma (SIL Open Font License); música del launcher "
+    "creada con ElevenLabs Music.",
 };
 
 // The launcher's language: Windows', or MC3_LAUNCHER_LANGUAGE=en|it|pt|es for test screenshots.
@@ -1315,6 +1335,7 @@ private:
     void page_music();
     void page_loading_music();
     void refresh_loading_music_cache();
+    void draw_legal_screen(float alpha);
     // The file dialog makes the game window its owner, which needs the window thread: never while g_ui_mutex is
     // held (that thread waits for it in window_hook). Clicks only ask for it; run() opens it between frames.
     void choose_disc() { choose_disc_requested_ = true; }
@@ -4513,6 +4534,220 @@ void Launcher::frame_in_game(float now) {
     leave_page_on_left();
 }
 
+// --- the legal screen: mc3port's own over the game's, with the game's notices read from the game's file ---
+
+// flash\legal_<language>_x.xbck keeps its text as Flash static text: 16-bit fields with a tag each (1 font and
+// height, 2 colour, 3 y, 4 x, 5 a run of glyphs: its length, then glyph and advance for each), x and y in twentieths
+// of a pixel. A font (object 0x0008D7A0 of kind 5, then its glyph count) lists its glyphs' characters in UTF-16, in
+// rising order. Europe's and the USA's discs hold the same files.
+struct LegalScreen {
+    std::mutex mutex;
+    std::vector<std::string> paragraphs;          // the game's notices, UTF-8
+    std::atomic<ULONGLONG> opened{0}, closed{0};  // GetTickCount64 of the game's screen; 0 = not yet
+    std::atomic<ULONGLONG> covered{0};            // of the intro film about to be skipped, black until the legal screen
+} g_legal;
+
+std::vector<std::string> legal_paragraphs(const uint8_t* d, size_t size) {
+    const auto u16 = [&](size_t at) { return static_cast<uint16_t>(d[at] | d[at + 1] << 8); };
+    std::vector<std::vector<uint16_t>> fonts;  // in the file's order
+    static const uint8_t kFont[] = {0xA0, 0xD7, 0x08, 0x00, 0x05};
+    for (size_t at = 0; at + 16 < size; at += 4) {
+        const size_t count = u16(at + 8);
+        if (std::memcmp(d + at, kFont, sizeof(kFont)) != 0 || count < 2) continue;
+        for (size_t table = at + 12; table + count * 2 <= size && table < at + 8192; table += 4) {
+            size_t rising = 0;
+            for (uint16_t last = 0x1F; rising < count; ++rising) {
+                const uint16_t character = u16(table + rising * 2);
+                if (character <= last || character > 0x2122) break;  // up to the trademark sign
+                last = character;
+            }
+            if (rising < count) continue;
+            fonts.emplace_back();
+            for (size_t i = 0; i < count; ++i) fonts.back().push_back(u16(table + i * 2));
+            at = table;
+            break;
+        }
+    }
+    struct Line {
+        int y;
+        std::vector<std::pair<uint16_t, uint16_t>> glyphs;  // font, glyph
+    };
+    std::vector<Line> lines;
+    std::vector<uint16_t> font_ids;
+    for (size_t at = 0; at + 12 < size; at += 2) {
+        if (u16(at) != 2 || d[at + 5] != 0xFF || u16(at + 6) != 1) continue;  // a text starts with its colour and font
+        size_t p = at;
+        uint16_t font = 0;
+        while (p + 6 <= size) {
+            const uint16_t tag = u16(p);
+            if (tag == 1) {
+                font = u16(p + 2);
+                if (std::find(font_ids.begin(), font_ids.end(), font) == font_ids.end()) font_ids.push_back(font);
+                p += 6;
+            } else if (tag == 2) {
+                p += 6;
+            } else if (tag == 3) {
+                lines.push_back({static_cast<int16_t>(u16(p + 2)), {}});
+                p += 4;
+            } else if (tag == 4) {
+                p += 4;
+            } else if (tag == 5 && !lines.empty() && p + 4 + u16(p + 2) * 4u <= size) {
+                for (size_t i = 0, count = u16(p + 2); i < count; ++i) lines.back().glyphs.push_back({font, u16(p + 4 + i * 4)});
+                p += 4 + u16(p + 2) * 4u;
+            } else {
+                break;
+            }
+        }
+        at = p - 2;
+    }
+    std::sort(font_ids.begin(), font_ids.end());  // Flash numbers its objects in the file's order
+    std::vector<std::string> paragraphs;
+    int last_y = 0;
+    for (const Line& line : lines) {
+        std::string text;
+        for (const auto& [font, glyph] : line.glyphs) {
+            const size_t index = std::find(font_ids.begin(), font_ids.end(), font) - font_ids.begin();
+            if (index >= fonts.size() || glyph >= fonts[index].size()) return {};  // not the format read here
+            const uint16_t c = fonts[index][glyph];
+            if (c < 0x80) {
+                text += static_cast<char>(c);
+            } else if (c < 0x800) {
+                text += {static_cast<char>(0xC0 | c >> 6), static_cast<char>(0x80 | (c & 0x3F))};
+            } else {
+                text += {static_cast<char>(0xE0 | c >> 12), static_cast<char>(0x80 | (c >> 6 & 0x3F)), static_cast<char>(0x80 | (c & 0x3F))};
+            }
+        }
+        // The gap the game leaves in "Rockstar Games, the      logo" holds Rockstar's R* sign, a picture.
+        if (const size_t gap = text.find("    "); gap != std::string::npos) {
+            const size_t after = text.find_first_not_of(' ', gap);
+            text.replace(gap, after == std::string::npos ? after : after - gap, " R* ");
+        }
+        if (text.find_first_not_of(' ') == std::string::npos) continue;
+        // Lines are 20 to 22 pixels apart, paragraphs twice that or more.
+        if (paragraphs.empty() || line.y - last_y > 30 * 20) {
+            paragraphs.push_back(text);
+        } else {
+            paragraphs.back() += (paragraphs.back().back() == '-' ? "" : " ") + text;  // "Take-" then "Two"
+        }
+        last_y = line.y;
+    }
+    for (std::string& text : paragraphs) {  // single spaces, none at the ends or before a comma
+        std::string tidy;
+        for (const char c : text) {
+            if (c == ' ' && (tidy.empty() || tidy.back() == ' ')) continue;
+            if (c == ',' && !tidy.empty() && tidy.back() == ' ') tidy.pop_back();
+            tidy += c;
+        }
+        while (!tidy.empty() && tidy.back() == ' ') tidy.pop_back();
+        text = tidy;
+    }
+    const auto holds = [&](const char* word) {
+        return std::any_of(paragraphs.begin(), paragraphs.end(), [&](const std::string& p) { return p.find(word) != std::string::npos; });
+    };
+    if (!holds("Rockstar Games") || !holds("Take") || !holds("Microsoft")) return {};  // not read right: the game's screen stays
+    return paragraphs;
+}
+
+// The game's own legal screen stays up for a while after the next screen's file is opened: mc3port's black stays over
+// it that long (its text fades meanwhile), then fades into the title.
+constexpr float kLegalTail = 0.3f, kLegalFade = 0.5f;  // the game's is gone 0.1 s after (frame dumps)
+
+// Seconds since the game opened the next screen, negative while its legal screen is up.
+float legal_screen_closed_for() {
+    const ULONGLONG opened = g_legal.opened;
+    ULONGLONG closed = g_legal.closed;
+    if (!closed || closed < opened) closed = opened + 30000;  // the game's lasts 7 seconds: never left up for good
+    return (static_cast<float>(GetTickCount64()) - static_cast<float>(closed)) / 1000.0f;
+}
+
+// How opaque mc3port's legal screen is: fully from the moment the game opens its own, so that one is never seen.
+float legal_screen_alpha() {
+    if (!g_legal.opened) return g_legal.covered && GetTickCount64() - g_legal.covered < 3000 ? 1.0f : 0.0f;
+    return std::clamp(1 - (legal_screen_closed_for() - kLegalTail) / kLegalFade, 0.0f, 1.0f);
+}
+
+// The logo, the game's notices, then mc3port's, centred, at a size that fits the window. They come in one after the
+// other, as the launcher's header does: the logo from above, each paragraph rising into place.
+void Launcher::draw_legal_screen(float alpha) {
+    std::vector<std::string> paragraphs;
+    {
+        std::lock_guard<std::mutex> lock(g_legal.mutex);
+        paragraphs = g_legal.paragraphs;
+    }
+    const Texts& t = T();
+    ImDrawList* list = ImGui::GetBackgroundDrawList();
+    const float w = static_cast<float>(width_), h = static_cast<float>(height_);
+    g_alpha = alpha;
+    list->AddRectFilled(ImVec2(0, 0), ImVec2(w, h), fade(IM_COL32(0, 0, 0, 255)));
+    if (!g_legal.opened) {  // only the black over the intro film's first frames
+        g_alpha = 1;
+        return;
+    }
+    const float since = static_cast<float>(GetTickCount64() - g_legal.opened) / 1000.0f;
+    // The background of the game's own legal screen, drawn anew: dark red tiles over the lower two thirds, each glowing
+    // and dimming at its own pace.
+    const float tile = h / 15, glow_in = std::clamp(since / 0.8f, 0.0f, 1.0f);
+    const int columns = static_cast<int>(w / tile / 2) + 1;
+    for (int row = 0; row * tile < h * 0.7f; ++row) {
+        const float y = h * 0.3f + static_cast<float>(row) * tile;
+        const float depth = std::clamp((y - h * 0.3f) / (h * 0.3f), 0.0f, 1.0f);  // out of the black above
+        for (int column = -columns; column < columns; ++column) {
+            const uint32_t seed = static_cast<uint32_t>(column * 73856093) ^ static_cast<uint32_t>(row * 19349663);
+            const float pace = 0.5f + static_cast<float>(seed >> 10 & 255) / 255.0f, phase = static_cast<float>(seed & 1023) / 163.0f;
+            const float glow = (0.25f + 0.75f * (0.5f + 0.5f * std::sin(since * pace + phase))) * depth * glow_in;
+            const float x = w / 2 + static_cast<float>(column) * tile;
+            list->AddRectFilled(ImVec2(x + tile * 0.04f, y + tile * 0.04f), ImVec2(x + tile * 0.96f, y + tile * 0.96f),
+                                fade(IM_COL32(static_cast<int>(12 + 78 * glow), 0, static_cast<int>(3 * glow), 255)));
+        }
+    }
+    g_alpha = alpha * std::clamp(1 - legal_screen_closed_for() / 0.4f, 0.0f, 1.0f);  // the text goes first
+    int entered = 0;
+    const auto enter = [&] { return ease_out((since - 0.12f * static_cast<float>(entered++)) / 0.5f); };
+    // One paragraph, wrapped and each line centred; returns where the next starts.
+    const auto block = [&](float size, const std::string& words, ImU32 colour, float y, bool draw) {
+        const float in = draw ? enter() : 1, rise = size * 0.8f * (1 - in);
+        const float wrap = std::min(w * 0.9f, size * 32);
+        const char *at = words.c_str(), *end = at + words.size();
+        while (at < end) {
+            const char* stop = body_->CalcWordWrapPosition(size, at, end, wrap);
+            if (stop == at) ++stop;  // a word wider than the column
+            if (draw) {
+                const float line = body_->CalcTextSizeA(size, FLT_MAX, 0, at, stop).x;
+                list->AddText(body_, size, ImVec2(std::round((w - line) / 2), std::round(y + rise)), fade(colour, in), at, stop);
+            }
+            y += size * 1.3f;
+            at = stop;
+            while (at < end && *at == ' ') ++at;
+        }
+        return y + size * 0.65f;
+    };
+    const auto page = [&](float size, float y, bool draw) {
+        const float logo_h = std::min(size * 5.5f, w * 0.8f / 4), logo_w = logo_h * 4;  // the logo is 4:1
+        const float in = draw ? enter() : 1, logo_y = y - size * 1.5f * (1 - in);
+        if (draw && logo_) {
+            list->AddImage(ImTextureRef(reinterpret_cast<ImTextureID>(logo_.Get())), ImVec2((w - logo_w) / 2, logo_y),
+                           ImVec2((w + logo_w) / 2, logo_y + logo_h), ImVec2(0, 0), ImVec2(1, 1), fade(IM_COL32_WHITE, in));
+        } else if (draw) {
+            const float name = black_->CalcTextSizeA(logo_h * 0.5f, FLT_MAX, 0, "MIDNIGHT CLUB 3").x;
+            list->AddText(black_, logo_h * 0.5f, ImVec2((w - name) / 2, logo_y + logo_h * 0.25f), fade(kInk, in), "MIDNIGHT CLUB 3");
+        }
+        y += logo_h + size * 1.2f;
+        for (const std::string& words : paragraphs) y = block(size, words, kInk, y, draw);
+        y += size * 0.35f;
+        if (draw) {  // the red rule widens from its middle
+            const float half = size * 2.5f * enter();
+            list->AddRectFilled(ImVec2(w / 2 - half, y), ImVec2(w / 2 + half, y + std::max(2.0f, size * 0.1f)), fade(kRed));
+        }
+        y += size * 1.1f;
+        y = block(size * 0.9f, t.port_legal, kDim, y, draw);
+        return block(size * 0.9f, t.port_credits, kDim, y, draw) - size * 0.9f * 0.65f;
+    };
+    float size = h / 27;
+    for (int i = 0; i < 20 && page(size, 0, false) > h * 0.92f; ++i) size *= 0.94f;
+    page(size, (h - page(size, 0, false)) / 2, true);
+    g_alpha = 1;
+}
+
 constexpr float kMenuHintEnd = 10;  // seconds after the game's first frame
 
 // "F1 · Back+Start: in-game menu" in the top left corner while the game starts, fading in and out.
@@ -4621,7 +4856,8 @@ void Launcher::overlay(ID3D11Device* device, ID3D11DeviceContext* context, ID3D1
     const bool hint_on = now < kMenuHintEnd;  // how to open the menu, for the first seconds of the game
     hud_settings_refresh();  // hud_style 0/1 and hud_aspect changed in the menu apply from this frame
     const bool hud_on = hud_enabled() || hud_song_title_shown();
-    if (!visible_ && !counter_on && !hint_on && !hud_on) return;
+    const float legal_alpha = legal_screen_alpha();
+    if (!visible_ && !counter_on && !hint_on && !hud_on && legal_alpha <= 0) return;
 
     width_ = width;
     height_ = height;
@@ -4635,6 +4871,7 @@ void Launcher::overlay(ID3D11Device* device, ID3D11DeviceContext* context, ID3D1
         poll_gamepads(now);
         ImGui::NewFrame();
         if (hud_on) hud_draw(ImGui::GetBackgroundDrawList(), HudFonts{heading_, body_bold_, game_title_});  // under the menu
+        if (legal_alpha > 0) draw_legal_screen(legal_alpha);
         if (visible_) {
             frame_in_game(now);
         } else {
@@ -4771,6 +5008,29 @@ void start_game_menu(HWND window, const std::filesystem::path& disc_path) {
 
 void game_menu_open() {
     if (g_game_menu) g_game_menu->request_open();
+}
+
+void legal_screen_opened(const uint8_t* file, size_t size) {
+    std::vector<std::string> paragraphs = legal_paragraphs(file, size);
+    log_line("legal screen: %zu paragraphs of the game's notices read%s", paragraphs.size(),
+             paragraphs.empty() ? "; the game's own screen stays" : ", mc3port's screen over the game's");
+    if (paragraphs.empty()) return;
+    for (const std::string& text : paragraphs) log_line("legal screen: %s", text.c_str());
+    std::lock_guard<std::mutex> lock(g_legal.mutex);
+    g_legal.paragraphs = std::move(paragraphs);
+    g_legal.closed = 0;
+    g_legal.opened = GetTickCount64();
+}
+
+void legal_screen_covers_intro() {
+    if (!g_legal.covered) g_legal.covered = GetTickCount64();  // the film at start, not the same one after the title
+}
+
+void legal_screen_closed() {
+    if (!g_legal.opened || g_legal.closed) return;
+    g_legal.closed = GetTickCount64();
+    log_line("legal screen: closed after %.1f s (frame %u)", static_cast<double>(g_legal.closed - g_legal.opened) / 1000.0,
+             nv2a_frames_shown());
 }
 
 }  // namespace xport::pc

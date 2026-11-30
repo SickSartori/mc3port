@@ -23,6 +23,10 @@
 - **Sharp vinyls on the road**: a car's vinyl was sharp in the garage and coarse in the city and the races, where
   the game uses a picture a quarter the size. With Sharp pictures on, mc3port now draws it from the garage's picture
   there too, in the colours you chose; scratches stay as the game draws them.
+- **The legal screen drawn by mc3port**: the logo, the game's own notices (read from your disc, in the game's
+  language) and mc3port's, laid out to fit any window, over red tiles like the game's. It lasts as long as the game's
+  screen did. After the demo film the game's text ran over the logo: that is gone, and so is the half second of the
+  intro film seen at start with "skip the films" on.
 - **A new icon**, "MC3" over "PC Port" in the style of mc3port's logo, for the program, its window, the installer and
   the Linux menu.
 - **Shorter credits in the launcher**: the translation, Dear ImGui, SDL and the music. The fonts' licences stay in
