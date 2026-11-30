@@ -134,7 +134,8 @@ void translation_prepare(const XdvdfsImage& disc) {
         const std::wstring text =
             L"The Portuguese (Brazil) translation could not be prepared, so the game starts in English.\n\n" +
             std::wstring(why.begin(), why.end());
-        MessageBoxW(nullptr, text.c_str(), L"mc3port", MB_ICONWARNING | MB_OK);
+        // MC3_NO_DIALOG: automated runs go on in English without waiting for a click.
+        if (!GetEnvironmentVariableW(L"MC3_NO_DIALOG", nullptr, 0)) MessageBoxW(nullptr, text.c_str(), L"mc3port", MB_ICONWARNING | MB_OK);
     };
     std::ifstream in(patch_path, std::ios::binary);
     const std::vector<uint8_t> patch((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
