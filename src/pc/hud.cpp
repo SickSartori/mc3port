@@ -610,7 +610,7 @@ void draw_song_title(ImDrawList* list, const HudFonts& fonts, const ShownPicture
         const float size = pic.window_height * 0.034f, centre_x = pic.window_left + pic.window_width / 2;
         const std::string first = text.substr(0, line_end);
         const std::string second = line_end == std::string::npos ? "" : text.substr(line_end + 1);
-        const float top = pic.window_top + pic.window_height * 0.80f, pitch = pic.window_height * 0.042f;
+        const float top = pic.window_top + pic.window_height * 0.80f, pitch = pic.window_height * 0.042f;  // its plate ends at 0.89, above the game's rear-view mirror (from 0.91)
         // A soft dark plate behind, for the contrast the game's letters lacked over a bright car or road.
         const float width = std::max(draw_small_caps(nullptr, fonts.title, size, 0, 0, first, fade),
                                      draw_small_caps(nullptr, fonts.title, size, 0, 0, second, fade)) + size * 1.6f;
@@ -629,7 +629,7 @@ void draw_song_title(ImDrawList* list, const HudFonts& fonts, const ShownPicture
     const ImVec2 rest_extent = rest.empty() ? ImVec2(0, 0) : fonts.labels->CalcTextSizeA(rest_size, FLT_MAX, 0, rest.c_str());
     const float width = std::max(song_extent.x, rest_extent.x) + 44 * s;
     const float height = song_extent.y + rest_extent.y + (rest.empty() ? 14 : 18) * s;
-    const ImVec2 centre(pic.window_left + pic.window_width / 2, pic.window_top + pic.window_height * 0.9f);  // low, clear of the car
+    const ImVec2 centre(pic.window_left + pic.window_width / 2, pic.window_top + pic.window_height * 0.855f);  // low, clear of the car, above the game's rear-view mirror (from 0.91)
     const ImVec2 a(centre.x - width / 2, centre.y - height / 2), b(centre.x + width / 2, centre.y + height / 2);
     const auto faded = [fade](ImU32 c) {
         const ImU32 alpha = static_cast<ImU32>((c >> IM_COL32_A_SHIFT & 0xFF) * fade);
