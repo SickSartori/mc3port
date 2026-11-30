@@ -120,8 +120,6 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
         n.anchor = radar ? 0 : dial ? width : width / 2;
         n.factor = narrow;
     }
-    // With mc3port's HUD the title is drawn by the port in its own style (hud.cpp): the game's letters are left out.
-    if (song_title && hud_draws_song_title()) n.factor = 0, n.anchor = 0;
     if (g_debug_hud < 0) {
         char value[16] = {};
         g_debug_hud = GetEnvironmentVariableA("MC3_DEBUG_HUD", value, sizeof(value)) ? std::atoi(value) : 0;

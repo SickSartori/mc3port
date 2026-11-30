@@ -50,7 +50,7 @@ struct HudFonts {
 void hud_draw(ImDrawList* list, const HudFonts& fonts);
 // The game set the song's title it shows on a song change (its text, UTF-8): mc3port's HUD draws it in its own style.
 void hud_song_title(const char* text);
-// mc3port's HUD is on and draws the title itself: the game's letters are left out (renderer_game.cpp).
-bool hud_draws_song_title();
+// A title is on screen now: hud_draw is needed with the game's HUDs too.
+bool hud_song_title_shown();
 
 }  // namespace xport::pc

@@ -4,8 +4,8 @@
 
 ### Improved
 
-- **The song's title in mc3port's HUD**: on a song change the title and the artist are drawn by mc3port, sharp at
-  any resolution, in a dark band low between the radar and the dials, in place of the game's letters.
+- **The song's title redrawn**: on a song change the title and the artist are drawn by mc3port, sharp at any
+  resolution, in a dark band low between the radar and the dials, in place of the game's letters, with every HUD.
 - **LB and RB instead of White and Black**: the game showed the original Xbox's round White and Black buttons (Change
   colour in the dealership, its hints), which are LB and RB on today's controllers; with the HUD mc3port or HD they
   are drawn as LB and RB bumpers. The controls page (Options) shows the triggers as LT and RT instead of the game's
@@ -13,8 +13,8 @@
 
 ### Fixed
 
-- **The song's title keeps its shape in the camera before a race** (issue 34): there it was drawn a third too wide,
-  as the radar that tells mc3port a race is on is not up yet.
+- **The song's title is no longer stretched in the camera before a race** (issue 34), nor are its brackets pushed
+  away from the words ("(feat. ...)"): the title is now drawn by mc3port (see above).
 - **Replays at 60 and 120 fps** (issue 30) no longer stop after a second or two. The game replays a race by playing
   it again from the same inputs and ends the replay at the first difference from the race; at 60 and 120 fps the
   race's start and its frame steps followed the loading screen and the frames shown, which the replay did not repeat.

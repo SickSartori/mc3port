@@ -493,9 +493,12 @@ struct JumpPatch {
 
 // The song's title on a song change: the function at 0x1BDF0 looks the song's text up (or takes a custom soundtrack's
 // name) and gives it to the HUD's message 0x18 with "call 0xB4B10" at 0x1BEDC (ecx = the HUD's messages, then 0x18
-// and the text, UTF-16, on the stack). mc3port's HUD takes the text there to draw it itself; the game goes on as
-// before. The same bytes in the European and the USA executables. (With the pause menu up the text goes to 0x144220
-// instead, the Flash variable "musicTrack": not taken.)
+// and the text, UTF-16, on the stack). mc3port takes the text there to draw it itself, with any HUD (hud.cpp), and
+// gives the game an empty one: its own letters are 4:3 wide in 16:9 and narrowing them on screen kept missing some
+// (brackets, the camera before a race, issue 34). The same bytes in the European and the USA executables. (With the
+// pause menu up the text goes to 0x144220 instead, the Flash variable "musicTrack": not taken.)
+const wchar_t kNoTitle[1] = {};
+
 void __cdecl song_title_set(const wchar_t* text) {
     char utf8[512] = {};
     if (text) WideCharToMultiByte(CP_UTF8, 0, text, -1, utf8, sizeof(utf8) - 1, nullptr, nullptr);
@@ -509,6 +512,7 @@ __declspec(naked) void song_title_hook() {
         call song_title_set
         add esp, 4
         popad
+        mov dword ptr [esp + 4], offset kNoTitle
         push 0x0001BEE1  // as the call did: its return address, then the function
         push 0x000B4B10
         ret
@@ -516,7 +520,7 @@ __declspec(naked) void song_title_hook() {
 }
 
 const JumpPatch kJumpPatches[] = {
-    {"Song title for mc3port's HUD", 0x0001BEDC, {0xE8, 0x2F, 0x8C, 0x09, 0x00},
+    {"Song title drawn by mc3port",0x0001BEDC, {0xE8, 0x2F, 0x8C, 0x09, 0x00},
      reinterpret_cast<const void*>(&song_title_hook)},
     {"D3D fence wait, the event", 0x004166EE, {0x81, 0xC6, 0xCC, 0x1D, 0x00, 0x00},
      reinterpret_cast<const void*>(&d3d_fence_event_wait)},

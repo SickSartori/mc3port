@@ -4619,7 +4619,7 @@ void Launcher::overlay(ID3D11Device* device, ID3D11DeviceContext* context, ID3D1
     const bool counter_on = setting("fps_counter") != 0;
     const bool hint_on = now < kMenuHintEnd;  // how to open the menu, for the first seconds of the game
     hud_settings_refresh();  // hud_style 0/1 and hud_aspect changed in the menu apply from this frame
-    const bool hud_on = hud_enabled();
+    const bool hud_on = hud_enabled() || hud_song_title_shown();
     if (!visible_ && !counter_on && !hint_on && !hud_on) return;
 
     width_ = width;

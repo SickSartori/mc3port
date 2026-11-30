@@ -552,7 +552,7 @@ ULONGLONG g_song_at = 0;
 // The title in a dark band low between the radar and the dials: the song in white (without its quotes), the rest
 // (the artist's line) smaller in the HUD's colour. With no dials too (the camera before a race).
 void draw_song_title(ImDrawList* list, const HudFonts& fonts, const ShownPicture& pic, ImU32 accent) {
-    constexpr ULONGLONG kShown = 6000, kFade = 400;
+    constexpr ULONGLONG kShown = 6000, kFade = 400;  // kShown as in hud_song_title_shown
     std::string text;
     ULONGLONG age;
     {
@@ -595,16 +595,21 @@ void hud_song_title(const char* text) {
     log_line("hud: song title \"%s\"", g_song_text.c_str());
 }
 
-bool hud_draws_song_title() { return hud_enabled(); }
+bool hud_song_title_shown() {
+    std::lock_guard<std::mutex> lock(g_song_mutex);
+    return !g_song_text.empty() && GetTickCount64() - g_song_at < 6000;
+}
 
 void hud_draw(ImDrawList* list, const HudFonts& fonts) {
-    if (!hud_enabled()) return;
     const ShownPicture pic = renderer_shown_picture();
     if (pic.surface_width <= 0 || pic.window_width <= 0) return;
-    draw_song_title(list, fonts, pic, colour(static_cast<int>(std::clamp(g_hud_colour[0], 0.0f, 1.0f) * 255),
-                                             static_cast<int>(std::clamp(g_hud_colour[1], 0.0f, 1.0f) * 255),
-                                             static_cast<int>(std::clamp(g_hud_colour[2], 0.0f, 1.0f) * 255)));
-    if (g_players.empty()) return;
+    // The title with the game's HUDs too, in the gold of the game's own title.
+    draw_song_title(list, fonts, pic,
+                    hud_enabled() ? colour(static_cast<int>(std::clamp(g_hud_colour[0], 0.0f, 1.0f) * 255),
+                                           static_cast<int>(std::clamp(g_hud_colour[1], 0.0f, 1.0f) * 255),
+                                           static_cast<int>(std::clamp(g_hud_colour[2], 0.0f, 1.0f) * 255))
+                                  : colour(232, 176, 84));
+    if (!hud_enabled() || g_players.empty()) return;
     const float scale_x = pic.window_width / pic.surface_width, scale_y = pic.window_height / pic.surface_height;
     // Where a surface pixel shows: with hud_aspect the game's HUD is narrowed towards the right (renderer_d3d11.cpp).
     const float full_width = pic.surface_width + 2 * pic.surface_left;

@@ -537,8 +537,8 @@ void input_note_file_opened(const std::string& path) {
         g_in_garage = false;
         log_line("input: out of the garage");
     }
-    if (lower.find("flash\loadscreen") != std::string::npos) g_in_world = true;
-    if (lower.find("flash\bg_") != std::string::npos) g_in_world = false;
+    if (lower.find("flash\\loadscreen") != std::string::npos) g_in_world = true;
+    if (lower.find("flash\\bg_") != std::string::npos) g_in_world = false;
     const ULONGLONG now = GetTickCount64() - g_start_ms;
     for (auto& [name, times] : g_events) {
         if (lower.find(name) != std::string::npos) times.push_back(now);
