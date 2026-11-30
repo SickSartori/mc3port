@@ -4,6 +4,8 @@
 
 ### Improved
 
+- **The song's title in mc3port's HUD**: on a song change the title and the artist are drawn by mc3port, sharp at
+  any resolution, in a dark band low between the radar and the dials, in place of the game's letters.
 - **LB and RB instead of White and Black**: the game showed the original Xbox's round White and Black buttons (Change
   colour in the dealership, its hints), which are LB and RB on today's controllers; with the HUD mc3port or HD they
   are drawn as LB and RB bumpers. The controls page (Options) shows the triggers as LT and RT instead of the game's

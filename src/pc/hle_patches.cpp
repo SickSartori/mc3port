@@ -1,3 +1,4 @@
+#include "pc/hud.h"
 #include "pc/hle_patches.h"
 
 #include <windows.h>
@@ -490,7 +491,33 @@ struct JumpPatch {
     const void* target;
 };
 
+// The song's title on a song change: the function at 0x1BDF0 looks the song's text up (or takes a custom soundtrack's
+// name) and gives it to the HUD's message 0x18 with "call 0xB4B10" at 0x1BEDC (ecx = the HUD's messages, then 0x18
+// and the text, UTF-16, on the stack). mc3port's HUD takes the text there to draw it itself; the game goes on as
+// before. The same bytes in the European and the USA executables. (With the pause menu up the text goes to 0x144220
+// instead, the Flash variable "musicTrack": not taken.)
+void __cdecl song_title_set(const wchar_t* text) {
+    char utf8[512] = {};
+    if (text) WideCharToMultiByte(CP_UTF8, 0, text, -1, utf8, sizeof(utf8) - 1, nullptr, nullptr);
+    hud_song_title(utf8);
+}
+
+__declspec(naked) void song_title_hook() {
+    __asm {
+        pushad
+        push dword ptr [esp + 36]  // the text, above the 32 bytes of pushad and the 0x18
+        call song_title_set
+        add esp, 4
+        popad
+        push 0x0001BEE1  // as the call did: its return address, then the function
+        push 0x000B4B10
+        ret
+    }
+}
+
 const JumpPatch kJumpPatches[] = {
+    {"Song title for mc3port's HUD", 0x0001BEDC, {0xE8, 0x2F, 0x8C, 0x09, 0x00},
+     reinterpret_cast<const void*>(&song_title_hook)},
     {"D3D fence wait, the event", 0x004166EE, {0x81, 0xC6, 0xCC, 0x1D, 0x00, 0x00},
      reinterpret_cast<const void*>(&d3d_fence_event_wait)},
     {"WMA overlap-add, first loop", 0x0042CDC1, {0x0F, 0x6E, 0x45, 0xE4, 0x0F, 0x6E, 0x4D, 0xDC, 0x8B, 0x45, 0xD0},

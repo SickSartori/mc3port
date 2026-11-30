@@ -7,7 +7,9 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <mutex>
 #include <set>
+#include <string>
 #include <vector>
 
 #include "imgui.h"
@@ -542,10 +544,67 @@ void dial(ImDrawList* list, const HudFonts& fonts, ImVec2 c, float radius, float
 
 }  // namespace
 
+// The song's title, set by the game on a song change (hle_patches.cpp), shown for a few seconds.
+std::mutex g_song_mutex;
+std::string g_song_text;
+ULONGLONG g_song_at = 0;
+
+// The title in a dark band low between the radar and the dials: the song in white (without its quotes), the rest
+// (the artist's line) smaller in the HUD's colour. With no dials too (the camera before a race).
+void draw_song_title(ImDrawList* list, const HudFonts& fonts, const ShownPicture& pic, ImU32 accent) {
+    constexpr ULONGLONG kShown = 6000, kFade = 400;
+    std::string text;
+    ULONGLONG age;
+    {
+        std::lock_guard<std::mutex> lock(g_song_mutex);
+        age = GetTickCount64() - g_song_at;
+        if (g_song_text.empty() || age >= kShown) return;
+        text = g_song_text;
+    }
+    const float fade = std::min({1.0f, age / static_cast<float>(kFade), (kShown - age) / static_cast<float>(kFade)});
+    const size_t line_end = text.find('\n');
+    std::string song = text.substr(0, line_end);
+    if (song.size() > 2 && song.front() == '"' && song.back() == '"') song = song.substr(1, song.size() - 2);
+    const std::string rest = line_end == std::string::npos ? "" : text.substr(line_end + 1);
+    const float s = pic.window_height / 720.0f, song_size = 24 * s, rest_size = 16 * s;
+    const ImVec2 song_extent = fonts.numbers->CalcTextSizeA(song_size, FLT_MAX, 0, song.c_str());
+    const ImVec2 rest_extent = rest.empty() ? ImVec2(0, 0) : fonts.labels->CalcTextSizeA(rest_size, FLT_MAX, 0, rest.c_str());
+    const float width = std::max(song_extent.x, rest_extent.x) + 44 * s;
+    const float height = song_extent.y + rest_extent.y + (rest.empty() ? 14 : 18) * s;
+    const ImVec2 centre(pic.window_left + pic.window_width / 2, pic.window_top + pic.window_height * 0.9f);  // low, clear of the car
+    const ImVec2 a(centre.x - width / 2, centre.y - height / 2), b(centre.x + width / 2, centre.y + height / 2);
+    const auto faded = [fade](ImU32 c) {
+        const ImU32 alpha = static_cast<ImU32>((c >> IM_COL32_A_SHIFT & 0xFF) * fade);
+        return (c & ~IM_COL32_A_MASK) | alpha << IM_COL32_A_SHIFT;
+    };
+    list->AddRectFilled(a, b, faded(colour(11, 11, 13, 0.8f)), 6 * s);
+    list->AddRectFilled(ImVec2(a.x, a.y + 6 * s), ImVec2(a.x + 4 * s, b.y - 6 * s), faded(accent));
+    float y = a.y + 7 * s;
+    list->AddText(fonts.numbers, song_size, ImVec2(centre.x - song_extent.x / 2 + 2 * s, y), faded(colour(244, 244, 244)),
+                  song.c_str());
+    y += song_extent.y + 4 * s;
+    if (!rest.empty()) {
+        list->AddText(fonts.labels, rest_size, ImVec2(centre.x - rest_extent.x / 2 + 2 * s, y), faded(accent), rest.c_str());
+    }
+}
+
+void hud_song_title(const char* text) {
+    std::lock_guard<std::mutex> lock(g_song_mutex);
+    g_song_text = text ? text : "";
+    g_song_at = GetTickCount64();
+    log_line("hud: song title \"%s\"", g_song_text.c_str());
+}
+
+bool hud_draws_song_title() { return hud_enabled(); }
+
 void hud_draw(ImDrawList* list, const HudFonts& fonts) {
-    if (!hud_enabled() || g_players.empty()) return;
+    if (!hud_enabled()) return;
     const ShownPicture pic = renderer_shown_picture();
     if (pic.surface_width <= 0 || pic.window_width <= 0) return;
+    draw_song_title(list, fonts, pic, colour(static_cast<int>(std::clamp(g_hud_colour[0], 0.0f, 1.0f) * 255),
+                                             static_cast<int>(std::clamp(g_hud_colour[1], 0.0f, 1.0f) * 255),
+                                             static_cast<int>(std::clamp(g_hud_colour[2], 0.0f, 1.0f) * 255)));
+    if (g_players.empty()) return;
     const float scale_x = pic.window_width / pic.surface_width, scale_y = pic.window_height / pic.surface_height;
     // Where a surface pixel shows: with hud_aspect the game's HUD is narrowed towards the right (renderer_d3d11.cpp).
     const float full_width = pic.surface_width + 2 * pic.surface_left;
