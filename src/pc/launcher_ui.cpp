@@ -230,8 +230,7 @@ const Texts kEnglish = {
     "The 3D scene only: more lifts the dark parts, less darkens it",
     "mc3port is an unofficial PC port by SickSartori. It is not affiliated with, endorsed by or sponsored by Rockstar "
     "Games, Take-Two Interactive or Microsoft. It contains no game files: you need your own copy of the game.",
-    "Built with Dear ImGui (MIT) and SDL (zlib); fonts Barlow and Michroma (SIL Open Font License); launcher music made "
-    "with ElevenLabs Music.",
+    "Built with Dear ImGui (MIT) and SDL (zlib); launcher music made with ElevenLabs Music.",
 };
 
 const Texts kItalian = {
@@ -348,8 +347,7 @@ const Texts kItalian = {
     "mc3port \xC3\xA8 un port per PC non ufficiale di SickSartori. Non \xC3\xA8 affiliato a Rockstar Games, Take-Two "
     "Interactive o Microsoft, n\xC3\xA9 approvato o sponsorizzato da loro. Non contiene file del gioco: serve la propria "
     "copia del gioco.",
-    "Realizzato con Dear ImGui (MIT) e SDL (zlib); caratteri Barlow e Michroma (SIL Open Font License); musica del "
-    "launcher creata con ElevenLabs Music.",
+    "Realizzato con Dear ImGui (MIT) e SDL (zlib); musica del launcher creata con ElevenLabs Music.",
 };
 
 // Portuguese (Brazil). The game itself has no Portuguese: its own menus stay in English, and are named so here.
@@ -462,8 +460,7 @@ const Texts kPortuguese = {
     "mc3port é um port não oficial para PC feito por SickSartori. Não é afiliado, endossado nem patrocinado pela Rockstar "
     "Games, pela Take-Two Interactive ou pela Microsoft. Não contém arquivos do jogo: você precisa da sua própria cópia "
     "do jogo.",
-    "Feito com Dear ImGui (MIT) e SDL (zlib); fontes Barlow e Michroma (SIL Open Font License); música do launcher "
-    "criada com ElevenLabs Music.",
+    "Feito com Dear ImGui (MIT) e SDL (zlib); música do launcher criada com ElevenLabs Music.",
 };
 
 const Texts kSpanish = {
@@ -575,8 +572,7 @@ const Texts kSpanish = {
     "mc3port es un port no oficial para PC hecho por SickSartori. No está afiliado a Rockstar Games, Take-Two "
     "Interactive ni Microsoft, ni cuenta con su aprobación o patrocinio. No contiene archivos del juego: necesitas tu "
     "propia copia del juego.",
-    "Hecho con Dear ImGui (MIT) y SDL (zlib); fuentes Barlow y Michroma (SIL Open Font License); música del launcher "
-    "creada con ElevenLabs Music.",
+    "Hecho con Dear ImGui (MIT) y SDL (zlib); música del launcher creada con ElevenLabs Music.",
 };
 
 // The launcher's language: Windows', or MC3_LAUNCHER_LANGUAGE=en|it|pt|es for test screenshots.
