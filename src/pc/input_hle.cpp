@@ -132,8 +132,6 @@ void load_script() {
     if (GetEnvironmentVariableA("MC3_INPUT_SCRIPT", value.data(), static_cast<DWORD>(value.size()))) {
         text = value.data();
     }
-    // skip_intro: the game's intro film ends with A (the logos before it are left out in kernel_io.cpp).
-    if (setting("skip_intro") != 0) text = "@video\\mc3intro.bik+0.5:a" + (text.empty() ? "" : "," + text);
     if (text.empty()) return;
     size_t start = 0;
     while (start < text.size()) {

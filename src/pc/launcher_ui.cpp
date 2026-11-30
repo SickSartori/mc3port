@@ -4540,7 +4540,6 @@ struct LegalScreen {
     std::mutex mutex;
     std::vector<std::string> paragraphs;          // the game's notices, UTF-8
     std::atomic<ULONGLONG> opened{0}, closed{0};  // GetTickCount64 of the game's screen; 0 = not yet
-    std::atomic<ULONGLONG> covered{0};            // of the intro film about to be skipped, black until the legal screen
 } g_legal;
 
 std::vector<std::string> legal_paragraphs(const uint8_t* d, size_t size) {
@@ -4658,7 +4657,7 @@ float legal_screen_closed_for() {
 
 // How opaque mc3port's legal screen is: fully from the moment the game opens its own, so that one is never seen.
 float legal_screen_alpha() {
-    if (!g_legal.opened) return g_legal.covered && GetTickCount64() - g_legal.covered < 3000 ? 1.0f : 0.0f;
+    if (!g_legal.opened) return 0.0f;
     return std::clamp(1 - (legal_screen_closed_for() - kLegalTail) / kLegalFade, 0.0f, 1.0f);
 }
 
@@ -5016,10 +5015,6 @@ void legal_screen_opened(const uint8_t* file, size_t size) {
     g_legal.paragraphs = std::move(paragraphs);
     g_legal.closed = 0;
     g_legal.opened = GetTickCount64();
-}
-
-void legal_screen_covers_intro() {
-    if (!g_legal.covered) g_legal.covered = GetTickCount64();  // the film at start, not the same one after the title
 }
 
 void legal_screen_closed() {

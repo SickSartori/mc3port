@@ -663,12 +663,16 @@ NTSTATUS open_host(const Location& location, uint32_t access, uint32_t dispositi
     return kStatusSuccess;
 }
 
-// skip_intro: the logo films at start (Rockstar, Rockstar San Diego) ignore the controller, so they are reported
-// missing and the game goes on to the next one.
+// skip_intro: the films at start (Rockstar, Rockstar San Diego, the game's intro) are reported missing and the game
+// goes on to the next one, then to its legal screen. The logos ignore the controller; the intro ends with A, but half
+// a second of its sound was heard before a scripted A ended it. The game plays the intro again when the title screen
+// is left alone: that one is shown, so the film is missing only until the legal screen has opened.
+std::atomic<bool> g_start_films_over{false};
 bool skip_intro_video(const std::string& xbox_path) {
     if (setting("skip_intro") == 0) return false;
     const std::string path = lower(xbox_path);
-    return path == "\\device\\cdrom0\\video\\rockstar.bik" || path == "\\device\\cdrom0\\video\\sdlogo.bik";
+    return path == "\\device\\cdrom0\\video\\rockstar.bik" || path == "\\device\\cdrom0\\video\\sdlogo.bik" ||
+           (path == "\\device\\cdrom0\\video\\mc3intro.bik" && !g_start_films_over);
 }
 
 NTSTATUS __stdcall NtCreateFile(uint32_t* file_handle, uint32_t desired_access, const XObjectAttributes* attributes,
@@ -701,9 +705,7 @@ NTSTATUS __stdcall NtCreateFile(uint32_t* file_handle, uint32_t desired_access, 
             std::vector<uint8_t> bytes(static_cast<size_t>(std::min<uint64_t>(unmodded_size(*file), 1 << 20)));
             bytes.resize(read_unmodded(*file, 0, bytes.data(), bytes.size()));
             legal_screen_opened(bytes.data(), bytes.size());
-        } else if (path.ends_with("\\video\\mc3intro.bik") && setting("skip_intro") != 0) {
-            legal_screen_covers_intro();
-            legal_screen_closed();
+            g_start_films_over = true;
         } else if (path.find("\\flash\\") != std::string::npos || path.find("\\video\\") != std::string::npos) {
             legal_screen_closed();
         }

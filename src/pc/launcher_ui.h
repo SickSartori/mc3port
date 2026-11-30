@@ -28,8 +28,6 @@ void game_menu_open();
 // The game opened its legal screen's Flash file (flash\legal_<language>_x.xbck, its bytes here): mc3port draws its
 // own screen over the game's, with the game's notices read from the file, until the game opens another screen's.
 void legal_screen_opened(const uint8_t* file, size_t size);
-// With skip_intro, the intro film opened at start: its first half second, until it is skipped, stays under black.
-void legal_screen_covers_intro();
 void legal_screen_closed();
 
 }  // namespace xport::pc

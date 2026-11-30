@@ -25,8 +25,8 @@
   there too, in the colours you chose; scratches stay as the game draws them.
 - **The legal screen drawn by mc3port**: the logo, the game's own notices (read from your disc, in the game's
   language) and mc3port's, laid out to fit any window, over red tiles like the game's. It lasts as long as the game's
-  screen did. After the demo film the game's text ran over the logo: that is gone, and so is the half second of the
-  intro film seen at start with "skip the films" on.
+  screen did. After the demo film the game's text ran over the logo: that is gone. With "skip the films" on, the
+  intro film no longer starts at all: half a second of it was seen and heard before.
 - **A new icon**, "MC3" over "PC Port" in the style of mc3port's logo, for the program, its window, the installer and
   the Linux menu.
 - **Shorter credits in the launcher**: the translation, Dear ImGui, SDL and the music. The fonts' licences stay in
