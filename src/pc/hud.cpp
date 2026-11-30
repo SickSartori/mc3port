@@ -573,7 +573,7 @@ float draw_small_caps(ImDrawList* list, ImFont* font, float size, float centre_x
     const float e = std::max(1.0f, size / 14);
     // For contrast over a bright car or road, a soft dark halo around the letters instead of a plate behind them (the
     // plate was not liked, 30 Nov 2026): a faint wide ring, then the dark edge, then the gold, each over the whole line.
-    const ImU32 halo = IM_COL32(0, 0, 0, static_cast<int>(70 * fade));
+    const ImU32 halo = IM_COL32(0, 0, 0, static_cast<int>(24 * fade));  // 24 copies overlap
     for (int pass = 0; pass < 3; ++pass) {
         float x = centre_x - width / 2;
         for (const Run& run : runs) {
@@ -581,13 +581,13 @@ float draw_small_caps(ImDrawList* list, ImFont* font, float size, float centre_x
             // shortcut: the baseline taken at 0.8 of the size, near enough for Michroma; read the font's ascent if it changes
             const ImVec2 at(x, top + (size - run_size) * 0.8f);
             if (pass < 2) {
-                const float r = pass == 0 ? e * 2.6f : e;
-                for (int dx = -1; dx <= 1; ++dx) {
-                    for (int dy = -1; dy <= 1; ++dy) {
-                        if (dx || dy) {
-                            list->AddText(font, run_size, ImVec2(at.x + dx * r, at.y + dy * r), pass == 0 ? halo : edge,
-                                          run.text.c_str());
-                        }
+                // Copies all round, twelve to a circle: eight far apart showed as doubled outlines (a grain).
+                const float radii[2] = {pass == 0 ? e * 1.6f : e, pass == 0 ? e * 2.4f : 0};
+                for (const float r : radii) {
+                    for (int k = 0; r > 0 && k < 12; ++k) {
+                        const float angle = k * 0.5235988f;  // 30 degrees
+                        list->AddText(font, run_size, ImVec2(at.x + std::cos(angle) * r, at.y + std::sin(angle) * r),
+                                      pass == 0 ? halo : edge, run.text.c_str());
                     }
                 }
             } else {

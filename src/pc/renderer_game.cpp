@@ -89,7 +89,7 @@ std::unordered_set<uint32_t> g_light_surfaces;  // counted with the signed blend
 // The headlights' light, brighter than the Xbox's: at most 20% added instead of 12.5% (15% asked for on 17 Nov 2026,
 // more on 30 Nov).
 constexpr float kHeadlightGain = 1.6f;
-constexpr float kHeadlightSoften = 4.0f;  // the blur of the light's count, in the game's pixels (480 lines)
+constexpr float kHeadlightSoften = 3.0f;  // the blur of the light's count, in the game's pixels (480 lines); more spills light over figures
 
 // Setting hud_aspect: the narrowing for a draw from `left` to `right` and `top` to `bottom`; none when it is not HUD.
 RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, float right, float top, float bottom,
