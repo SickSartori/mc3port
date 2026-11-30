@@ -28,6 +28,7 @@
 #include "core/xbe.h"
 #include "core/xdvdfs.h"
 #include "pc/crash_report.h"
+#include "pc/decal_pages.h"
 #include "pc/exec_memory.h"
 #include "pc/dsound_hle.h"
 #include "pc/fs_patch.h"
@@ -776,6 +777,7 @@ extern "C" __declspec(dllexport) __declspec(noreturn) void __cdecl mc3_run(void*
     translation_prepare(*g_disc);  // before the game reads a file
     const std::filesystem::path hdd_directory = data_directory() / "xbox_hdd";
     configure_file_system(g_disc.get(), hdd_directory.c_str());
+    if (setting_at_start("sharp_2d") != 0) decal_pages_start(*g_disc);
     log_line("hard disk partitions: %s", reinterpret_cast<const char*>(hdd_directory.u8string().c_str()));
     restrict_to_one_core();
     if (!map_physical_memory()) fatal("cannot map the Xbox physical memory window at %08X", kPhysicalMapBase);

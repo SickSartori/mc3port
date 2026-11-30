@@ -1,5 +1,5 @@
 // Midnight Club 3's part of the shared renderer (sick-xport's renderer_d3d11.cpp calls these): the HUD narrowed back to
-// its shape in 16:9 (setting hud_aspect), LB and RB on the button symbols, the cars' liveries enlarged with sharp_2d,
+// its shape in 16:9 (setting hud_aspect), LB and RB on the button symbols, the cars' liveries sharper with sharp_2d,
 // and the motion blur and light streaks scaled by their settings.
 #include <windows.h>
 
@@ -9,9 +9,11 @@
 #include <unordered_set>
 #include <vector>
 
+#include "pc/decal_pages.h"
 #include "pc/hud.h"
 #include "pc/input_hle.h"
 #include "pc/log.h"
+#include "pc/physical_memory.h"
 #include "pc/renderer_d3d11.h"
 #include "pc/settings.h"
 
@@ -256,6 +258,12 @@ bool renderer_game_enlarge(const TextureDescriptor& d) {
 }
 
 bool renderer_game_texture(const TextureDescriptor& d, const uint8_t* memory, uint32_t bytes, TextureImage& image) {
+    // The livery from the garage's 512x512 picture of it where the disc has one (decal_pages.cpp); what
+    // renderer_game_enlarge asks for then starts from that.
+    if (renderer_game_enlarge(d) && bytes == 256 * 256) {
+        const uint8_t* palette = physical_pointer(d.palette);
+        if (palette && physical_pointer(d.palette + 1023) && decal_page_sharp(d.address, memory, palette, image)) return true;
+    }
     if (image.width != 128 || image.height != 128 || renderer_texture_hash(memory, bytes) != kButtonAtlas) return false;
     letter_shoulder_buttons(image);
     log_line("renderer: LB and RB drawn on the button symbols at %08X", d.address);

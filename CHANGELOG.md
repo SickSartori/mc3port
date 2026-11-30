@@ -20,6 +20,9 @@
   J and L only, far from the other keys; those and a controller's right stick work as before.
 - **mc3port's own logo**, the game's with "PC Port" under it, in the launcher and on the game's legal and title
   screens. It is a picture in the new folder `textures_port`; a logo of your own in `textures_replace` still wins.
+- **Sharp vinyls on the road**: a car's vinyl was sharp in the garage and coarse in the city and the races, where
+  the game uses a picture a quarter the size. With Sharp pictures on, mc3port now draws it from the garage's picture
+  there too, in the colours you chose; scratches stay as the game draws them.
 - **Shorter credits in the launcher**: the translation, Dear ImGui, SDL and the music. The fonts' licences stay in
   `docs\licenses` and in THIRD_PARTY.md.
 - **LB and RB instead of White and Black**: the game showed the original Xbox's round White and Black buttons (Change

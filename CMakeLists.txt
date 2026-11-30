@@ -60,6 +60,7 @@ if(WIN32)
         ${XPORT_RUNTIME_SOURCES}
         src/pc/archive_mods.cpp
         src/pc/audio_mixer.cpp
+        src/pc/decal_pages.cpp
         src/pc/dsound_hle.cpp
         src/pc/game_disc.cpp
         src/pc/hle_patches.cpp
@@ -133,6 +134,8 @@ if(WIN32)
         target_link_libraries(test_soundtracks PRIVATE mf mfplat mfreadwrite mfuuid ole32 shell32)
         mc3_test(test_audio_gains)
         mc3_test(test_vcdiff src/pc/vcdiff.cpp)
+        mc3_test(test_decal_pages src/pc/decal_pages.cpp ${XPORT_DIR}/src/pc/log.cpp ${XPORT_DIR}/src/pc/paths.cpp)
+        xport_identity(test_decal_pages mc3port MC3PORT MC3_)
         mc3_test(test_archive_mods src/pc/archive_mods.cpp ${XPORT_DIR}/src/pc/log.cpp ${XPORT_DIR}/src/pc/paths.cpp)
         xport_identity(test_archive_mods mc3port MC3PORT MC3_)
         mc3_test(test_launcher_style src/pc/settings.cpp ${XPORT_DIR}/src/pc/log.cpp ${XPORT_DIR}/src/pc/paths.cpp)
