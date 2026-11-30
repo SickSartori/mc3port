@@ -39,7 +39,8 @@ bool inside(float left, float top, float right, float bottom, const HudBox& box,
 bool hud_aspect() { return hud_aspect_on(); }
 
 // The game's atlas of button symbols shows White and Black as plain discs. Here those buttons are LB and RB
-// (input_hle.cpp), so the discs get those letters, drawn in code as the texture is decoded.
+// (input_hle.cpp), so the discs become bumpers with those letters, drawn in code as the texture is decoded (asked for
+// the prompt at a race, "Press LB to start", 30 Nov 2026).
 constexpr uint64_t kButtonAtlas = 0xA30CEDEE3C0953C1ull;
 
 void letter_shoulder_buttons(TextureImage& atlas) {
@@ -55,6 +56,27 @@ void letter_shoulder_buttons(TextureImage& atlas) {
             }
         }
     };
+    // The disc itself becomes a bumper: a bar 22 by 14, rounder on top, with a rim, in the disc's place (24 across).
+    const auto bumper = [&](int cx, int cy, uint8_t body, uint8_t rim) {
+        const int x0 = cx - 11, x1 = cx + 10, y0 = cy - 7, y1 = cy + 6;
+        const auto inside = [&](int x, int y) {
+            if (x < x0 || x > x1 || y < y0 || y > y1) return false;
+            const int r = y < cy ? 5 : 2;  // the corners' radius, top and bottom
+            const int dx = x < x0 + r ? x0 + r - x : x > x1 - r ? x - (x1 - r) : 0;
+            const int dy = y < y0 + r ? y0 + r - y : y > y1 - r ? y - (y1 - r) : 0;
+            return dx * dx + dy * dy <= r * r;
+        };
+        for (int y = cy - 14; y <= cy + 14; ++y) {  // the whole disc and its soft edge
+            for (int x = cx - 14; x <= cx + 14; ++x) {
+                uint8_t* pixel = atlas.data.data() + static_cast<size_t>(y) * atlas.row_pitch + x * 4;
+                const bool in = inside(x, y);
+                const bool edge = in && !(inside(x - 1, y) && inside(x + 1, y) && inside(x, y - 1) && inside(x, y + 1));
+                pixel[0] = pixel[1] = pixel[2] = edge ? rim : body;
+                pixel[3] = in ? 255 : 0;
+            }
+        }
+    };
+    bumper(94, 76, 236, 110), bumper(21, 112, 44, 150);
     letter(0, 87, 71, 24), letter(1, 95, 71, 24);    // the white disc, centred at 94,76: LB, dark
     letter(2, 14, 107, 240), letter(1, 22, 107, 240);  // the black disc, centred at 21,112: RB, light
 }

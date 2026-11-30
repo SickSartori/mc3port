@@ -15,7 +15,8 @@
 - **LB and RB instead of White and Black**: the game showed the original Xbox's round White and Black buttons (Change
   colour in the dealership, its hints), which are LB and RB on today's controllers; with the HUD mc3port or HD they
   are drawn as LB and RB bumpers. The controls page (Options) shows the triggers as LT and RT instead of the game's
-  "sx" and "dx" in Italian and "G" and "D" in French. The game's own HUD keeps the original pictures.
+  "sx" and "dx" in Italian and "G" and "D" in French. The game's own HUD keeps the original pictures. The small
+  symbol in the game's prompts ("Press LB to start" at a race) is a bumper too, with every HUD.
 
 ### Fixed
 
