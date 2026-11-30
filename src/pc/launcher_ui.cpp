@@ -149,7 +149,7 @@ const Texts kEnglish = {
     "The form on GitHub, already filled in, and the log to attach", "Update to %s",
     "Midnight Club is a trademark of Take-Two Interactive / Rockstar Games. This project is not affiliated with them.",
     "Licences, credits and how to contribute: on GitHub",
-    "Translated by refresh (version 3), used with his permission, added at the suggestion of NAKADANI's video",
+    "Translated by refresh (version 3), used with his permission",
     "Credits",
     "Update", "Your browser downloads the installer; open it to update",
     "NEW VERSION", "mc3port %s is out. What is new:", "UPDATE",
@@ -258,7 +258,7 @@ const Texts kItalian = {
     "Il modulo su GitHub, gi\xC3\xA0 compilato, e il log da allegare", "Aggiorna alla %s",
     "Midnight Club \xC3\xA8 un marchio di Take-Two Interactive / Rockstar Games. Progetto non affiliato.",
     "Licenze, crediti e come contribuire: su GitHub",
-    "Tradotto da refresh (versione 3), usato con il suo permesso, aggiunto su idea del video di NAKADANI",
+    "Tradotto da refresh (versione 3), usato con il suo permesso",
     "Crediti",
     "Aggiorna", "Il browser scarica l'installer: aprilo per aggiornare",
     "NUOVA VERSIONE", "\xC3\x88 uscito mc3port %s. Le novit\xC3\xA0:", "AGGIORNA",
@@ -370,7 +370,7 @@ const Texts kPortuguese = {
     "O formulário no GitHub, já preenchido, e o log para anexar", "Atualizar para %s",
     "Midnight Club é uma marca da Take-Two Interactive / Rockstar Games. Este projeto não tem ligação com elas.",
     "Licenças, créditos e como contribuir: no GitHub",
-    "Tradução de refresh (versão 3), usada com a permissão dele, adicionada por ideia do vídeo de NAKADANI",
+    "Tradução de refresh (versão 3), usada com a permissão dele",
     "Créditos",
     "Atualizar", "O navegador baixa o instalador: abra-o para atualizar",
     "NOVA VERSÃO", "Saiu o mc3port %s. As novidades:", "ATUALIZAR",
@@ -478,7 +478,7 @@ const Texts kSpanish = {
     "El formulario en GitHub, ya rellenado, y el registro para adjuntar", "Actualizar a %s",
     "Midnight Club es una marca de Take-Two Interactive / Rockstar Games. Este proyecto no está afiliado a ellas.",
     "Licencias, créditos y cómo contribuir: en GitHub",
-    "Traducido por refresh (versión 3), usado con su permiso, añadido por idea del vídeo de NAKADANI",
+    "Traducido por refresh (versión 3), usado con su permiso",
     "Créditos",
     "Actualizar", "El navegador descarga el instalador: ábrelo para actualizar",
     "NUEVA VERSIÓN", "Ha salido mc3port %s. Las novedades:", "ACTUALIZAR",
@@ -1378,7 +1378,7 @@ private:
     UINT width_ = 0, height_ = 0;
     float scale_ = 1;
 
-    ImFont *body_ = nullptr, *body_bold_ = nullptr, *italic_ = nullptr, *heading_ = nullptr, *black_ = nullptr;
+    ImFont *body_ = nullptr, *body_bold_ = nullptr, *italic_ = nullptr, *heading_ = nullptr, *black_ = nullptr, *game_title_ = nullptr;
     std::vector<std::pair<int, std::vector<char>>> font_data_;
 
     std::optional<GameDisc> disc_;
@@ -1557,6 +1557,7 @@ void Launcher::load_fonts() {
     italic_ = add(IDR_FONT_MEDIUM_ITALIC, false);
     heading_ = add(IDR_FONT_EXTRABOLD_ITALIC, false);
     black_ = add(IDR_FONT_BLACK_ITALIC, false);
+    game_title_ = add(IDR_FONT_GAME_TITLE, false);
     io.FontDefault = body_;
 }
 
@@ -3019,10 +3020,8 @@ void Launcher::page_about() {
         if (status(true, "Portugu\xC3\xAAs (Brasil)", t.translation_credit, "Nexus Mods", "##translation")) {
             open_url("https://www.nexusmods.com/midnightclub3dubeditionremix/mods/46");
         }
-        if (status(true, "NAKADANI", "YouTube", "YouTube", "##nakadani")) open_url("https://youtu.be/i5IWJ2krkeo");
         if (status(true, "Dear ImGui", "Omar Cornut \xC2\xB7 MIT", "GitHub", "##imgui")) open_url("https://github.com/ocornut/imgui");
         if (status(true, "SDL", "Sam Lantinga \xC2\xB7 zlib", "GitHub", "##sdl")) open_url("https://github.com/libsdl-org/SDL");
-        if (status(true, "Barlow", "Jeremy Tribby \xC2\xB7 SIL Open Font License", "GitHub", "##barlow")) open_url("https://github.com/jpt/barlow");
         status(true, "ElevenLabs Music", "CC BY 4.0", nullptr, nullptr);  // the launcher's music
         return;
     }
@@ -4633,7 +4632,7 @@ void Launcher::overlay(ID3D11Device* device, ID3D11DeviceContext* context, ID3D1
         ImGui_ImplWin32_NewFrame();
         poll_gamepads(now);
         ImGui::NewFrame();
-        if (hud_on) hud_draw(ImGui::GetBackgroundDrawList(), HudFonts{heading_, body_bold_});  // under the menu
+        if (hud_on) hud_draw(ImGui::GetBackgroundDrawList(), HudFonts{heading_, body_bold_, game_title_});  // under the menu
         if (visible_) {
             frame_in_game(now);
         } else {

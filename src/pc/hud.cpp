@@ -549,9 +549,50 @@ std::mutex g_song_mutex;
 std::string g_song_text;
 ULONGLONG g_song_at = 0;
 
+// One line as the game writes its title: small capitals (a lower-case letter is a smaller capital), gold with a dark
+// edge, centred on centre_x. Letters outside ASCII are drawn as they are, at the smaller size. Returns the line's
+// width; with no list it only measures.
+float draw_small_caps(ImDrawList* list, ImFont* font, float size, float centre_x, float top, const std::string& text,
+                     float fade) {
+    struct Run {
+        std::string text;
+        bool low;
+    };
+    std::vector<Run> runs;
+    for (const char c : text) {
+        const unsigned char u = static_cast<unsigned char>(c);
+        const bool low = (u >= 'a' && u <= 'z') || u >= 0x80;
+        if (runs.empty() || runs.back().low != low) runs.push_back({"", low});
+        runs.back().text += u >= 'a' && u <= 'z' ? static_cast<char>(u - 32) : c;
+    }
+    const float small_size = size * 0.78f;
+    float width = 0;
+    for (const Run& run : runs) width += font->CalcTextSizeA(run.low ? small_size : size, FLT_MAX, 0, run.text.c_str()).x;
+    if (!list) return width;
+    const ImU32 gold = IM_COL32(232, 176, 84, static_cast<int>(255 * fade));
+    const ImU32 edge = IM_COL32(20, 12, 4, static_cast<int>(230 * fade));
+    const float e = std::max(1.0f, size / 14);
+    float x = centre_x - width / 2;
+    for (const Run& run : runs) {
+        const float run_size = run.low ? small_size : size;
+        // shortcut: the baseline taken at 0.8 of the size, near enough for Michroma; read the font's ascent if it changes
+        const ImVec2 at(x, top + (size - run_size) * 0.8f);
+        for (int dx = -1; dx <= 1; ++dx) {
+            for (int dy = -1; dy <= 1; ++dy) {
+                if (dx || dy) list->AddText(font, run_size, ImVec2(at.x + dx * e, at.y + dy * e), edge, run.text.c_str());
+            }
+        }
+        list->AddText(font, run_size, at, gold, run.text.c_str());
+        x += font->CalcTextSizeA(run_size, FLT_MAX, 0, run.text.c_str()).x;
+    }
+    return width;
+}
+
 // The title in a dark band low between the radar and the dials: the song in white (without its quotes), the rest
 // (the artist's line) smaller in the HUD's colour. With no dials too (the camera before a race).
-void draw_song_title(ImDrawList* list, const HudFonts& fonts, const ShownPicture& pic, ImU32 accent) {
+// With the game's HUDs (like_game) it is written as the game writes it, in the same place: two gold lines in small
+// capitals, the song in its quotes, between the radar and the dials.
+void draw_song_title(ImDrawList* list, const HudFonts& fonts, const ShownPicture& pic, ImU32 accent, bool like_game) {
     constexpr ULONGLONG kShown = 6000, kFade = 400;  // kShown as in hud_song_title_shown
     std::string text;
     ULONGLONG age;
@@ -563,6 +604,21 @@ void draw_song_title(ImDrawList* list, const HudFonts& fonts, const ShownPicture
     }
     const float fade = std::min({1.0f, age / static_cast<float>(kFade), (kShown - age) / static_cast<float>(kFade)});
     const size_t line_end = text.find('\n');
+    if (like_game) {
+        const float size = pic.window_height * 0.034f, centre_x = pic.window_left + pic.window_width / 2;
+        const std::string first = text.substr(0, line_end);
+        const std::string second = line_end == std::string::npos ? "" : text.substr(line_end + 1);
+        const float top = pic.window_top + pic.window_height * 0.74f, pitch = pic.window_height * 0.05f;
+        // A soft dark plate behind, for the contrast the game's letters lacked over a bright car or road.
+        const float width = std::max(draw_small_caps(nullptr, fonts.title, size, 0, 0, first, fade),
+                                     draw_small_caps(nullptr, fonts.title, size, 0, 0, second, fade)) + size * 1.6f;
+        list->AddRectFilled(ImVec2(centre_x - width / 2, top - size * 0.35f),
+                            ImVec2(centre_x + width / 2, top + (second.empty() ? 0 : pitch) + size * 1.4f),
+                            IM_COL32(8, 8, 10, static_cast<int>(140 * fade)), size * 0.4f);
+        draw_small_caps(list, fonts.title, size, centre_x, top, first, fade);
+        if (!second.empty()) draw_small_caps(list, fonts.title, size, centre_x, top + pitch, second, fade);
+        return;
+    }
     std::string song = text.substr(0, line_end);
     if (song.size() > 2 && song.front() == '"' && song.back() == '"') song = song.substr(1, song.size() - 2);
     const std::string rest = line_end == std::string::npos ? "" : text.substr(line_end + 1);
@@ -603,12 +659,11 @@ bool hud_song_title_shown() {
 void hud_draw(ImDrawList* list, const HudFonts& fonts) {
     const ShownPicture pic = renderer_shown_picture();
     if (pic.surface_width <= 0 || pic.window_width <= 0) return;
-    // The title with the game's HUDs too, in the gold of the game's own title.
-    draw_song_title(list, fonts, pic,
-                    hud_enabled() ? colour(static_cast<int>(std::clamp(g_hud_colour[0], 0.0f, 1.0f) * 255),
-                                           static_cast<int>(std::clamp(g_hud_colour[1], 0.0f, 1.0f) * 255),
-                                           static_cast<int>(std::clamp(g_hud_colour[2], 0.0f, 1.0f) * 255))
-                                  : colour(232, 176, 84));
+    // The title with the game's HUDs too, there written as the game's own.
+    draw_song_title(list, fonts, pic, colour(static_cast<int>(std::clamp(g_hud_colour[0], 0.0f, 1.0f) * 255),
+                                             static_cast<int>(std::clamp(g_hud_colour[1], 0.0f, 1.0f) * 255),
+                                             static_cast<int>(std::clamp(g_hud_colour[2], 0.0f, 1.0f) * 255)),
+                    !hud_enabled());
     if (!hud_enabled() || g_players.empty()) return;
     const float scale_x = pic.window_width / pic.surface_width, scale_y = pic.window_height / pic.surface_height;
     // Where a surface pixel shows: with hud_aspect the game's HUD is narrowed towards the right (renderer_d3d11.cpp).

@@ -83,6 +83,7 @@ if ($From) {
     [IO.File]::WriteAllText((Join-Path (Resolve-Path $stage) "README.txt"), $readme, (New-Object Text.UTF8Encoding $false))
     Copy-Item third_party/imgui/LICENSE.txt "$stage\docs\licenses\imgui-LICENSE.txt"
     Copy-Item third_party/fonts/OFL.txt "$stage\docs\licenses\barlow-OFL.txt"
+    Copy-Item third_party/fonts/Michroma-OFL.txt "$stage\docs\licenses\michroma-OFL.txt"
     Copy-Item third_party/sdl3/LICENSE.txt "$stage\docs\licenses\sdl3-LICENSE.txt"
 }
 

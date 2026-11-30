@@ -46,6 +46,7 @@ void hud_frame_shown();
 struct HudFonts {
     ImFont* numbers;  // dial numbers, the gear
     ImFont* labels;   // units and captions
+    ImFont* title;    // the song's title with the game's HUDs, wide and squared as the game's letters
 };
 void hud_draw(ImDrawList* list, const HudFonts& fonts);
 // The game set the song's title it shows on a song change (its text, UTF-8): mc3port's HUD draws it in its own style.
