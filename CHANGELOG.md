@@ -22,6 +22,10 @@
 
 - **The song's title is no longer stretched in the camera before a race** (issue 34), nor are its brackets pushed
   away from the words ("(feat. ...)"): the title is now drawn by mc3port (see above).
+- **A quick tap of Start or Back is no longer lost now and then** (issue 35): the tap that mc3port holds back for a
+  moment, to tell it from Back+Start, reached the game for one reading of the controller only.
+- **The map's texts are whole as it opens** (issue 36): for a second the words low on the left were split, their
+  first letters pulled aside as if they were pieces of the radar.
 - **Replays at 60 and 120 fps** (issue 30) no longer stop after a second or two. The game replays a race by playing
   it again from the same inputs and ends the replay at the first difference from the race; at 60 and 120 fps the
   race's start and its frame steps followed the loading screen and the frames shown, which the replay did not repeat.

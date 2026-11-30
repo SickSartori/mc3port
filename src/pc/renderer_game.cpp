@@ -29,6 +29,9 @@ namespace {
 int g_debug_hud = -1;        // MC3_DEBUG_HUD=<n>: the first n decisions about draws near the radar or a dial
 HudBox g_radar_box{};        // the radar's scissor rectangle...
 ULONGLONG g_radar_seen = 0;  // ...last seen then
+// The radar counts as on screen this long after its last draw: enough for what a frame draws before it, and short, or
+// the texts of the map that opens over its place were narrowed as its pieces for a second (issue 36: "Tourname  nt").
+constexpr ULONGLONG kRadarShownMs = 70;  // two frames at 30 fps; at 200 the map still opened with a few split frames
 std::unordered_map<uint32_t, ULONGLONG> g_title_pages;  // font pages of the song's title, by address: last used then
 
 bool inside(float left, float top, float right, float bottom, const HudBox& box, float margin) {
@@ -119,7 +122,7 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     // city, and each line was squeezed and let go as it passed.
     // The camera before a race shows the title with no radar yet (issue 34): there the game is past a loading screen
     // and not back in a menu, which the credits are.
-    const bool letter = (now - g_radar_seen < 1000 || input_in_world()) && texture != 0 && top >= 0.72f * height &&
+    const bool letter = (now - g_radar_seen < kRadarShownMs || input_in_world()) && texture != 0 && top >= 0.72f * height &&
                         bottom <= 0.835f * height && bottom - top <= 0.045f * height && right - left < width / 4;
     // The longest lines start over the radar's ring, where letters and the ring's icons share the place ("di B...ig
     // Tymers", "d...i Baby"): what tells them apart is the font's pages, which the radar never uses. A letter on a page
@@ -127,7 +130,7 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     const auto font_page = g_title_pages.find(texture);
     const bool title_page = letter && font_page != g_title_pages.end() && now - font_page->second < 2000;
     // Not what starts past the ring's right edge either: the icons on the ring's edge are centred on it.
-    const bool radar = now - g_radar_seen < 1000 && !title_page && left < g_radar_box.right - 1 &&
+    const bool radar = now - g_radar_seen < kRadarShownMs && !title_page && left < g_radar_box.right - 1 &&
                        inside(left, top, right, bottom, g_radar_box, 0.35f * (g_radar_box.right - g_radar_box.left));
     // With mc3port's HUD the game's dials are not drawn (hud.cpp takes them), so nothing in their boxes needs the
     // narrowing, and the letters of a text that cross a box (the slipstream's tall track reaches the texts
