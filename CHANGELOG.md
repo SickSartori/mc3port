@@ -23,6 +23,8 @@
 - **Sharp vinyls on the road**: a car's vinyl was sharp in the garage and coarse in the city and the races, where
   the game uses a picture a quarter the size. With Sharp pictures on, mc3port now draws it from the garage's picture
   there too, in the colours you chose; scratches stay as the game draws them.
+- **A new icon**, "MC3" over "PC Port" in the style of mc3port's logo, for the program, its window, the installer and
+  the Linux menu.
 - **Shorter credits in the launcher**: the translation, Dear ImGui, SDL and the music. The fonts' licences stay in
   `docs\licenses` and in THIRD_PARTY.md.
 - **LB and RB instead of White and Black**: the game showed the original Xbox's round White and Black buttons (Change
