@@ -86,8 +86,9 @@ void letter_shoulder_buttons(TextureImage& atlas) {
 
 std::unordered_set<uint32_t> g_frame_copies;  // surfaces drawn from a shown one: the speed blur's buffer
 std::unordered_set<uint32_t> g_light_surfaces;  // counted with the signed blend, until their pass to the frame
-// The headlights' light, a little brighter than the Xbox's: at most 15% added instead of 12.5% (asked for, 17 Nov 2026).
-constexpr float kHeadlightGain = 1.2f;
+// The headlights' light, brighter than the Xbox's: at most 20% added instead of 12.5% (15% asked for on 17 Nov 2026,
+// more on 30 Nov).
+constexpr float kHeadlightGain = 1.6f;
 constexpr float kHeadlightSoften = 4.0f;  // the blur of the light's count, in the game's pixels (480 lines)
 
 // Setting hud_aspect: the narrowing for a draw from `left` to `right` and `top` to `bottom`; none when it is not HUD.
