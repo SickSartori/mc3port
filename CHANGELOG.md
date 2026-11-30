@@ -10,6 +10,9 @@
   lines in small capitals, in the same place), with a soft dark halo for contrast.
 - **The side arcs end above the radar and the dials with the game's HUD too**, as they already did with the HD one,
   instead of running under them; the nitrous's fill now shrinks with its arc.
+- **Smooth headlights at any internal resolution** (issue 31): the light on the road around the car showed as rings
+  with hard edges above 1x. The game adds that light in steps, which only the Xbox's small picture blurred; mc3port
+  now blurs them itself.
 - **Shorter credits in the launcher**: the translation, Dear ImGui, SDL and the music. The fonts' licences stay in
   `docs\licenses` and in THIRD_PARTY.md.
 - **LB and RB instead of White and Black**: the game showed the original Xbox's round White and Black buttons (Change

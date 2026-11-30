@@ -88,6 +88,7 @@ std::unordered_set<uint32_t> g_frame_copies;  // surfaces drawn from a shown one
 std::unordered_set<uint32_t> g_light_surfaces;  // counted with the signed blend, until their pass to the frame
 // The headlights' light, a little brighter than the Xbox's: at most 15% added instead of 12.5% (asked for, 17 Nov 2026).
 constexpr float kHeadlightGain = 1.2f;
+constexpr float kHeadlightSoften = 4.0f;  // the blur of the light's count, in the game's pixels (480 lines)
 
 // Setting hud_aspect: the narrowing for a draw from `left` to `right` and `top` to `bottom`; none when it is not HUD.
 RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, float right, float top, float bottom,
@@ -181,6 +182,14 @@ constexpr float kSideArcScale = 0.7f;
 RendererNarrowing renderer_game_narrowing(const SurfaceState& surface, const DrawState& state) {
     const float left = state.screen_left, right = state.screen_right, top = state.screen_top, bottom = state.screen_bottom;
     const uint32_t texture = state.textures[0].enabled ? state.textures[0].descriptor.address : 0;
+    // The headlights' light is counted in shells, a step of light each (issue 31): drawn at the internal resolution
+    // their edges are sharp rings on the road. Blurred here, just before the pass that adds the count to the frame
+    // (the same test as in renderer_game_draw, which then forgets the surface): this hook runs before the draw's
+    // state is bound, which the blur needs.
+    if (texture && g_light_surfaces.count(texture) && state.blend_enable && state.blend_source == 0x302 &&
+        state.blend_destination == 1 && renderer_surface_shown(surface.color_address)) {
+        renderer_soften_target(texture, kHeadlightSoften);
+    }
     const bool small_arcs = !hud_enabled();  // with mc3port's HUD the game's arcs are not shown
     const ShownPicture picture = renderer_shown_picture();
     if (!texture || left > right || !picture.width || !picture.height || !renderer_over_shown_scene(surface)) {
