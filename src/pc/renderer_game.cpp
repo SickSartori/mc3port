@@ -135,17 +135,18 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     return n;
 }
 
-// Setting hud_style 2: the side arcs (the special ability's over the radar, the slipstream's and the nitrous's beside
-// the dials) smaller, so they end above the radar and the dials instead of under them (asked for, 26 Nov 2026). Each is
+// With the game's HUDs (hud_style 0 and 2): the side arcs (the special ability's over the radar, the slipstream's and
+// the nitrous's beside the dials) smaller, so they end above the radar and the dials instead of under them (asked for
+// the HD one on 26 Nov 2026, for the game's own on 30 Nov). Each is
 // a tall track and pieces on its texture around it (its fill rising from its foot, the stored charges beside it): all
 // scale alike towards the track's top, so the fill still meets the track.
-// shortcut: one track a side; in split screen the arcs keep their size. Track each player's when that is wanted.
+// shortcut: one track a texture; in split screen the arcs keep their size. Track each player's when that is wanted.
 struct SideArc {
     float left = 0, right = 0, top = 0, bottom = 0;
     uint32_t texture = 0;
     ULONGLONG seen = 0;
 };
-SideArc g_side_arcs[2];
+SideArc g_side_arcs[4];  // by the track's texture: one on the left, two on the right
 constexpr float kSideArcScale = 0.7f;
 
 }  // namespace
@@ -155,20 +156,28 @@ constexpr float kSideArcScale = 0.7f;
 RendererNarrowing renderer_game_narrowing(const SurfaceState& surface, const DrawState& state) {
     const float left = state.screen_left, right = state.screen_right, top = state.screen_top, bottom = state.screen_bottom;
     const uint32_t texture = state.textures[0].enabled ? state.textures[0].descriptor.address : 0;
-    static const bool small_arcs = setting_at_start("hud_style") == 2;
+    const bool small_arcs = !hud_enabled();  // with mc3port's HUD the game's arcs are not shown
     const ShownPicture picture = renderer_shown_picture();
     if (!texture || left > right || !picture.width || !picture.height || !renderer_over_shown_scene(surface)) {
         return aspect_narrowing(surface, left, right, top, bottom, texture);
     }
     const float width = static_cast<float>(picture.width), height = static_cast<float>(picture.height);
     const ULONGLONG now = GetTickCount64();
-    SideArc& side = g_side_arcs[left < width / 2 ? 0 : 1];
+    // A track per texture: the right side has two (the slipstream's and the nitrous's), each with its own.
+    SideArc* const found = std::find_if(std::begin(g_side_arcs), std::end(g_side_arcs),
+                                        [&](const SideArc& arc) { return arc.texture == texture; });
     if (right - left < 0.09f * width && bottom - top > 0.4f * height && (right < 0.2f * width || left > 0.8f * width)) {
-        side = {left, right, top, bottom, texture, now};
+        // Its own slot again, or the one seen longest ago.
+        SideArc* const slot = found != std::end(g_side_arcs) ? found
+                                  : std::min_element(std::begin(g_side_arcs), std::end(g_side_arcs),
+                                                     [](const SideArc& a, const SideArc& b) { return a.seen < b.seen; });
+        *slot = {left, right, top, bottom, texture, now};
     }
-    const bool piece = now - side.seen < 1000 && texture == side.texture && left >= side.left - 40 &&
-                       right <= side.right + 40 && top >= side.top - 2 && bottom <= side.bottom + 2;
+    // 50 to the sides: the nitrous's fill reaches 45 past its track (618..698 beside 609..653).
+    const bool piece = found != std::end(g_side_arcs) && now - found->seen < 1000 && left >= found->left - 50 &&
+                       right <= found->right + 50 && top >= found->top - 2 && bottom <= found->bottom + 2;
     if (!piece) return aspect_narrowing(surface, left, right, top, bottom, texture);
+    const SideArc& side = *found;
     // The pieces are narrowed as their track is, with any HUD: the special ability's short fills at its track's foot are
     // inside the radar's box, and were narrowed towards the left apart from the curve they fill (seen with the game's
     // HUD, 28 Nov 2026).
