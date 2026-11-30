@@ -1656,8 +1656,10 @@ ComPtr<ID3D11ShaderResourceView> picture_texture(ID3D11Device* device, ID3D11Dev
 }
 
 ComPtr<ID3D11ShaderResourceView> replaced_logo(ID3D11Device* device, ID3D11DeviceContext* context) {
-    const std::filesystem::path file = data_directory() / "textures_replace" / "4B08E442017FBC3F.png";
+    // The player's own first, then the one mc3port ships (textures_port), as the renderer does for the game's screens.
     std::error_code error;
+    std::filesystem::path file = data_directory() / "textures_replace" / "4B08E442017FBC3F.png";
+    if (!std::filesystem::exists(file, error)) file = program_directory() / "textures_port" / "4B08E442017FBC3F.png";
     std::vector<uint8_t> bgra;
     UINT width = 0, height = 0;
     if (!std::filesystem::exists(file, error) || !renderer_load_picture(file, bgra, width, height)) return nullptr;

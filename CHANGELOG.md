@@ -18,6 +18,8 @@
   more at the game's size before it is added to the picture.
 - **The car in the garage turns by dragging the mouse**: hold the left button and drag. On a keyboard it turned with
   J and L only, far from the other keys; those and a controller's right stick work as before.
+- **mc3port's own logo**, the game's with "PC Port" under it, in the launcher and on the game's legal and title
+  screens. It is a picture in the new folder `textures_port`; a logo of your own in `textures_replace` still wins.
 - **Shorter credits in the launcher**: the translation, Dear ImGui, SDL and the music. The fonts' licences stay in
   `docs\licenses` and in THIRD_PARTY.md.
 - **LB and RB instead of White and Black**: the game showed the original Xbox's round White and Black buttons (Change

@@ -70,6 +70,9 @@ if ($From) {
     # The HD HUD's pictures (hud_redrawn/README.md)
     New-Item -ItemType Directory -Force "$stage\hud_redrawn" | Out-Null
     Copy-Item hud_redrawn/*.png, hud_redrawn/README.md "$stage\hud_redrawn"
+    # Pictures for every HUD: mc3port's logo (textures_port/README.md)
+    New-Item -ItemType Directory -Force "$stage\textures_port" | Out-Null
+    Copy-Item textures_port/*.png, textures_port/README.md "$stage\textures_port"
     # mc3port's HUD: the radar the game draws, in its style (hud_mc3port/README.md)
     New-Item -ItemType Directory -Force "$stage\hud_mc3port" | Out-Null
     Copy-Item hud_mc3port/*.png, hud_mc3port/README.md "$stage\hud_mc3port"
