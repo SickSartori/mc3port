@@ -89,6 +89,8 @@ std::unordered_set<uint32_t> g_light_surfaces;  // counted with the signed blend
 // The headlights' light, brighter than the Xbox's: at most 20% added instead of 12.5% (15% asked for on 17 Nov 2026,
 // more on 30 Nov).
 constexpr float kHeadlightGain = 1.6f;
+std::unordered_set<uint32_t> g_glow_softened;  // glow surfaces blurred since they were last drawn into
+constexpr float kGlowSoften = 2.0f;  // in the glow surface's own pixels (half the frame's)
 constexpr float kHeadlightSoften = 3.0f;  // the blur of the light's count, in the game's pixels (480 lines); more spills light over figures
 
 // Setting hud_aspect: the narrowing for a draw from `left` to `right` and `top` to `bottom`; none when it is not HUD.
@@ -191,6 +193,14 @@ RendererNarrowing renderer_game_narrowing(const SurfaceState& surface, const Dra
         state.blend_destination == 1 && renderer_surface_shown(surface.color_address)) {
         renderer_soften_target(texture, kHeadlightSoften);
     }
+    // The glow of lamps, signs and headlights (issue 32): the game blurs a half-size copy of the bright parts with
+    // taps one of its texels apart and adds it to the frame (ONE, ONE), a few times. Above 1x those taps leave a comb
+    // of fine lines, a grid over every glow. Blurred once at its own size before the first of those passes.
+    if (texture && state.blend_enable && state.blend_source == 1 && state.blend_destination == 1 &&
+        g_frame_copies.count(texture) && renderer_surface_shown(surface.color_address) &&
+        g_glow_softened.insert(texture).second) {
+        renderer_soften_target(texture, kGlowSoften);
+    }
     const bool small_arcs = !hud_enabled();  // with mc3port's HUD the game's arcs are not shown
     const ShownPicture picture = renderer_shown_picture();
     if (!texture || left > right || !picture.width || !picture.height || !renderer_over_shown_scene(surface)) {
@@ -268,6 +278,7 @@ void renderer_game_draw(const SurfaceState& surface, const DrawState& state, flo
     const bool draws_frame = renderer_surface_shown(surface.color_address);
     if (reads_frame && !draws_frame) {
         g_frame_copies.insert(surface.color_address);
+        g_glow_softened.erase(surface.color_address);   // made again: to blur again
         g_light_surfaces.erase(surface.color_address);  // the light streaks' turn now
     }
     // The headlights' light (issue #20) is counted in the speed blur's surface too, earlier in the frame, and added to
