@@ -36,6 +36,10 @@
   are drawn as LB and RB bumpers. The controls page (Options) shows the triggers as LT and RT instead of the game's
   "sx" and "dx" in Italian and "G" and "D" in French. The game's own HUD keeps the original pictures. The small
   symbol in the game's prompts ("Press LB to start" at a race) is a bumper too, with every HUD.
+- **Less processor time for the same frames**: while waiting for the drawing to catch up, the game kept one core
+  busy checking over and over (half of its core's time at 60 fps); it now sleeps until the drawing gets there. In a
+  drive through the city at 60 fps the game's core is busy a quarter to a third of the time instead of over half, and
+  mc3port as a whole uses about a tenth less processor time, with the same frame rate.
 
 ### Fixed
 
@@ -63,6 +67,7 @@
 - **Short hitches at the same places of every race** (issue 29) are not gone in 0.4.2 for everyone: the music's
   reads no longer wait for other reads, yet some still take 80 to 200 ms. A slow read now says in the log how long
   the read itself took, precisely, which thread made it, at what priority, and how much of that time the thread ran.
+
 
 ## 0.4.2 (2026-11-28)
 

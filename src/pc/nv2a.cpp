@@ -620,7 +620,10 @@ void execute_method(uint32_t subchannel, uint32_t method, uint32_t argument) {
             // Direct3D's fences, over twenty a frame: written when the drawing has come this far, without waiting for it.
             renderer_after_drawing(
                 [](uint32_t address, uint32_t value) {
-                    if (uint8_t* semaphore = physical_pointer(address)) *reinterpret_cast<volatile uint32_t*>(semaphore) = value;
+                    if (uint8_t* semaphore = physical_pointer(address)) {
+                        *reinterpret_cast<volatile uint32_t*>(semaphore) = value;
+                        WakeByAddressAll(semaphore);  // the game's wait for a near fence (hle_patches.cpp)
+                    }
                 },
                 g_kelvin.dma_semaphore + g_kelvin.semaphore_offset, argument);
             return;

@@ -2,6 +2,7 @@
 #include "pc/hle_patches.h"
 
 #include <windows.h>
+#include <intrin.h>
 
 #include <cstdint>
 #include <algorithm>
@@ -347,6 +348,50 @@ void __cdecl wait_fence_or_event(uint32_t device, uint32_t fence, uint32_t wait_
     }
 }
 
+// D3D's wait for a near fence (0x4166CD) spins on the fence word until the GPU passes it. On the Xbox the GPU passes
+// it in microseconds; here the render thread writes it once it has drawn that far, and at 60 fps the game spent half
+// its core's time in that loop (CPU samples, 1 Dec 2026): a core kept busy for nothing, which a laptop pays for in
+// clock speed. The wait now spins for 200 us (20 us cost frames at 120 fps), then sleeps on the word, which the render
+// thread wakes when it writes a fence (nv2a.cpp, kBackEndWriteSemaphoreRelease); 1 ms at most per sleep, should a
+// wake be missed.
+void __stdcall wait_near_fence(uint32_t device, uint32_t fence) {
+    const uint32_t issued = *reinterpret_cast<volatile uint32_t*>(device + 0x2C);
+    auto* done = reinterpret_cast<volatile uint32_t*>(*reinterpret_cast<volatile uint32_t*>(device + 0x30));
+    const auto passed = [&](uint32_t value) {
+        return static_cast<int32_t>(issued - fence) >= static_cast<int32_t>(issued - value);
+    };
+    static const LONGLONG spin_ticks = [] {
+        LARGE_INTEGER frequency;
+        QueryPerformanceFrequency(&frequency);
+        return frequency.QuadPart / 5000;  // 200 us
+    }();
+    LARGE_INTEGER start, now;
+    QueryPerformanceCounter(&start);
+    for (;;) {
+        const uint32_t value = *done;
+        if (passed(value)) return;
+        QueryPerformanceCounter(&now);
+        if (now.QuadPart - start.QuadPart < spin_ticks) {
+            _mm_pause();
+            continue;
+        }
+        uint32_t seen = value;
+        WaitOnAddress(const_cast<uint32_t*>(done), &seen, sizeof(seen), 1);
+    }
+}
+
+// Replaces "mov edx,[esi+30h]; mov esi,[esi+2Ch]" at 0x4166CD (esi = device, edi = fence) and the loop after it,
+// then leaves as its epilogue at 0x4166E1 does.
+__declspec(naked) void d3d_near_fence_wait() {
+    __asm {
+        push edi
+        push esi
+        call wait_near_fence
+        push 004166E1h
+        ret
+    }
+}
+
 // Replaces "add esi,1DCCh" at 0x4166EE (esi = device, edi = KeWaitForSingleObject just loaded, ebp = the fence's record, whose first word the spin at 0x4166CD
 // waits for when it comes from the same place) and returns for the function, as its own epilogue at 0x416703 does: pop
 // ebx, ebp, edi, esi; ret 8.
@@ -522,6 +567,8 @@ __declspec(naked) void song_title_hook() {
 const JumpPatch kJumpPatches[] = {
     {"Song title drawn by mc3port",0x0001BEDC, {0xE8, 0x2F, 0x8C, 0x09, 0x00},
      reinterpret_cast<const void*>(&song_title_hook)},
+    {"D3D fence wait, near: sleeps", 0x004166CD, {0x8B, 0x56, 0x30, 0x8B, 0x76, 0x2C},
+     reinterpret_cast<const void*>(&d3d_near_fence_wait)},
     {"D3D fence wait, the event", 0x004166EE, {0x81, 0xC6, 0xCC, 0x1D, 0x00, 0x00},
      reinterpret_cast<const void*>(&d3d_fence_event_wait)},
     {"WMA overlap-add, first loop", 0x0042CDC1, {0x0F, 0x6E, 0x45, 0xE4, 0x0F, 0x6E, 0x4D, 0xDC, 0x8B, 0x45, 0xD0},
