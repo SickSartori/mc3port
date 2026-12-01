@@ -67,7 +67,10 @@
 - **Short hitches at the same places of every race** (issue 29) are not gone in 0.4.2 for everyone: the music's
   reads no longer wait for other reads, yet some still take 80 to 200 ms. A slow read now says in the log how long
   the read itself took, precisely, which thread made it, at what priority, and how much of that time the thread ran.
-
+- **The log says where a late frame's time went**: for each frame shown late, how long the emulated graphics chip
+  waited for the game's commands, for the screen and for the drawing, and how long it decoded; and the same on
+  average every 600 frames on time. A drop in the frame rate then shows whether the game, the decoding or the drawing
+  fell behind.
 
 ## 0.4.2 (2026-11-28)
 
