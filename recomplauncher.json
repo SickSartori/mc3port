@@ -47,6 +47,7 @@
       "id": "window",
       "label": "Window",
       "help": "Full screen (without a border, so Alt+Tab is instant) or a window. Big Picture mode always starts full screen.",
+      "group": "Display",
       "choices": [
         { "label": "Windowed", "set": { "fullscreen": "0" } },
         { "label": "Fullscreen", "set": { "fullscreen": "1" } }
@@ -54,45 +55,22 @@
       "defaults": { "fullscreen": "0" }
     },
     {
-      "id": "vsync",
-      "label": "V-Sync",
-      "help": "The picture never tears; on a slow PC the game may drop to 30 fps.",
+      "id": "picture",
+      "label": "Picture",
+      "help": "The game's own widescreen mode (wider view, no black bars); 21:9 takes the shape of a screen wider than 16:9 (films and loading screens stay 16:9); or 4:3 like a classic TV.",
+      "group": "Display",
       "choices": [
-        { "label": "Off", "set": { "vsync": "0" } },
-        { "label": "On", "set": { "vsync": "1" } }
+        { "label": "16:9", "set": { "widescreen": "1" } },
+        { "label": "21:9", "set": { "widescreen": "2" } },
+        { "label": "4:3", "set": { "widescreen": "0" } }
       ],
-      "defaults": { "vsync": "0" }
-    },
-    {
-      "id": "language",
-      "label": "Language",
-      "help": "The game's language. Automatic follows Windows.",
-      "choices": [
-        { "label": "Automatic", "set": { "game_language": "0" } },
-        { "label": "English", "set": { "game_language": "1" } },
-        { "label": "Deutsch", "set": { "game_language": "3" } },
-        { "label": "Français", "set": { "game_language": "4" } },
-        { "label": "Español", "set": { "game_language": "5" } },
-        { "label": "Italiano", "set": { "game_language": "6" } },
-        { "label": "Português (Brasil)", "set": { "game_language": "7" } }
-      ],
-      "defaults": { "game_language": "0" }
-    },
-    {
-      "id": "frame_rate",
-      "label": "Frame rate",
-      "help": "30 is the Xbox's own; 60 is smoother and needs a PC that handles twice the work; 120 needs a fast processor and a screen of 120 Hz or more.",
-      "choices": [
-        { "label": "30 fps", "set": { "frame_rate": "30" } },
-        { "label": "60 fps", "set": { "frame_rate": "60" } },
-        { "label": "120 fps", "set": { "frame_rate": "120" } }
-      ],
-      "defaults": { "frame_rate": "60" }
+      "defaults": { "widescreen": "1" }
     },
     {
       "id": "resolution",
       "label": "Resolution",
       "help": "What the game draws at: higher is smoother and costs more.",
+      "group": "Display",
       "choices": [
         { "label": "Like the screen", "set": { "render_scale": "0" } },
         { "label": "480p (Xbox)", "set": { "render_scale": "1" } },
@@ -105,33 +83,42 @@
       "defaults": { "render_scale": "0" }
     },
     {
-      "id": "picture",
-      "label": "Picture",
-      "help": "The game's own widescreen mode (wider view, no black bars); 21:9 takes the shape of a screen wider than 16:9 (films and loading screens stay 16:9); or 4:3 like a classic TV.",
+      "id": "frame_rate",
+      "label": "Frame rate",
+      "help": "30 is the Xbox's own; 60 is smoother and needs a PC that handles twice the work; 120 needs a fast processor and a screen of 120 Hz or more.",
+      "group": "Display",
       "choices": [
-        { "label": "16:9", "set": { "widescreen": "1" } },
-        { "label": "21:9", "set": { "widescreen": "2" } },
-        { "label": "4:3", "set": { "widescreen": "0" } }
+        { "label": "30 fps", "set": { "frame_rate": "30" } },
+        { "label": "60 fps", "set": { "frame_rate": "60" } },
+        { "label": "120 fps", "set": { "frame_rate": "120" } }
       ],
-      "defaults": { "widescreen": "1" }
+      "defaults": { "frame_rate": "60" }
+    },
+    {
+      "id": "vsync",
+      "label": "V-Sync",
+      "help": "The picture never tears; on a slow PC the game may drop to 30 fps.",
+      "group": "Display",
+      "choices": [
+        { "label": "Off", "set": { "vsync": "0" } },
+        { "label": "On", "set": { "vsync": "1" } }
+      ],
+      "defaults": { "vsync": "0" }
     },
     {
       "id": "field_of_view",
       "label": "Field of view",
       "help": "How wide the camera sees: 100% is the game's own.",
-      "choices": [
-        { "label": "75%", "set": { "field_of_view": "75" } },
-        { "label": "90%", "set": { "field_of_view": "90" } },
-        { "label": "100%", "set": { "field_of_view": "100" } },
-        { "label": "115%", "set": { "field_of_view": "115" } },
-        { "label": "130%", "set": { "field_of_view": "130" } }
-      ],
+      "group": "Display",
+      "slider": { "key": "field_of_view", "min": 75, "max": 130, "step": 5, "format": "%d" },
       "defaults": { "field_of_view": "100" }
     },
     {
       "id": "texture_filter",
       "label": "Texture filter",
       "help": "Anisotropic filtering: roads and walls stay sharp at a slant. 16x costs little on any graphics card.",
+      "group": "Graphics",
+      "advanced": true,
       "choices": [
         { "label": "Off", "set": { "anisotropy": "1" } },
         { "label": "4x", "set": { "anisotropy": "4" } },
@@ -144,6 +131,7 @@
       "id": "sharp_textures",
       "label": "Sharp textures",
       "help": "The textures of roads, buildings and cars enlarged with their edges kept, for when you see them from close. They take more graphics memory and sharpen a few seconds after a place loads.",
+      "group": "Graphics",
       "choices": [
         { "label": "Off", "set": { "sharp_textures": "0" } },
         { "label": "On", "set": { "sharp_textures": "1" } }
@@ -154,6 +142,7 @@
       "id": "modern_effects",
       "label": "Modern effects",
       "help": "Glow, sharpening, colour, vignette and ambient occlusion; F10 switches them while playing.",
+      "group": "Graphics",
       "choices": [
         { "label": "On", "set": { "effects": "1" } },
         { "label": "Off", "set": { "effects": "0" } }
@@ -161,19 +150,26 @@
       "defaults": { "effects": "1" }
     },
     {
-      "id": "frame_counter",
-      "label": "Frame counter",
-      "help": "Frames per second in a corner while playing.",
+      "id": "language",
+      "label": "Language",
+      "help": "The game's language. Automatic follows Windows.",
+      "group": "Game",
       "choices": [
-        { "label": "Off", "set": { "fps_counter": "0" } },
-        { "label": "On", "set": { "fps_counter": "1" } }
+        { "label": "Automatic", "set": { "game_language": "0" } },
+        { "label": "English", "set": { "game_language": "1" } },
+        { "label": "Deutsch", "set": { "game_language": "3" } },
+        { "label": "Français", "set": { "game_language": "4" } },
+        { "label": "Español", "set": { "game_language": "5" } },
+        { "label": "Italiano", "set": { "game_language": "6" } },
+        { "label": "Português (Brasil)", "set": { "game_language": "7" } }
       ],
-      "defaults": { "fps_counter": "0" }
+      "defaults": { "game_language": "0" }
     },
     {
       "id": "hud",
       "label": "HUD",
       "help": "The game's own; HD, the game's own with its pictures redrawn sharp (from the folder hud_redrawn); or mc3port's, a new HUD sharp at any resolution.",
+      "group": "Game",
       "choices": [
         { "label": "The game's", "set": { "hud_style": "0" } },
         { "label": "HD", "set": { "hud_style": "2" } },
@@ -185,6 +181,8 @@
       "id": "speed_units",
       "label": "Speed units",
       "help": "In mc3port's HUD.",
+      "group": "Game",
+      "when": { "hud_style": "1" },
       "choices": [
         { "label": "mph", "set": { "hud_units": "0" } },
         { "label": "km/h", "set": { "hud_units": "1" } }
@@ -192,9 +190,21 @@
       "defaults": { "hud_units": "0" }
     },
     {
+      "id": "frame_counter",
+      "label": "Frame counter",
+      "help": "Frames per second in a corner while playing.",
+      "group": "Game",
+      "choices": [
+        { "label": "Off", "set": { "fps_counter": "0" } },
+        { "label": "On", "set": { "fps_counter": "1" } }
+      ],
+      "defaults": { "fps_counter": "0" }
+    },
+    {
       "id": "opening_films",
       "label": "Opening films",
       "help": "The Rockstar logos and the game's intro at start.",
+      "group": "Game",
       "choices": [
         { "label": "Skipped", "set": { "skip_intro": "1" } },
         { "label": "Shown", "set": { "skip_intro": "0" } }
@@ -205,6 +215,7 @@
       "id": "loading_screens",
       "label": "Loading screens",
       "help": "How long they stay at least, to read them; the shortest is 2 seconds.",
+      "group": "Game",
       "choices": [
         { "label": "2 seconds", "set": { "loading_screen_seconds": "0" } },
         { "label": "4 seconds", "set": { "loading_screen_seconds": "4" } },
@@ -214,9 +225,18 @@
       "defaults": { "loading_screen_seconds": "0" }
     },
     {
+      "id": "volume",
+      "label": "Volume",
+      "help": "Overall volume; 100 is the loudest.",
+      "group": "Audio",
+      "slider": { "key": "volume", "min": 0, "max": 100, "step": 5, "format": "%d" },
+      "defaults": { "volume": "100" }
+    },
+    {
       "id": "loading_music",
       "label": "PS2 loading music",
       "help": "The PS2 version's loading-screen music, from your own WAV files (1.wav to 18.wav in the loading_music folder; docs/loading_music/README.md says how). Longer loading screens give it time to play.",
+      "group": "Audio",
       "choices": [
         { "label": "On", "set": { "loading_music": "1" } },
         { "label": "Off", "set": { "loading_music": "0" } }
@@ -227,25 +247,21 @@
       "id": "loading_music_volume",
       "label": "Loading music volume",
       "help": "The PS2 loading music's own volume; it also follows the overall volume.",
-      "choices": [
-        { "label": "100", "set": { "loading_music_volume": "100" } },
-        { "label": "70", "set": { "loading_music_volume": "70" } },
-        { "label": "50", "set": { "loading_music_volume": "50" } },
-        { "label": "25", "set": { "loading_music_volume": "25" } }
-      ],
+      "group": "Audio",
+      "advanced": true,
+      "when": { "loading_music": "1" },
+      "slider": { "key": "loading_music_volume", "min": 0, "max": 100, "step": 5, "format": "%d" },
       "defaults": { "loading_music_volume": "70" }
-    },
+    }
+  ],
+  "actions": [
+    { "id": "open_saves", "label": "Open the saves folder", "open": "saves" },
+    { "id": "open_logs", "label": "Open the logs folder", "help": "The log of each session, for a report.", "open": "logs" },
     {
-      "id": "volume",
-      "label": "Volume",
-      "help": "Overall volume; 100 is the loudest.",
-      "choices": [
-        { "label": "100", "set": { "volume": "100" } },
-        { "label": "75", "set": { "volume": "75" } },
-        { "label": "50", "set": { "volume": "50" } },
-        { "label": "25", "set": { "volume": "25" } }
-      ],
-      "defaults": { "volume": "100" }
+      "id": "clear_shader_cache",
+      "label": "Clear the shader cache",
+      "help": "The compiled shaders, made again as places are seen: only if the picture is wrong after a graphics driver update.",
+      "clear": "data/shader_cache"
     }
   ],
   "folders": {
@@ -266,10 +282,23 @@
       { "path": "{local}/mc3port/logs", "if": "{local}/mc3port/xbox_hdd" },
       { "path": "{local}/mc3port/logs", "if": "{local}/mc3port/mc3port.ini" },
       { "path": "{documents}/mc3port/logs" }
+    ],
+    "data": [
+      { "path": "{install}", "if": "{install}/portable.txt" },
+      { "path": "{install}", "if": "{install}/mc3port.ini" },
+      { "path": "{documents}/mc3port", "if": "{documents}/mc3port/xbox_hdd" },
+      { "path": "{documents}/mc3port", "if": "{documents}/mc3port/mc3port.ini" },
+      { "path": "{local}/mc3port", "if": "{local}/mc3port/xbox_hdd" },
+      { "path": "{local}/mc3port", "if": "{local}/mc3port/mc3port.ini" },
+      { "path": "{documents}/mc3port" }
     ]
   },
   "exit_codes": {
     "2": "mc3port could not use your disc image: it is missing, incomplete, or another version or region. It needs the European (PAL) or USA release of Midnight Club 3: DUB Edition Remix, as a complete .iso: pick it again on the game's page.",
     "3": "mc3port could not start Direct3D 11, which it needs to draw the game. Update the graphics driver; on Linux, install the 32-bit Vulkan and OpenGL libraries (see the README, Linux)."
-  }
+  },
+  "system": {
+    "windows": { "version": "10", "graphics": { "d3d11": "11.0" } }
+  },
+  "looks": { "graphics": "d3d11" }
 }
