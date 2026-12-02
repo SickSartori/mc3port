@@ -46,6 +46,10 @@
   busy checking over and over (half of its core's time at 60 fps); it now sleeps until the drawing gets there. In a
   drive through the city at 60 fps the game's core is busy a quarter to a third of the time instead of over half, and
   mc3port as a whole uses about a tenth less processor time, with the same frame rate.
+- **A tidier settings page in RecompLauncher**: the settings under Display, Graphics, Game and Audio headings; volume,
+  loading music volume and field of view on sliders; speed units only with mc3port's HUD and the loading music's
+  volume only with the music on; buttons to open the saves and logs folders and to clear the shader cache. The game's
+  page also says it needs Windows 10 and Direct3D 11.
 
 ### Fixed
 
