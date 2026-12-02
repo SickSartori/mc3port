@@ -9,3 +9,5 @@ IDR_FONT_MEDIUM_ITALIC RCDATA "../third_party/fonts/BarlowSemiCondensed-MediumIt
 IDR_FONT_EXTRABOLD_ITALIC RCDATA "../third_party/fonts/BarlowSemiCondensed-ExtraBoldItalic.ttf"
 IDR_LAUNCHER_MUSIC RCDATA "launcher_music.mp3"
 IDR_FONT_BLACK_ITALIC RCDATA "../third_party/fonts/BarlowSemiCondensed-BlackItalic.ttf"
+// Michroma (SIL Open Font License, third_party/fonts/Michroma-OFL.txt): wide and squared as the game's own letters, for the song's title.
+IDR_FONT_GAME_TITLE RCDATA "../third_party/fonts/Michroma-Regular.ttf"

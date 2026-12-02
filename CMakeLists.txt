@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(mc3port VERSION 0.4.2 LANGUAGES C CXX)
+project(mc3port VERSION 0.4.3 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -60,6 +60,7 @@ if(WIN32)
         ${XPORT_RUNTIME_SOURCES}
         src/pc/archive_mods.cpp
         src/pc/audio_mixer.cpp
+        src/pc/decal_pages.cpp
         src/pc/dsound_hle.cpp
         src/pc/game_disc.cpp
         src/pc/hle_patches.cpp
@@ -81,7 +82,7 @@ if(WIN32)
         src/pc/vcdiff.cpp
         res/launcher.rc
     )
-    target_link_libraries(mc3runtime PRIVATE xportcore shell32 user32 gdi32 version winmm ole32 xaudio2 d3d11 dxgi d3dcompiler dbghelp dwmapi bcrypt comdlg32 winhttp windowscodecs imgui mf mfplat mfreadwrite mfuuid shlwapi SDL3::SDL3-static)
+    target_link_libraries(mc3runtime PRIVATE xportcore shell32 user32 gdi32 version winmm ole32 xaudio2 d3d11 dxgi d3dcompiler dbghelp dwmapi bcrypt comdlg32 winhttp windowscodecs imgui mf mfplat mfreadwrite mfuuid shlwapi SDL3::SDL3-static rl_achievements)
     target_compile_definitions(mc3runtime PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE
                                MC3PORT_VERSION="${PROJECT_VERSION}" ${MC3_VERSION_DEFINES})
     target_compile_options(mc3runtime PRIVATE /utf-8)
@@ -107,6 +108,12 @@ if(WIN32)
         /BASE:0x10000 /FIXED /DYNAMICBASE:NO /LARGEADDRESSAWARE
         /SAFESEH:NO /INCREMENTAL:NO /RELEASE
     )
+    # The pictures and translation the game looks for beside mc3.exe, as the packages have them: without them a build
+    # started from its own folder showed the game's radar with mc3port's HUD, the game's logo without PC Port, and had no HD HUD nor Português.
+    foreach(folder textures_port hud_mc3port hud_redrawn translations)
+        add_custom_command(TARGET mc3 POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/${folder} $<TARGET_FILE_DIR:mc3>/${folder})
+    endforeach()
     add_dependencies(mc3 mc3runtime)
 
     # Tests: ctest --test-dir build/pc-x86 -C Release. They need no game file; disc_real uses MC3_TEST_DISC if set.
@@ -127,6 +134,8 @@ if(WIN32)
         target_link_libraries(test_soundtracks PRIVATE mf mfplat mfreadwrite mfuuid ole32 shell32)
         mc3_test(test_audio_gains)
         mc3_test(test_vcdiff src/pc/vcdiff.cpp)
+        mc3_test(test_decal_pages src/pc/decal_pages.cpp ${XPORT_DIR}/src/pc/log.cpp ${XPORT_DIR}/src/pc/paths.cpp)
+        xport_identity(test_decal_pages mc3port MC3PORT MC3_)
         mc3_test(test_archive_mods src/pc/archive_mods.cpp ${XPORT_DIR}/src/pc/log.cpp ${XPORT_DIR}/src/pc/paths.cpp)
         xport_identity(test_archive_mods mc3port MC3PORT MC3_)
         mc3_test(test_launcher_style src/pc/settings.cpp ${XPORT_DIR}/src/pc/log.cpp ${XPORT_DIR}/src/pc/paths.cpp)

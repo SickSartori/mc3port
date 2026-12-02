@@ -4,7 +4,7 @@
 #   dist/mc3port-<version>-windows-portable.zip  (a folder "mc3port" with mc3.exe, mc3runtime.dll, README.txt, and the
 #                                                 other documents in docs; the same folder name in every version, so a
 #                                                 new zip extracted in the same place updates the old one)
-#   dist/mc3port-<version>-linux.tar.gz          (the portable folder plus install.sh for Wine, and the menu icon)
+#   dist/mc3port-<version>-linux-wine.tar.gz          (the portable folder plus install.sh for Wine, and the menu icon)
 #   dist/SHA256SUMS
 # The version comes from project(... VERSION ...) in CMakeLists.txt. No game file can end up in the package.
 # PowerShell 7 (pwsh), as in the workflow: Windows PowerShell 5's Compress-Archive writes backslashes in the zip's
@@ -70,6 +70,9 @@ if ($From) {
     # The HD HUD's pictures (hud_redrawn/README.md)
     New-Item -ItemType Directory -Force "$stage\hud_redrawn" | Out-Null
     Copy-Item hud_redrawn/*.png, hud_redrawn/README.md "$stage\hud_redrawn"
+    # Pictures for every HUD: mc3port's logo (textures_port/README.md)
+    New-Item -ItemType Directory -Force "$stage\textures_port" | Out-Null
+    Copy-Item textures_port/*.png, textures_port/README.md "$stage\textures_port"
     # mc3port's HUD: the radar the game draws, in its style (hud_mc3port/README.md)
     New-Item -ItemType Directory -Force "$stage\hud_mc3port" | Out-Null
     Copy-Item hud_mc3port/*.png, hud_mc3port/README.md "$stage\hud_mc3port"
@@ -83,7 +86,11 @@ if ($From) {
     [IO.File]::WriteAllText((Join-Path (Resolve-Path $stage) "README.txt"), $readme, (New-Object Text.UTF8Encoding $false))
     Copy-Item third_party/imgui/LICENSE.txt "$stage\docs\licenses\imgui-LICENSE.txt"
     Copy-Item third_party/fonts/OFL.txt "$stage\docs\licenses\barlow-OFL.txt"
+    Copy-Item third_party/fonts/Michroma-OFL.txt "$stage\docs\licenses\michroma-OFL.txt"
     Copy-Item third_party/sdl3/LICENSE.txt "$stage\docs\licenses\sdl3-LICENSE.txt"
+    Copy-Item external/xport/third_party/rl_achievements/LICENSE "$stage\docs\licenses\recomp-achievements-LICENSE.txt"
+    Copy-Item external/xport/third_party/rl_achievements/third_party/rcheevos/LICENSE "$stage\docs\licenses\rcheevos-LICENSE.txt"
+    Copy-Item external/xport/third_party/rl_achievements/third_party/cjson/LICENSE "$stage\docs\licenses\cjson-LICENSE.txt"
 }
 
 $forbidden = Get-ChildItem $stage -Recurse -File | Where-Object { $_.Extension -in ".iso", ".xbe", ".xiso", ".log", ".ini" }
@@ -100,7 +107,7 @@ New-Item -ItemType Directory -Force $linux | Out-Null
 Copy-Item "$stage\*" $linux -Recurse
 Copy-Item tools/install-linux.sh "$linux\install.sh"
 Copy-Item docs/logo.png "$linux\mc3port.png"
-tar -czf "dist/mc3port-$version-linux.tar.gz" -C dist/linux mc3port; if ($LASTEXITCODE) { throw "tar failed" }
+tar -czf "dist/mc3port-$version-linux-wine.tar.gz" -C dist/linux mc3port; if ($LASTEXITCODE) { throw "tar failed" }
 Remove-Item dist/linux -Recurse -Force
 
 $iscc = @($env:ISCC, "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe",

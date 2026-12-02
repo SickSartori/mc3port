@@ -7,7 +7,9 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <mutex>
 #include <set>
+#include <string>
 #include <vector>
 
 #include "imgui.h"
@@ -131,15 +133,14 @@ Special g_special;
 uint32_t g_gauge_texture = 0;  // the tracks' texture, known from the slipstream's
 
 // The radar's ring: one quad of the radar's texture (its lower right quarter: the dark disc, the ring and the tab with
-// the N), about 127 x 127 in the lower left, before the map and the icons. The game's stays (its dark disc is under
-// the map); the new HUD draws its own ring over its ring and tab.
-// shortcut: one player only; in split screen each radar keeps the game's ring. Read them per player when that is wanted.
+// the N), about 127 x 127 in the lower left, before the map and the icons (86 x 86 in split screen). The game's stays
+// (its dark disc is under the map); the new HUD draws its own ring over its ring and tab.
 struct Radar {
     float x = 0, y = 0, side = 0;  // centre and side of the quad (it turns with the map: north is up on it)
     float north_x = 0, north_y = -1;  // towards its tab
     int presents_since = 1000;
 };
-Radar g_radar;
+Radar g_radars[2];  // [1] the lower one (the only one with one player), [0] the upper player's in split screen
 
 // One frame's reading, complete: its players replace the last ones (a reading without a speedometer and its needle,
 // a frame cut short, changes nothing).
@@ -257,12 +258,18 @@ int g_presents_without = 0;  // presents since the last dial was read
 }  // namespace
 
 // hud_style 0 and 1 and hud_aspect apply at once: read once a frame (hud_settings_refresh), not at every draw.
-// hud_style 2 (the redrawn pictures) still needs a restart: its folder is read when the renderer starts.
+// The style's replacement pictures (hud_mc3port's radar, hud_redrawn) follow it too, at the next frame shown; hud_style
+// 2's narrower side arcs still need a restart (renderer_game.cpp).
 std::atomic<int> g_live_hud_style{-1};
 std::atomic<bool> g_live_hud_aspect{false};
 
+const char* hud_replacement_folder(int style) { return style == 2 ? "hud_redrawn" : style == 1 ? "hud_mc3port" : ""; }
+
 void hud_settings_refresh() {
-    g_live_hud_style = static_cast<int>(setting("hud_style"));
+    const int style = static_cast<int>(setting("hud_style"));
+    static std::atomic<int> folder_style{static_cast<int>(setting_at_start("hud_style"))};  // nv2a.cpp set its folder
+    if (folder_style.exchange(style) != style) renderer_replacement_folder(hud_replacement_folder(style));
+    g_live_hud_style = style;
     g_live_hud_aspect = setting("hud_aspect") != 0;
 }
 
@@ -293,8 +300,10 @@ bool hud_take_quad(const HudQuad& q) {
 
     if (q.left_half) {
         const float side = std::hypot(q.x[1] - q.x[0], q.y[1] - q.y[0]);
-        if (hide && !q.program && g_players.size() == 1 && side > 90 && side < 170 && std::fabs(u0 - 0.5f) < 0.02f &&
-            std::fabs(v0 - 0.5f) < 0.02f && std::fabs(u1 - 1) < 0.02f && std::fabs(v1 - 1) < 0.02f) {
+        const bool split = g_players.size() == 2;
+        if (hide && !q.program && (g_players.size() == 1 || split) && side > (split ? 60 : 90) && side < 170 &&
+            std::fabs(u0 - 0.5f) < 0.02f && std::fabs(v0 - 0.5f) < 0.02f && std::fabs(u1 - 1) < 0.02f &&
+            std::fabs(v1 - 1) < 0.02f) {
             // Turned or not: the centre is the corners' middle, the tab is on the side of the larger v (seen in play).
             float cx = 0, cy = 0, nx = 0, ny = 0;
             int on_top = 0;
@@ -304,9 +313,11 @@ bool hud_take_quad(const HudQuad& q) {
             }
             if (on_top == 2) {
                 const float dx = nx / 2 - cx, dy = ny / 2 - cy, length = std::max(std::hypot(dx, dy), 1e-3f);
-                g_radar.x = cx, g_radar.y = cy, g_radar.side = side;
-                g_radar.north_x = dx / length, g_radar.north_y = dy / length;
-                g_radar.presents_since = 0;
+                const ShownPicture pic = renderer_shown_picture();
+                Radar& radar = g_radars[split && cy < pic.surface_height / 2 + pic.surface_top ? 0 : 1];
+                radar.x = cx, radar.y = cy, radar.side = side;
+                radar.north_x = dx / length, radar.north_y = dy / length;
+                radar.presents_since = 0;
             }
             return false;
         }
@@ -396,7 +407,8 @@ bool hud_take_quad(const HudQuad& q) {
         // A dial's face (or the gear's circle): a square; a needle follows on the same texture (or the digit).
         // Left out once a needle or a digit has shown what the texture is (from the next frame), so that no other
         // square goes missing.
-        if (std::fabs(width - height) < 0.12f * std::max(width, height) && width >= 30) {
+        // At least 30 across; 20 in split screen, where the gear's circle is 24 (seen 2 Dec 2026).
+        if (std::fabs(width - height) < 0.12f * std::max(width, height) && width >= (g_players.size() == 2 ? 20 : 30)) {
             Dial face;
             face.seen = true, face.left = left, face.top = top, face.right = right, face.bottom = bottom;
             for (size_t i = 0; i < r.early_needles.size(); ++i) {
@@ -460,7 +472,9 @@ bool hud_take_quad(const HudQuad& q) {
 
 void hud_frame_shown() {
     if (g_special.presents_since < 1000) ++g_special.presents_since;
-    if (g_radar.presents_since < 1000) ++g_radar.presents_since;
+    for (Radar& radar : g_radars) {
+        if (radar.presents_since < 1000) ++radar.presents_since;
+    }
     // A menu or a loading screen: no dials for a while.
     if (hud_reading() && ++g_presents_without > 30 && !g_players.empty()) {
         g_players.clear();
@@ -536,10 +550,135 @@ void dial(ImDrawList* list, const HudFonts& fonts, ImVec2 c, float radius, float
 
 }  // namespace
 
+// The song's title, set by the game on a song change (hle_patches.cpp), shown for a few seconds.
+std::mutex g_song_mutex;
+std::string g_song_text;
+ULONGLONG g_song_at = 0;
+
+// One line as the game writes its title: small capitals (a lower-case letter is a smaller capital), gold with a dark
+// edge, centred on centre_x. Letters outside ASCII are drawn as they are, at the smaller size. Returns the line's
+// width.
+float draw_small_caps(ImDrawList* list, ImFont* font, float size, float centre_x, float top, const std::string& text,
+                     float fade) {
+    struct Run {
+        std::string text;
+        bool low;
+    };
+    std::vector<Run> runs;
+    for (const char c : text) {
+        const unsigned char u = static_cast<unsigned char>(c);
+        const bool low = (u >= 'a' && u <= 'z') || u >= 0x80;
+        if (runs.empty() || runs.back().low != low) runs.push_back({"", low});
+        runs.back().text += u >= 'a' && u <= 'z' ? static_cast<char>(u - 32) : c;
+    }
+    const float small_size = size * 0.78f;
+    float width = 0;
+    for (const Run& run : runs) width += font->CalcTextSizeA(run.low ? small_size : size, FLT_MAX, 0, run.text.c_str()).x;
+    const ImU32 gold = IM_COL32(232, 176, 84, static_cast<int>(255 * fade));
+    const ImU32 edge = IM_COL32(20, 12, 4, static_cast<int>(230 * fade));
+    const float e = std::max(1.0f, size / 14);
+    // For contrast over a bright car or road, a soft dark halo around the letters instead of a plate behind them (the
+    // plate was not liked, 30 Nov 2026): a faint wide ring, then the dark edge, then the gold, each over the whole line.
+    const ImU32 halo = IM_COL32(0, 0, 0, static_cast<int>(24 * fade));  // 24 copies overlap
+    for (int pass = 0; pass < 3; ++pass) {
+        float x = centre_x - width / 2;
+        for (const Run& run : runs) {
+            const float run_size = run.low ? small_size : size;
+            // shortcut: the baseline taken at 0.8 of the size, near enough for Michroma; read the font's ascent if it changes
+            const ImVec2 at(x, top + (size - run_size) * 0.8f);
+            if (pass < 2) {
+                // Copies all round, twelve to a circle: eight far apart showed as doubled outlines (a grain).
+                const float radii[2] = {pass == 0 ? e * 1.6f : e, pass == 0 ? e * 2.4f : 0};
+                for (const float r : radii) {
+                    for (int k = 0; r > 0 && k < 12; ++k) {
+                        const float angle = k * 0.5235988f;  // 30 degrees
+                        list->AddText(font, run_size, ImVec2(at.x + std::cos(angle) * r, at.y + std::sin(angle) * r),
+                                      pass == 0 ? halo : edge, run.text.c_str());
+                    }
+                }
+            } else {
+                list->AddText(font, run_size, at, gold, run.text.c_str());
+                // Michroma has one weight: written again a little to the right, it reads as the game's bold letters.
+                list->AddText(font, run_size, ImVec2(at.x + run_size / 22, at.y), gold, run.text.c_str());
+            }
+            x += font->CalcTextSizeA(run_size, FLT_MAX, 0, run.text.c_str()).x;
+        }
+    }
+    return width;
+}
+
+// The title in a dark band low between the radar and the dials: the song in white (without its quotes), the rest
+// (the artist's line) smaller in the HUD's colour. With no dials too (the camera before a race).
+// With the game's HUDs (like_game) it is written as the game writes it, in the same place: two gold lines in small
+// capitals, the song in its quotes, between the radar and the dials.
+void draw_song_title(ImDrawList* list, const HudFonts& fonts, const ShownPicture& pic, ImU32 accent, bool like_game) {
+    constexpr ULONGLONG kShown = 6000, kFade = 400;  // kShown as in hud_song_title_shown
+    std::string text;
+    ULONGLONG age;
+    {
+        std::lock_guard<std::mutex> lock(g_song_mutex);
+        age = GetTickCount64() - g_song_at;
+        if (g_song_text.empty() || age >= kShown) return;
+        text = g_song_text;
+    }
+    const float fade = std::min({1.0f, age / static_cast<float>(kFade), (kShown - age) / static_cast<float>(kFade)});
+    const size_t line_end = text.find('\n');
+    if (like_game) {
+        const float size = pic.window_height * 0.034f, centre_x = pic.window_left + pic.window_width / 2;
+        const std::string first = text.substr(0, line_end);
+        const std::string second = line_end == std::string::npos ? "" : text.substr(line_end + 1);
+        // The second line ends at 0.88, above the game's rear-view mirror (from 0.91).
+        const float top = pic.window_top + pic.window_height * 0.80f, pitch = pic.window_height * 0.042f;
+        draw_small_caps(list, fonts.title, size, centre_x, top, first, fade);
+        if (!second.empty()) draw_small_caps(list, fonts.title, size, centre_x, top + pitch, second, fade);
+        return;
+    }
+    std::string song = text.substr(0, line_end);
+    if (song.size() > 2 && song.front() == '"' && song.back() == '"') song = song.substr(1, song.size() - 2);
+    const std::string rest = line_end == std::string::npos ? "" : text.substr(line_end + 1);
+    const float s = pic.window_height / 720.0f, song_size = 24 * s, rest_size = 16 * s;
+    const ImVec2 song_extent = fonts.numbers->CalcTextSizeA(song_size, FLT_MAX, 0, song.c_str());
+    const ImVec2 rest_extent = rest.empty() ? ImVec2(0, 0) : fonts.labels->CalcTextSizeA(rest_size, FLT_MAX, 0, rest.c_str());
+    const float width = std::max(song_extent.x, rest_extent.x) + 44 * s;
+    const float height = song_extent.y + rest_extent.y + (rest.empty() ? 14 : 18) * s;
+    const ImVec2 centre(pic.window_left + pic.window_width / 2, pic.window_top + pic.window_height * 0.855f);  // low, clear of the car, above the game's rear-view mirror (from 0.91)
+    const ImVec2 a(centre.x - width / 2, centre.y - height / 2), b(centre.x + width / 2, centre.y + height / 2);
+    const auto faded = [fade](ImU32 c) {
+        const ImU32 alpha = static_cast<ImU32>((c >> IM_COL32_A_SHIFT & 0xFF) * fade);
+        return (c & ~IM_COL32_A_MASK) | alpha << IM_COL32_A_SHIFT;
+    };
+    list->AddRectFilled(a, b, faded(colour(11, 11, 13, 0.8f)), 6 * s);
+    list->AddRectFilled(ImVec2(a.x, a.y + 6 * s), ImVec2(a.x + 4 * s, b.y - 6 * s), faded(accent));
+    float y = a.y + 7 * s;
+    list->AddText(fonts.numbers, song_size, ImVec2(centre.x - song_extent.x / 2 + 2 * s, y), faded(colour(244, 244, 244)),
+                  song.c_str());
+    y += song_extent.y + 4 * s;
+    if (!rest.empty()) {
+        list->AddText(fonts.labels, rest_size, ImVec2(centre.x - rest_extent.x / 2 + 2 * s, y), faded(accent), rest.c_str());
+    }
+}
+
+void hud_song_title(const char* text) {
+    std::lock_guard<std::mutex> lock(g_song_mutex);
+    g_song_text = text ? text : "";
+    g_song_at = GetTickCount64();
+    log_line("hud: song title \"%s\"", g_song_text.c_str());
+}
+
+bool hud_song_title_shown() {
+    std::lock_guard<std::mutex> lock(g_song_mutex);
+    return !g_song_text.empty() && GetTickCount64() - g_song_at < 6000;
+}
+
 void hud_draw(ImDrawList* list, const HudFonts& fonts) {
-    if (!hud_enabled() || g_players.empty()) return;
     const ShownPicture pic = renderer_shown_picture();
     if (pic.surface_width <= 0 || pic.window_width <= 0) return;
+    // The title with the game's HUDs too, there written as the game's own.
+    draw_song_title(list, fonts, pic, colour(static_cast<int>(std::clamp(g_hud_colour[0], 0.0f, 1.0f) * 255),
+                                             static_cast<int>(std::clamp(g_hud_colour[1], 0.0f, 1.0f) * 255),
+                                             static_cast<int>(std::clamp(g_hud_colour[2], 0.0f, 1.0f) * 255)),
+                    !hud_enabled());
+    if (!hud_enabled() || g_players.empty()) return;
     const float scale_x = pic.window_width / pic.surface_width, scale_y = pic.window_height / pic.surface_height;
     // Where a surface pixel shows: with hud_aspect the game's HUD is narrowed towards the right (renderer_d3d11.cpp).
     const float full_width = pic.surface_width + 2 * pic.surface_left;
@@ -560,19 +699,22 @@ void hud_draw(ImDrawList* list, const HudFonts& fonts) {
     // the speedometer's outer ring, the damage on a ring of its own inside it, the special ability around the radar.
     float radar_r = 0;
     ImVec2 radar_c;
-    if (g_radar.presents_since < 30) {
+    // Each radar's; radar_c and radar_r stay the lower one's, the only one with one player (the special ability's
+    // arc and the speedometer's place are measured from it).
+    for (const Radar& radar : g_radars) {
+        if (radar.presents_since >= 30) continue;
         // The radar is the game's, its ring texture drawn again in mc3port's style (hud_mc3port). Over it, here, what
         // that texture cannot do (its palette is not coloured by the game): the N in a disc of the HUD's colour on the
         // tab. No line in that colour round the map: the opponents and checkpoints sit on the band's edge and any line
         // there crossed them. Measured on the texture, in its texels (the ring quad shows 128 of them): the ring's
         // centre is 3.7 texels from the quad's centre away from the tab and 0.8 to its right, the tab's centre 57.2
         // texels towards it. All turn with the map, as the quad does.
-        const float half = g_radar.side / 2;
-        radar_c = ImVec2(pic.window_left + (g_radar.x * narrow - pic.surface_left) * scale_x,
-                         pic.window_top + (g_radar.y - pic.surface_top) * scale_y);
-        radar_r = half * scale_y;
-        const float texel = g_radar.side / 128 * scale_y;
-        const ImVec2 north(g_radar.north_x, g_radar.north_y), right(-g_radar.north_y, g_radar.north_x);
+        const float half = radar.side / 2;
+        radar_c = ImVec2(pic.window_left + (radar.x * narrow - pic.surface_left) * scale_x,
+                         pic.window_top + (radar.y - pic.surface_top) * scale_y);
+        radar_r = half * scale_y;  // the last, the lower one's
+        const float texel = radar.side / 128 * scale_y;
+        const ImVec2 north(radar.north_x, radar.north_y), right(-radar.north_y, radar.north_x);
         const ImVec2 ring(radar_c.x + (-3.7f * north.x + 0.8f * right.x) * texel,
                           radar_c.y + (-3.7f * north.y + 0.8f * right.y) * texel);
         const ImVec2 n(ring.x + (57.2f * north.x - 0.3f * right.x) * texel, ring.y + (57.2f * north.y - 0.3f * right.y) * texel);

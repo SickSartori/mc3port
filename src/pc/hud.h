@@ -27,6 +27,8 @@ bool hud_enabled();
 // hud_style 1 and hud_aspect as they are now (they apply at once); refreshed once a frame by hud_settings_refresh.
 bool hud_aspect_on();
 void hud_settings_refresh();
+// The folder of replacement pictures for a hud_style: hud_mc3port (1), hud_redrawn (2), none ("").
+const char* hud_replacement_folder(int style);
 // Whether the dials are read: for the new HUD, and for hud_aspect (renderer_d3d11.cpp narrows what lies in them).
 bool hud_reading();
 // The draw is one of the dials the new HUD replaces: it is then not drawn (with hud_style only).
@@ -44,7 +46,12 @@ void hud_frame_shown();
 struct HudFonts {
     ImFont* numbers;  // dial numbers, the gear
     ImFont* labels;   // units and captions
+    ImFont* title;    // the song's title with the game's HUDs, wide and squared as the game's letters
 };
 void hud_draw(ImDrawList* list, const HudFonts& fonts);
+// The game set the song's title it shows on a song change (its text, UTF-8): mc3port's HUD draws it in its own style.
+void hud_song_title(const char* text);
+// A title is on screen now: hud_draw is needed with the game's HUDs too.
+bool hud_song_title_shown();
 
 }  // namespace xport::pc

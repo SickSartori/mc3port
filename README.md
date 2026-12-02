@@ -123,7 +123,7 @@ be switched off, see [Privacy](#privacy)). Without an audio device the game simp
 | **[RecompLauncher](https://recomplauncher.com/game/mc3port)** (easiest) | Find mc3port in the catalog and install it. The launcher checks your disc, keeps the main settings on the game's page and starts the game straight away. | Automatic |
 | **Installer** | Download `mc3port-<version>-windows-setup.exe` from the [latest release](https://github.com/SickSartori/mc3port/releases/latest) and run it. It installs for your user only (no administrator rights), with Start menu and desktop shortcuts. | The launcher tells you; its Update button has your browser download the new installer |
 | **Portable** | Download `mc3port-<version>-windows-portable.zip`, extract it anywhere and start `mc3port\mc3.exe`. | Extract the new version over the old one |
-| **Linux (Wine)** | Download `mc3port-<version>-linux.tar.gz`: see [Linux](#linux-experimental). | Run `install.sh` again |
+| **Linux (Wine)** | Download `mc3port-<version>-linux-wine.tar.gz`: see [Linux](#linux-experimental). | Run `install.sh` again |
 
 Every package contains `README.txt`, a short guide, and `CHANGELOG.md`. To check a download, compare its SHA-256 with
 the release's `SHA256SUMS`. From 0.4.0 the files are code signed (see [Code signing policy](#code-signing-policy));
@@ -155,7 +155,9 @@ next to `mc3.exe` keeps them in the game's own folder instead.
 
 ### Linux (experimental)
 
-mc3port is a Windows program that also runs on Linux through **Wine**. It has been tested on one machine with Wine 11
+mc3port is a Windows program that also runs on Linux through **Wine**. There is no native Linux build: the Linux
+package, `-linux-wine.tar.gz`, holds the same Windows build as the zip, with a script that installs and starts it
+under Wine; RecompLauncher runs the Windows zip through Proton instead. It has been tested on one machine with Wine 11
 under WSL2, where the whole game worked, sound included, and a player has reported it working well through
 RecompLauncher. **Not tested yet**: real Linux graphics drivers, Proton and DXVK, controllers, the Steam Deck, the
 installer and the update check. If something goes wrong, please
@@ -168,7 +170,7 @@ installer and the update check. If something goes wrong, please
   means the `i386` architecture and the 32-bit OpenGL and Vulkan libraries (`libgl1:i386`, `libegl1:i386`,
   `libvulkan1:i386`); without them Wine has no Direct3D 11 and the window stays black. The packages from
   [WineHQ](https://gitlab.winehq.org/wine/wine/-/wikis/Download) bring the rest.
-- **The Linux package**, `mc3port-<version>-linux.tar.gz`: extract it and run `sh mc3port/install.sh`. It copies
+- **The Linux package**, `mc3port-<version>-linux-wine.tar.gz`: extract it and run `sh mc3port/install.sh`. It copies
   mc3port to `~/.local/share/mc3port`, makes a Wine prefix of its own there, checks that Direct3D 11 starts (and says
   what to install if it does not), and adds the `mc3port` command and an applications menu entry. Run it again to update. Settings and saves are in that one folder; the script says how to
   remove it.
@@ -383,6 +385,8 @@ xemu and other open-source Xbox projects were studied as references only; no cod
 - [Dear ImGui](https://github.com/ocornut/imgui) by Omar Cornut, MIT licence: the launcher's interface.
 - [SDL](https://github.com/libsdl-org/SDL) by Sam Lantinga and contributors, zlib licence: the controllers.
 - [Barlow](https://github.com/jpt/barlow) by Jeremy Tribby, SIL Open Font License: the launcher's font.
+- [Michroma](https://github.com/googlefonts/Michroma-font) by Vernon Adams, SIL Open Font License: the song's title
+  with the game's HUD.
 - The launcher's background music was generated for mc3port with ElevenLabs Music (through Magnific), and is under
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - The Português (Brasil) translation is by **refresh** (translation and romhack, version 3,

@@ -27,9 +27,11 @@
 #include <unordered_map>
 #include <vector>
 
+#include "pc/achievements.h"
 #include "pc/archive_mods.h"
 #include "pc/handles.h"
 #include "pc/kernel_internal.h"
+#include "pc/launcher_ui.h"
 #include "pc/loading_screen.h"
 #include "pc/log.h"
 #include "pc/profile.h"
@@ -662,12 +664,16 @@ NTSTATUS open_host(const Location& location, uint32_t access, uint32_t dispositi
     return kStatusSuccess;
 }
 
-// skip_intro: the logo films at start (Rockstar, Rockstar San Diego) ignore the controller, so they are reported
-// missing and the game goes on to the next one.
+// skip_intro: the films at start (Rockstar, Rockstar San Diego, the game's intro) are reported missing and the game
+// goes on to the next one, then to its legal screen. The logos ignore the controller; the intro ends with A, but half
+// a second of its sound was heard before a scripted A ended it. The game plays the intro again when the title screen
+// is left alone: that one is shown, so the film is missing only until the legal screen has opened.
+std::atomic<bool> g_start_films_over{false};
 bool skip_intro_video(const std::string& xbox_path) {
     if (setting("skip_intro") == 0) return false;
     const std::string path = lower(xbox_path);
-    return path == "\\device\\cdrom0\\video\\rockstar.bik" || path == "\\device\\cdrom0\\video\\sdlogo.bik";
+    return path == "\\device\\cdrom0\\video\\rockstar.bik" || path == "\\device\\cdrom0\\video\\sdlogo.bik" ||
+           (path == "\\device\\cdrom0\\video\\mc3intro.bik" && !g_start_films_over);
 }
 
 NTSTATUS __stdcall NtCreateFile(uint32_t* file_handle, uint32_t desired_access, const XObjectAttributes* attributes,
@@ -694,6 +700,17 @@ NTSTATUS __stdcall NtCreateFile(uint32_t* file_handle, uint32_t desired_access, 
              location->xbox_path.c_str(), disposition, options, static_cast<uint32_t>(status));
     if (status >= 0) input_note_file_opened(location->xbox_path);
     if (status >= 0 && lower(location->xbox_path).find("\\flash\\loadscreen_") != std::string::npos) note_loading_screen();
+    if (status >= 0) {  // the legal screen, until the game opens another screen or a film
+        const std::string path = lower(location->xbox_path);
+        if (path.find("\\flash\\legal") != std::string::npos && path.ends_with("_x.xbck")) {
+            std::vector<uint8_t> bytes(static_cast<size_t>(std::min<uint64_t>(unmodded_size(*file), 1 << 20)));
+            bytes.resize(read_unmodded(*file, 0, bytes.data(), bytes.size()));
+            legal_screen_opened(bytes.data(), bytes.size());
+            g_start_films_over = true;
+        } else if (path.find("\\flash\\") != std::string::npos || path.find("\\video\\") != std::string::npos) {
+            legal_screen_closed();
+        }
+    }
     complete(io_status, status, information);
     if (status < 0) return status;
     if (location->device == Device::Disc) {
@@ -760,8 +777,17 @@ NTSTATUS __stdcall NtReadFile(uint32_t handle, uint32_t event, uint32_t apc_rout
         if (offset >= file->disc_entry.size && length) {
             status = kStatusEndOfFile;
         } else {
-            const ULONGLONG start = GetTickCount64();
+            // Timed with the performance counter (GetTickCount64 moves in steps of 15.6 ms), with the thread's own CPU
+            // time over the read: a read that is slow while the thread ran is the drive or Windows, one where the
+            // thread hardly ran waited to be scheduled (issue 29: reads of 80-200 ms on an NVMe drive in 0.4.2, none
+            // of it waiting for another read).
+            LARGE_INTEGER start, end, frequency;
+            FILETIME created, exited, kernel_before, user_before, kernel_after, user_after;
+            GetThreadTimes(GetCurrentThread(), &created, &exited, &kernel_before, &user_before);
+            QueryPerformanceCounter(&start);
             read = static_cast<uint32_t>(g_disc->read(file->disc_entry, offset, buffer, length));
+            QueryPerformanceCounter(&end);
+            GetThreadTimes(GetCurrentThread(), &created, &exited, &kernel_after, &user_after);
             if (read == 0 && length) {
                 status = kStatusUnsuccessful;
                 // The game goes on with whatever the buffer held, so a damaged or incomplete image shows only as a
@@ -779,10 +805,17 @@ NTSTATUS __stdcall NtReadFile(uint32_t handle, uint32_t event, uint32_t apc_rout
             // asynchronous (an event or an APC), which a disc image answers at once anyway.
             // Of that, how long it waited for another thread's read of the image (the reads take turns): a short read
             // of the music behind a long one of the city is a wait, a slow drive is a read (issue 29).
-            if (const ULONGLONG ms = GetTickCount64() - start; ms >= 20) {
+            QueryPerformanceFrequency(&frequency);
+            const double ms = static_cast<double>(end.QuadPart - start.QuadPart) * 1000.0 / static_cast<double>(frequency.QuadPart);
+            if (ms >= 20) {
+                const auto ticks = [](const FILETIME& t) { return (static_cast<uint64_t>(t.dwHighDateTime) << 32) | t.dwLowDateTime; };
+                const double cpu_ms = static_cast<double>(ticks(kernel_after) + ticks(user_after) - ticks(kernel_before) -
+                                                          ticks(user_before)) / 10000.0;
                 const unsigned long long waited = XdvdfsImage::last_read_wait_us() / 1000;
-                log_line("disc: read of %s took %llu ms, %llu of them waiting for another read (offset %llX, %X bytes%s)",
-                         file->location.xbox_path.c_str(), ms, waited, static_cast<unsigned long long>(offset), length,
+                log_line("disc: read of %s took %.1f ms (thread %lu, priority %d, ran %.1f ms of it), %llu waiting for "
+                         "another read (offset %llX, %X bytes%s)",
+                         file->location.xbox_path.c_str(), ms, GetCurrentThreadId(), GetThreadPriority(GetCurrentThread()),
+                         cpu_ms, waited, static_cast<unsigned long long>(offset), length,
                          event || apc_routine ? ", asked async" : "");
             }
         }
@@ -809,6 +842,7 @@ NTSTATUS __stdcall NtReadFile(uint32_t handle, uint32_t event, uint32_t apc_rout
     }
     file->position = offset + read;
     if (file->kind != FileObject::Kind::DiscFile) {
+        if (read) achievements_file_read(file->location.xbox_path);
         trace_saves(_ReturnAddress(), "read %s offset %llX length %X -> %08X, %X bytes", file->location.xbox_path.c_str(),
                     static_cast<unsigned long long>(offset), length, static_cast<uint32_t>(status), read);
     }

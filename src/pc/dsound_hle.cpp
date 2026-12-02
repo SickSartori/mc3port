@@ -197,7 +197,9 @@ void run_stream_callbacks(const std::vector<CompletedPacket>& completed) {
 // after releasing its stream, so a callback left for DirectSoundDoWork would reach freed memory.
 std::vector<CompletedPacket> flush_stream(Voice& voice) {
     for (const StreamPacket& packet : voice.packets) complete_packet(voice, packet, kPacketFlushed);
+    for (const StreamPacket& packet : voice.handed_back) complete_packet(voice, packet, kPacketFlushed);
     voice.packets.clear();
+    voice.handed_back.clear();
     voice.stream_fraction = 0;
     voice.decoded_block = -1;
     voice.envelope_stage = EnvelopeStage::kOff;
@@ -255,8 +257,10 @@ HRESULT32 __stdcall StreamProcess(uint32_t self, const XMediaPacket* input, cons
     if (input->status) *guest<uint32_t>(input->status) = kPacketPending;
     if (voice->stopped_by_flush) {
         static uint32_t logged = 0;
-        if (logged++ < 10) log_line("dsound: stream %p stopped by a flush: packet handed back", static_cast<void*>(voice));
-        complete_packet(*voice, StreamPacket{*input, 0}, kPacketFlushed);
+        if (logged++ < 10) log_line("dsound: stream %p stopped by a flush: packet held", static_cast<void*>(voice));
+        // Held, not handed back now: a packet free again at once made XACT decode the next one, the rest of the song
+        // in a row on the game's thread (issue 29). The flush or release of the stream hands it back.
+        voice->handed_back.push_back(StreamPacket{*input, 0});
         return kOk;
     }
     voice->packets.push_back(StreamPacket{*input, 0});
@@ -266,7 +270,11 @@ HRESULT32 __stdcall StreamProcess(uint32_t self, const XMediaPacket* input, cons
 }
 
 // The stream is being set up for new sound: it may play again after an asynchronous flush stopped it.
-void restart_stream(Voice& voice) { voice.stopped_by_flush = false; }
+void restart_stream(Voice& voice) {
+    voice.stopped_by_flush = false;
+    for (const StreamPacket& packet : voice.handed_back) complete_packet(voice, packet, kPacketFlushed);
+    voice.handed_back.clear();
+}
 
 // No more data: the stream stops once its packets have played instead of starving.
 HRESULT32 __stdcall StreamDiscontinuity(uint32_t self) {
@@ -767,7 +775,7 @@ HRESULT32 __stdcall StreamPause(uint32_t self, uint32_t pause) {
 }
 
 // An asynchronous flush (XACT stops its streams with ASYNC, plus ENVELOPE to fade them) happens later in the mixer,
-// after the release; from then on the stream hands packets back unplayed (see Voice::stopped_by_flush).
+// after the release; from then on the stream keeps packets unplayed (see Voice::stopped_by_flush).
 HRESULT32 __stdcall StreamFlushEx(uint32_t self, uint32_t, uint32_t, uint32_t flags) {
     if (!(flags & (kFlushExAsync | kFlushExEnvelope))) return StreamFlush(self);
     GameLock lock(audio_lock());

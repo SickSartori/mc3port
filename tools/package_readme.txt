@@ -151,7 +151,7 @@ mc3port also runs on Linux through a recent Wine (tested: 11.0) with
 (on Debian and Ubuntu: the i386 architecture and the 32-bit OpenGL and
 Vulkan libraries libgl1:i386, libegl1:i386, libvulkan1:i386).
 
-Linux package (mc3port-<version>-linux.tar.gz): run "sh install.sh" in
+Linux package (mc3port-<version>-linux-wine.tar.gz): run "sh install.sh" in
 this folder. It copies mc3port to ~/.local/share/mc3port, makes a Wine
 prefix of its own there, and adds the "mc3port" command (~/.local/bin)
 and an entry in the applications menu. Run it again to update. Your

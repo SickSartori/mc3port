@@ -1,5 +1,5 @@
 // Midnight Club 3's part of the shared renderer (sick-xport's renderer_d3d11.cpp calls these): the HUD narrowed back to
-// its shape in 16:9 (setting hud_aspect), LB and RB on the button symbols, the cars' liveries enlarged with sharp_2d,
+// its shape in 16:9 (setting hud_aspect), LB and RB on the button symbols, the cars' liveries sharper with sharp_2d,
 // and the motion blur and light streaks scaled by their settings.
 #include <windows.h>
 
@@ -9,8 +9,11 @@
 #include <unordered_set>
 #include <vector>
 
+#include "pc/decal_pages.h"
 #include "pc/hud.h"
+#include "pc/input_hle.h"
 #include "pc/log.h"
+#include "pc/physical_memory.h"
 #include "pc/renderer_d3d11.h"
 #include "pc/settings.h"
 
@@ -26,9 +29,13 @@ namespace {
 // last 3D scene still counted). The scissor rectangle follows the draw; the radar's clear of the alpha does not: its
 // mask then covered less than the original box, and the frame showed the previous one through the rest.
 int g_debug_hud = -1;        // MC3_DEBUG_HUD=<n>: the first n decisions about draws near the radar or a dial
-HudBox g_radar_box{};        // the radar's scissor rectangle...
-ULONGLONG g_radar_seen = 0;  // ...last seen then
-std::unordered_map<uint32_t, ULONGLONG> g_title_pages;  // font pages of the song's title, by address: last used then
+// The radars' scissor rectangles and when each was last seen: [1] the lower one (the only one with one player), [0]
+// the upper player's in split screen (at 45,152 87x87 over 45,366, seen 2 Dec 2026).
+HudBox g_radar_box[2]{};
+ULONGLONG g_radar_seen[2]{};
+// The radar counts as on screen this long after its last draw: enough for what a frame draws before it, and short, or
+// the texts of the map that opens over its place were narrowed as its pieces for a second (issue 36: "Tourname  nt").
+constexpr ULONGLONG kRadarShownMs = 70;  // two frames at 30 fps; at 200 the map still opened with a few split frames
 
 bool inside(float left, float top, float right, float bottom, const HudBox& box, float margin) {
     return left >= box.left - margin && right <= box.right + margin && top >= box.top - margin &&
@@ -38,7 +45,8 @@ bool inside(float left, float top, float right, float bottom, const HudBox& box,
 bool hud_aspect() { return hud_aspect_on(); }
 
 // The game's atlas of button symbols shows White and Black as plain discs. Here those buttons are LB and RB
-// (input_hle.cpp), so the discs get those letters, drawn in code as the texture is decoded.
+// (input_hle.cpp), so the discs become bumpers with those letters, drawn in code as the texture is decoded (asked for
+// the prompt at a race, "Press LB to start", 30 Nov 2026).
 constexpr uint64_t kButtonAtlas = 0xA30CEDEE3C0953C1ull;
 
 void letter_shoulder_buttons(TextureImage& atlas) {
@@ -54,14 +62,39 @@ void letter_shoulder_buttons(TextureImage& atlas) {
             }
         }
     };
+    // The disc itself becomes a bumper: a bar 22 by 14, rounder on top, with a rim, in the disc's place (24 across).
+    const auto bumper = [&](int cx, int cy, uint8_t body, uint8_t rim) {
+        const int x0 = cx - 11, x1 = cx + 10, y0 = cy - 7, y1 = cy + 6;
+        const auto inside = [&](int x, int y) {
+            if (x < x0 || x > x1 || y < y0 || y > y1) return false;
+            const int r = y < cy ? 5 : 2;  // the corners' radius, top and bottom
+            const int dx = x < x0 + r ? x0 + r - x : x > x1 - r ? x - (x1 - r) : 0;
+            const int dy = y < y0 + r ? y0 + r - y : y > y1 - r ? y - (y1 - r) : 0;
+            return dx * dx + dy * dy <= r * r;
+        };
+        for (int y = cy - 14; y <= cy + 14; ++y) {  // the whole disc and its soft edge
+            for (int x = cx - 14; x <= cx + 14; ++x) {
+                uint8_t* pixel = atlas.data.data() + static_cast<size_t>(y) * atlas.row_pitch + x * 4;
+                const bool in = inside(x, y);
+                const bool edge = in && !(inside(x - 1, y) && inside(x + 1, y) && inside(x, y - 1) && inside(x, y + 1));
+                pixel[0] = pixel[1] = pixel[2] = edge ? rim : body;
+                pixel[3] = in ? 255 : 0;
+            }
+        }
+    };
+    bumper(94, 76, 236, 110), bumper(21, 112, 44, 150);
     letter(0, 87, 71, 24), letter(1, 95, 71, 24);    // the white disc, centred at 94,76: LB, dark
     letter(2, 14, 107, 240), letter(1, 22, 107, 240);  // the black disc, centred at 21,112: RB, light
 }
 
 std::unordered_set<uint32_t> g_frame_copies;  // surfaces drawn from a shown one: the speed blur's buffer
 std::unordered_set<uint32_t> g_light_surfaces;  // counted with the signed blend, until their pass to the frame
-// The headlights' light, a little brighter than the Xbox's: at most 15% added instead of 12.5% (asked for, 17 Nov 2026).
-constexpr float kHeadlightGain = 1.2f;
+// The headlights' light, brighter than the Xbox's: at most 20% added instead of 12.5% (15% asked for on 17 Nov 2026,
+// more on 30 Nov).
+constexpr float kHeadlightGain = 1.6f;
+std::unordered_set<uint32_t> g_glow_softened;  // glow surfaces blurred since they were last drawn into
+constexpr float kGlowSoften = 2.0f;  // in the glow surface's own pixels (half the frame's)
+constexpr float kHeadlightSoften = 3.0f;  // the blur of the light's count, in the game's pixels (480 lines); more spills light over figures
 
 // Setting hud_aspect: the narrowing for a draw from `left` to `right` and `top` to `bottom`; none when it is not HUD.
 RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, float right, float top, float bottom,
@@ -71,13 +104,21 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     if (!hud_aspect() || left > right || !picture.width || !picture.height) return n;
     const float width = static_cast<float>(picture.width), height = static_cast<float>(picture.height);
     const ULONGLONG now = GetTickCount64();
-    // The radar's map: a small scissor rectangle in the lower left.
-    if (surface.clip_width <= 200 && surface.clip_height <= 200 && surface.clip_x + surface.clip_width <= width / 2 &&
-        surface.clip_y >= height / 2) {
-        g_radar_box = {static_cast<float>(surface.clip_x), static_cast<float>(surface.clip_y),
-                       static_cast<float>(surface.clip_x + surface.clip_width),
-                       static_cast<float>(surface.clip_y + surface.clip_height)};
-        g_radar_seen = now;
+    // The radar's map: a small scissor rectangle in the lower left. In split screen the upper player's is the same
+    // size in the lower part of the upper half: taken only while a lower one shows, so nothing of one player's
+    // picture passes for it.
+    if (surface.clip_width <= 200 && surface.clip_height <= 200 && surface.clip_x + surface.clip_width <= width / 2) {
+        const HudBox box{static_cast<float>(surface.clip_x), static_cast<float>(surface.clip_y),
+                         static_cast<float>(surface.clip_x + surface.clip_width),
+                         static_cast<float>(surface.clip_y + surface.clip_height)};
+        const HudBox& lower = g_radar_box[1];
+        if (surface.clip_y >= height / 2) {
+            g_radar_box[1] = box, g_radar_seen[1] = now;
+        } else if (surface.clip_y >= height / 4 && now - g_radar_seen[1] < 1000 &&
+                   std::fabs((box.right - box.left) - (lower.right - lower.left)) < 2 &&
+                   std::fabs((box.bottom - box.top) - (lower.bottom - lower.top)) < 2) {
+            g_radar_box[0] = box, g_radar_seen[0] = now;
+        }
     }
     // What can show: the part inside the scissor rectangle (the radar's map is turning tiles, cut to its box).
     left = std::max(left, static_cast<float>(surface.clip_x));
@@ -87,23 +128,14 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     if (left > right || top > bottom) return n;
     const float narrow = width / height / renderer_aspect();
     const bool over_shown_scene = renderer_over_shown_scene(surface);
-    // The song's title and artist, shown on a song change between the radar and the dials (y 355 to 395 of 480), letter
-    // by letter: narrowed towards the middle, every letter alike so the line stays whole. Widened like the rest of the
-    // HUD, a long artist line ran under mc3port's dials ("...Stone and Mikk"). Letters only: textured and at most 21
-    // lines tall (19 for the largest). The same band holds a grid of untextured squares across the whole picture, a
-    // screen effect: narrowing half of it doubled letters ("Unwrittten").
-    // Only while driving (the radar shows): the credits scroll their lines up through the same band over the menus' 3D
-    // city, and each line was squeezed and let go as it passed.
-    const bool letter = now - g_radar_seen < 1000 && texture != 0 && top >= 0.72f * height &&
-                        bottom <= 0.835f * height && bottom - top <= 0.045f * height && right - left < width / 4;
-    // The longest lines start over the radar's ring, where letters and the ring's icons share the place ("di B...ig
-    // Tymers", "d...i Baby"): what tells them apart is the font's pages, which the radar never uses. A letter on a page
-    // the title used in the last 2 s is the title's (only a title's first frame can miss it).
-    const auto font_page = g_title_pages.find(texture);
-    const bool title_page = letter && font_page != g_title_pages.end() && now - font_page->second < 2000;
-    // Not what starts past the ring's right edge either: the icons on the ring's edge are centred on it.
-    const bool radar = now - g_radar_seen < 1000 && !title_page && left < g_radar_box.right - 1 &&
-                       inside(left, top, right, bottom, g_radar_box, 0.35f * (g_radar_box.right - g_radar_box.left));
+    // No narrowing for the song's title: the game is given an empty one and mc3port draws it (hle_patches.cpp,
+    // hud.cpp). Narrowing its band towards the middle moved other texts there, the replay's first line.
+    // Not what starts past the ring's right edge: the icons on the ring's edge are centred on it.
+    const bool radar = std::any_of(std::begin(g_radar_box), std::end(g_radar_box), [&](const HudBox& box) {
+        const ULONGLONG seen = g_radar_seen[&box - g_radar_box];
+        return now - seen < kRadarShownMs && left < box.right - 1 &&
+               inside(left, top, right, bottom, box, 0.35f * (box.right - box.left));
+    });
     // With mc3port's HUD the game's dials are not drawn (hud.cpp takes them), so nothing in their boxes needs the
     // narrowing, and the letters of a text that cross a box (the slipstream's tall track reaches the texts
     // above the dials) were torn from the rest of their line.
@@ -111,10 +143,8 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     const bool dial = !hud_enabled() && std::any_of(dials.begin(), dials.end(), [&](const HudBox& box) {
                           return inside(left, top, right, bottom, box, 6);
                       });
-    const bool song_title = letter && !radar && !dial;
-    if (song_title) g_title_pages[texture] = now;
-    if (narrow < 0.99f && over_shown_scene && (radar || dial || song_title)) {
-        n.anchor = radar ? 0 : dial ? width : width / 2;
+    if (narrow < 0.99f && over_shown_scene && (radar || dial)) {
+        n.anchor = radar ? 0 : width;
         n.factor = narrow;
     }
     if (g_debug_hud < 0) {
@@ -124,25 +154,26 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     // Only the draws near the radar, a dial or the song's title: menus used them all up.
     if (g_debug_hud > 0 && (radar || dial || (top >= 0.68f * height && bottom <= 0.87f * height))) {
         --g_debug_hud;
-        log_line("hud: %.0f..%.0f x %.0f..%.0f on %08X (clip %u,%u %ux%u), texture %08X: %s%s%s%s-> %.3f towards %.0f",
+        log_line("hud: %.0f..%.0f x %.0f..%.0f on %08X (clip %u,%u %ux%u), texture %08X: %s%s%s-> %.3f towards %.0f",
                  left, right, top, bottom, surface.color_address, surface.clip_x, surface.clip_y, surface.clip_width,
                  surface.clip_height, texture, over_shown_scene ? "" : "not over a shown scene ", radar ? "radar " : "",
-                 dial ? "dial " : "", song_title ? "title " : "", n.factor, n.anchor);
+                 dial ? "dial " : "", n.factor, n.anchor);
     }
     return n;
 }
 
-// Setting hud_style 2: the side arcs (the special ability's over the radar, the slipstream's and the nitrous's beside
-// the dials) smaller, so they end above the radar and the dials instead of under them (asked for, 26 Nov 2026). Each is
+// With the game's HUDs (hud_style 0 and 2): the side arcs (the special ability's over the radar, the slipstream's and
+// the nitrous's beside the dials) smaller, so they end above the radar and the dials instead of under them (asked for
+// the HD one on 26 Nov 2026, for the game's own on 30 Nov). Each is
 // a tall track and pieces on its texture around it (its fill rising from its foot, the stored charges beside it): all
 // scale alike towards the track's top, so the fill still meets the track.
-// shortcut: one track a side; in split screen the arcs keep their size. Track each player's when that is wanted.
+// shortcut: one track a texture; in split screen the arcs keep their size. Track each player's when that is wanted.
 struct SideArc {
     float left = 0, right = 0, top = 0, bottom = 0;
     uint32_t texture = 0;
     ULONGLONG seen = 0;
 };
-SideArc g_side_arcs[2];
+SideArc g_side_arcs[4];  // by the track's texture: one on the left, two on the right
 constexpr float kSideArcScale = 0.7f;
 
 }  // namespace
@@ -152,20 +183,44 @@ constexpr float kSideArcScale = 0.7f;
 RendererNarrowing renderer_game_narrowing(const SurfaceState& surface, const DrawState& state) {
     const float left = state.screen_left, right = state.screen_right, top = state.screen_top, bottom = state.screen_bottom;
     const uint32_t texture = state.textures[0].enabled ? state.textures[0].descriptor.address : 0;
-    static const bool small_arcs = setting_at_start("hud_style") == 2;
+    // The headlights' light is counted in shells, a step of light each (issue 31): drawn at the internal resolution
+    // their edges are sharp rings on the road. Blurred here, just before the pass that adds the count to the frame
+    // (the same test as in renderer_game_draw, which then forgets the surface): this hook runs before the draw's
+    // state is bound, which the blur needs.
+    if (texture && g_light_surfaces.count(texture) && state.blend_enable && state.blend_source == 0x302 &&
+        state.blend_destination == 1 && renderer_surface_shown(surface.color_address)) {
+        renderer_soften_target(texture, kHeadlightSoften);
+    }
+    // The glow of lamps, signs and headlights (issue 32): the game blurs a half-size copy of the bright parts with
+    // taps one of its texels apart and adds it to the frame (ONE, ONE), a few times. Above 1x those taps leave a comb
+    // of fine lines, a grid over every glow. Blurred once at its own size before the first of those passes.
+    if (texture && state.blend_enable && state.blend_source == 1 && state.blend_destination == 1 &&
+        g_frame_copies.count(texture) && renderer_surface_shown(surface.color_address) &&
+        g_glow_softened.insert(texture).second) {
+        renderer_soften_target(texture, kGlowSoften);
+    }
+    const bool small_arcs = !hud_enabled();  // with mc3port's HUD the game's arcs are not shown
     const ShownPicture picture = renderer_shown_picture();
     if (!texture || left > right || !picture.width || !picture.height || !renderer_over_shown_scene(surface)) {
         return aspect_narrowing(surface, left, right, top, bottom, texture);
     }
     const float width = static_cast<float>(picture.width), height = static_cast<float>(picture.height);
     const ULONGLONG now = GetTickCount64();
-    SideArc& side = g_side_arcs[left < width / 2 ? 0 : 1];
+    // A track per texture: the right side has two (the slipstream's and the nitrous's), each with its own.
+    SideArc* const found = std::find_if(std::begin(g_side_arcs), std::end(g_side_arcs),
+                                        [&](const SideArc& arc) { return arc.texture == texture; });
     if (right - left < 0.09f * width && bottom - top > 0.4f * height && (right < 0.2f * width || left > 0.8f * width)) {
-        side = {left, right, top, bottom, texture, now};
+        // Its own slot again, or the one seen longest ago.
+        SideArc* const slot = found != std::end(g_side_arcs) ? found
+                                  : std::min_element(std::begin(g_side_arcs), std::end(g_side_arcs),
+                                                     [](const SideArc& a, const SideArc& b) { return a.seen < b.seen; });
+        *slot = {left, right, top, bottom, texture, now};
     }
-    const bool piece = now - side.seen < 1000 && texture == side.texture && left >= side.left - 40 &&
-                       right <= side.right + 40 && top >= side.top - 2 && bottom <= side.bottom + 2;
+    // 50 to the sides: the nitrous's fill reaches 45 past its track (618..698 beside 609..653).
+    const bool piece = found != std::end(g_side_arcs) && now - found->seen < 1000 && left >= found->left - 50 &&
+                       right <= found->right + 50 && top >= found->top - 2 && bottom <= found->bottom + 2;
     if (!piece) return aspect_narrowing(surface, left, right, top, bottom, texture);
+    const SideArc& side = *found;
     // The pieces are narrowed as their track is, with any HUD: the special ability's short fills at its track's foot are
     // inside the radar's box, and were narrowed towards the left apart from the curve they fill (seen with the game's
     // HUD, 28 Nov 2026).
@@ -184,8 +239,11 @@ RendererNarrowing renderer_game_narrowing(const SurfaceState& surface, const Dra
 void renderer_game_clear(const SurfaceState& surface, uint32_t channels, int& x0, int& y0, int& x1, int& y1) {
     if (channels) g_light_surfaces.erase(surface.color_address);  // counted again after each clear
     const ShownPicture picture = renderer_shown_picture();
+    // In split screen the upper player's radar too, while it shows (from its last frame).
+    const bool upper_radar = GetTickCount64() - g_radar_seen[0] < 1000 && y0 >= static_cast<int>(picture.height / 4) &&
+                             y1 <= static_cast<int>(picture.height / 2);
     if (channels == 8 && hud_aspect() && picture.width && picture.height && x1 - x0 <= 200 && y1 - y0 <= 200 &&
-        x1 <= static_cast<int>(picture.width / 2) && y0 >= static_cast<int>(picture.height / 2) &&
+        x1 <= static_cast<int>(picture.width / 2) && (y0 >= static_cast<int>(picture.height / 2) || upper_radar) &&
         renderer_over_shown_scene(surface)) {
         const float narrow = static_cast<float>(picture.width) / static_cast<float>(picture.height) / renderer_aspect();
         if (narrow < 0.99f) x0 = static_cast<int>(static_cast<float>(x0) * narrow);
@@ -199,6 +257,12 @@ bool renderer_game_enlarge(const TextureDescriptor& d) {
 }
 
 bool renderer_game_texture(const TextureDescriptor& d, const uint8_t* memory, uint32_t bytes, TextureImage& image) {
+    // The livery from the garage's 512x512 picture of it where the disc has one (decal_pages.cpp); what
+    // renderer_game_enlarge asks for then starts from that.
+    if (renderer_game_enlarge(d) && bytes == 256 * 256) {
+        const uint8_t* palette = physical_pointer(d.palette);
+        if (palette && physical_pointer(d.palette + 1023) && decal_page_sharp(d.address, memory, palette, image)) return true;
+    }
     if (image.width != 128 || image.height != 128 || renderer_texture_hash(memory, bytes) != kButtonAtlas) return false;
     letter_shoulder_buttons(image);
     log_line("renderer: LB and RB drawn on the button symbols at %08X", d.address);
@@ -221,6 +285,7 @@ void renderer_game_draw(const SurfaceState& surface, const DrawState& state, flo
     const bool draws_frame = renderer_surface_shown(surface.color_address);
     if (reads_frame && !draws_frame) {
         g_frame_copies.insert(surface.color_address);
+        g_glow_softened.erase(surface.color_address);   // made again: to blur again
         g_light_surfaces.erase(surface.color_address);  // the light streaks' turn now
     }
     // The headlights' light (issue #20) is counted in the speed blur's surface too, earlier in the frame, and added to

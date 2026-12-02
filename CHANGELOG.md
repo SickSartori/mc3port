@@ -1,5 +1,93 @@
 # Changelog
 
+## 0.4.3 (2026-12-02)
+
+### Added
+
+- **Ready for Recomp Achievements**: started from RecompLauncher, mc3port lets its achievements watch the game, so
+  they unlock as you play once the game has a list there. Outside RecompLauncher nothing changes. The money button
+  in the in-game menu makes the unlocks that follow Casual, not Ranked.
+
+### Improved
+
+- **The song's title redrawn**: on a song change the title and the artist are drawn by mc3port, sharp at any
+  resolution, in place of the game's letters, with every HUD. With mc3port's HUD it is in its style, in a dark band
+  low between the radar and the dials; with the game's HUD and the HD one it is written as the game's own (two gold
+  lines in small capitals, in the same place), with a soft dark halo for contrast.
+- **The side arcs end above the radar and the dials with the game's HUD too**, as they already did with the HD one,
+  instead of running under them; the nitrous's fill now shrinks with its arc.
+- **Smooth headlights at any internal resolution** (issue 31): the light on the road around the car showed as rings
+  with hard edges above 1x. The game adds that light in steps, which only the Xbox's small picture blurred; mc3port
+  now blurs them itself.
+- **No grid over the glow of lamps, signs and headlights above 1x** (issue 32): the game blurs its glow with samples
+  one of its own pixels apart, which left a comb of fine lines at a higher internal resolution; mc3port blurs it once
+  more at the game's size before it is added to the picture.
+- **The car in the garage turns by dragging the mouse**: hold the left button and drag. On a keyboard it turned with
+  J and L only, far from the other keys; those and a controller's right stick work as before.
+- **mc3port's own logo**, the game's with "PC Port" under it, in the launcher and on the game's legal and title
+  screens. It is a picture in the new folder `textures_port`; a logo of your own in `textures_replace` still wins.
+- **Sharp vinyls on the road**: a car's vinyl was sharp in the garage and coarse in the city and the races, where
+  the game uses a picture a quarter the size. With Sharp pictures on, mc3port now draws it from the garage's picture
+  there too, in the colours you chose; scratches stay as the game draws them.
+- **The legal screen drawn by mc3port**: the logo, the game's own notices (read from your disc, in the game's
+  language) and mc3port's, laid out to fit any window, over red tiles like the game's. It lasts as long as the game's
+  screen did. After the demo film the game's text ran over the logo: that is gone. With "skip the films" on, the
+  intro film no longer starts at all: half a second of it was seen and heard before.
+- **A new icon**, "MC3" over "PC Port" in the style of mc3port's logo, for the program, its window, the installer and
+  the Linux menu.
+- **Shorter credits in the launcher**: the translation, Dear ImGui, SDL and the music. The fonts' licences stay in
+  `docs\licenses` and in THIRD_PARTY.md.
+- **LB and RB instead of White and Black**: the game showed the original Xbox's round White and Black buttons (Change
+  colour in the dealership, its hints), which are LB and RB on today's controllers; with the HUD mc3port or HD they
+  are drawn as LB and RB bumpers. The controls page (Options) shows the triggers as LT and RT instead of the game's
+  "sx" and "dx" in Italian and "G" and "D" in French. The game's own HUD keeps the original pictures. The small
+  symbol in the game's prompts ("Press LB to start" at a race) is a bumper too, with every HUD.
+- **Less processor time for the same frames**: while waiting for the drawing to catch up, the game kept one core
+  busy checking over and over (half of its core's time at 60 fps); it now sleeps until the drawing gets there. In a
+  drive through the city at 60 fps the game's core is busy a quarter to a third of the time instead of over half, and
+  mc3port as a whole uses about a tenth less processor time, with the same frame rate.
+
+### Fixed
+
+- **No more hitch when the song changes** (issue 29): the frame rate dropped for a moment at every song change.
+  When the old song stopped, mc3port handed each piece of music the game gave it straight back, so the game took it
+  as free and decoded the next: forty to sixty pieces in a row before it let the song go. The stopped music now keeps
+  them until then.
+- **The song's title is no longer stretched in the camera before a race** (issue 34), nor are its brackets pushed
+  away from the words ("(feat. ...)"): the title is now drawn by mc3port (see above).
+- **A quick tap of Start or Back is no longer lost now and then** (issue 35): the tap that mc3port holds back for a
+  moment, to tell it from Back+Start, reached the game for one reading of the controller only.
+- **The map's texts are whole as it opens** (issue 36): for a second the words low on the left were split, their
+  first letters pulled aside as if they were pieces of the radar.
+- **Replays at 60 and 120 fps** (issue 30) no longer stop after a second or two. The game replays a race by playing
+  it again from the same inputs and ends the replay at the first difference from the race; at 60 and 120 fps the
+  race's start and its frame steps followed the loading screen and the frames shown, which the replay did not repeat.
+  The start of a race now runs at the frame rate's step, and the steps after it are recorded with the replay.
+- **mc3port's HUD chosen while playing** now shows its own radar at once; it needed a restart (the game's radar
+  stayed).
+- **The HUD in split screen**: in 16:9 the upper player's radar was oval and further right than the lower one's, as
+  keeping the HUD round reached only the lower one; both are now round and in the same place. With
+  mc3port's HUD each radar has its N, and the gear is shown in mc3port's disc instead of the game's being left behind
+  the dial. With the game's HUD the gear's digit no longer sits outside its disc.
+- **Ambient occlusion** (issue 33) no longer leaves grey copies of pedestrians and dark streaks beside lamp posts
+  and benches, nor lines on shutters and at people's feet: an object in front of a wall is no longer taken for a
+  corner, and the shading is smoothed. It is a little lighter overall.
+- **The log's line about the session before** no longer says "froze" after a session that ended normally: it read
+  that session's own line about the one before it.
+
+### Changed
+
+- **The Linux package is now `mc3port-<version>-linux-wine.tar.gz`** (issue 38): it was named `-linux`, yet it holds
+  the Windows build with a script that sets it up under Wine, not a native Linux build. The README says so.
+- **Car liveries** are enlarged four times with "Sharp 2D" (twice before): their stripes have smaller steps close up.
+- **Short hitches at the same places of every race** (issue 29) are not gone in 0.4.2 for everyone: the music's
+  reads no longer wait for other reads, yet some still take 80 to 200 ms. A slow read now says in the log how long
+  the read itself took, precisely, which thread made it, at what priority, and how much of that time the thread ran.
+- **The log says where a late frame's time went**: for each frame shown late, how long the emulated graphics chip
+  waited for the game's commands, for the screen and for the drawing, and how long it decoded; and the same on
+  average every 600 frames on time. A drop in the frame rate then shows whether the game, the decoding or the drawing
+  fell behind.
+
 ## 0.4.2 (2026-11-28)
 
 ### New

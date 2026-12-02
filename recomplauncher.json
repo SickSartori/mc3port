@@ -2,6 +2,7 @@
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
   "name": "mc3port",
+  "repo": "SickSartori/mc3port",
   "inputs": [
     {
       "id": "game",

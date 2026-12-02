@@ -24,6 +24,7 @@
 #include "pc/keyboard_bindings.h"
 #include "pc/launcher_ui.h"
 #include "pc/log.h"
+#include "pc/mouse_stick.h"
 #include "pc/settings.h"
 
 namespace xport::pc {
@@ -131,8 +132,6 @@ void load_script() {
     if (GetEnvironmentVariableA("MC3_INPUT_SCRIPT", value.data(), static_cast<DWORD>(value.size()))) {
         text = value.data();
     }
-    // skip_intro: the game's intro film ends with A (the logos before it are left out in kernel_io.cpp).
-    if (setting("skip_intro") != 0) text = "@video\\mc3intro.bik+0.5:a" + (text.empty() ? "" : "," + text);
     if (text.empty()) return;
     size_t start = 0;
     while (start < text.size()) {
@@ -292,14 +291,15 @@ XboxGamepad from_xinput(const XINPUT_GAMEPAD& in) {
 // Back+Start opens the in-game menu; the game sees neither. The two are watched from every frame the port shows
 // (input_menu_combo_poll) as well as from the game's own polls, so a tap is seen whatever the game's pace: the menu
 // opens when both are down, or when one goes down within kComboMs of the other. Meanwhile the game gets neither
-// button for up to kComboMs after it went down; a lone tap reaches the game afterwards (one poll long, enough for
-// its edge detection), a longer hold reaches it as usual.
-constexpr ULONGLONG kComboMs = 150;
+// button for up to kComboMs after it went down; a lone tap reaches the game afterwards, held for kReplayMs: one poll
+// long was lost now and then, when the poll that got it was not the one the game's menus read (issue 35, a tap of Start
+// that did nothing). A longer hold reaches it as usual.
+constexpr ULONGLONG kComboMs = 150, kReplayMs = 80;
 struct Combo {
     ULONGLONG back_at = 0, start_at = 0;  // when each went down (0: never)
     bool back_down = false, start_down = false;
     bool fired = false;                   // the menu was opened; until both are let go
-    bool back_replay = false, start_replay = false;  // a lone tap the game has not seen yet
+    ULONGLONG back_replay = 0, start_replay = 0;  // a lone tap is shown to the game until then (0: none)
 };
 Combo g_combo[kPorts];
 
@@ -308,15 +308,15 @@ void combo_track(uint32_t index, WORD buttons, ULONGLONG now) {
     const bool back = (buttons & XINPUT_GAMEPAD_BACK) != 0, start = (buttons & XINPUT_GAMEPAD_START) != 0;
     if (back && !c.back_down) c.back_at = now;
     if (start && !c.start_down) c.start_at = now;
-    if (!back && c.back_down && !c.fired && now - c.back_at < kComboMs) c.back_replay = true;
-    if (!start && c.start_down && !c.fired && now - c.start_at < kComboMs) c.start_replay = true;
+    if (!back && c.back_down && !c.fired && now - c.back_at < kComboMs) c.back_replay = now + kReplayMs;
+    if (!start && c.start_down && !c.fired && now - c.start_at < kComboMs) c.start_replay = now + kReplayMs;
     c.back_down = back;
     c.start_down = start;
     const bool back_recent = c.back_at != 0 && now - c.back_at < kComboMs;
     const bool start_recent = c.start_at != 0 && now - c.start_at < kComboMs;
     if (!c.fired && ((back && start) || (start && back_recent) || (back && start_recent))) {
         c.fired = true;
-        c.back_replay = c.start_replay = false;
+        c.back_replay = c.start_replay = 0;
         game_menu_open();
     }
     if (c.fired && !back && !start) c.fired = false;
@@ -327,14 +327,8 @@ WORD combo_filter(uint32_t index, WORD buttons, ULONGLONG now) {
     Combo& c = g_combo[index];
     if (c.fired || (c.back_down && now - c.back_at < kComboMs)) buttons &= ~XINPUT_GAMEPAD_BACK;
     if (c.fired || (c.start_down && now - c.start_at < kComboMs)) buttons &= ~XINPUT_GAMEPAD_START;
-    if (c.back_replay && !c.back_down && !c.fired) {
-        buttons |= XINPUT_GAMEPAD_BACK;
-        c.back_replay = false;
-    }
-    if (c.start_replay && !c.start_down && !c.fired) {
-        buttons |= XINPUT_GAMEPAD_START;
-        c.start_replay = false;
-    }
+    if (now < c.back_replay && !c.back_down && !c.fired) buttons |= XINPUT_GAMEPAD_BACK;
+    if (now < c.start_replay && !c.start_down && !c.fired) buttons |= XINPUT_GAMEPAD_START;
     return buttons;
 }
 
@@ -451,6 +445,38 @@ void __stdcall XInputClose(uint32_t handle) {
     if (Port* port = port_of(handle)) port->open = false;
 }
 
+// In the garage the car turns with the right stick: on a keyboard J and L, far from the other keys (asked for, 30 Nov
+// 2026). There, dragging the mouse with its left button held turns the car too: the cursor's movement becomes the
+// stick's deflection, by its speed, so the same at any frame rate (mouse_stick.h, as sm2port's mouse look). The keys
+// and a controller's stick keep working; the drag adds to them.
+// shortcut: the drag also works with mc3port's own menu open over the garage; test for it if that bothers.
+void garage_mouse_drag(XboxGamepad& pad) {
+    static POINT last{};
+    static LARGE_INTEGER then{};
+    static bool dragging = false;
+    static float carry_x = 0, carry_y = 0;
+    const bool held = game_has_focus() && (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+    POINT at{};
+    LARGE_INTEGER now, frequency;
+    GetCursorPos(&at);
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&frequency);
+    if (held && dragging) {
+        const float seconds = std::clamp(static_cast<float>(now.QuadPart - then.QuadPart) / frequency.QuadPart, 0.004f, 0.1f);
+        const float gain = 32767.0f / (500.0f * seconds);  // full tilt at 500 pixels a second
+        const int dx = at.x - last.x, dy = at.y - last.y;
+        pad.thumb_rx = mouse_to_stick(pad.thumb_rx, dx * gain, carry_x);
+        pad.thumb_ry = mouse_to_stick(pad.thumb_ry, -dy * gain, carry_y);
+        if (dx) pad.thumb_rx = mouse_skip_dead_zone(pad.thumb_rx, 0.25f);  // a guess at the garage's dead zone
+        if (dy) pad.thumb_ry = mouse_skip_dead_zone(pad.thumb_ry, 0.25f);
+    } else {
+        carry_x = carry_y = 0;
+    }
+    dragging = held;
+    last = at;
+    then = now;
+}
+
 uint32_t __stdcall XInputGetState(uint32_t handle, XboxInputState* state) {
     std::lock_guard<std::mutex> lock(g_mutex);
     Port* port = port_of(handle);
@@ -463,6 +489,7 @@ uint32_t __stdcall XInputGetState(uint32_t handle, XboxInputState* state) {
         pad.buttons = combo_filter(port->index, pad.buttons, now);
     }
     if (g_in_garage) pace_garage_directions(port->index, pad);
+    if (g_in_garage && port->index == 0) garage_mouse_drag(pad);
     if (std::memcmp(&pad, &port->last, sizeof(pad)) != 0) {
         port->last = pad;
         ++port->packet_number;
