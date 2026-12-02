@@ -133,15 +133,14 @@ Special g_special;
 uint32_t g_gauge_texture = 0;  // the tracks' texture, known from the slipstream's
 
 // The radar's ring: one quad of the radar's texture (its lower right quarter: the dark disc, the ring and the tab with
-// the N), about 127 x 127 in the lower left, before the map and the icons. The game's stays (its dark disc is under
-// the map); the new HUD draws its own ring over its ring and tab.
-// shortcut: one player only; in split screen each radar keeps the game's ring. Read them per player when that is wanted.
+// the N), about 127 x 127 in the lower left, before the map and the icons (86 x 86 in split screen). The game's stays
+// (its dark disc is under the map); the new HUD draws its own ring over its ring and tab.
 struct Radar {
     float x = 0, y = 0, side = 0;  // centre and side of the quad (it turns with the map: north is up on it)
     float north_x = 0, north_y = -1;  // towards its tab
     int presents_since = 1000;
 };
-Radar g_radar;
+Radar g_radars[2];  // [1] the lower one (the only one with one player), [0] the upper player's in split screen
 
 // One frame's reading, complete: its players replace the last ones (a reading without a speedometer and its needle,
 // a frame cut short, changes nothing).
@@ -301,8 +300,10 @@ bool hud_take_quad(const HudQuad& q) {
 
     if (q.left_half) {
         const float side = std::hypot(q.x[1] - q.x[0], q.y[1] - q.y[0]);
-        if (hide && !q.program && g_players.size() == 1 && side > 90 && side < 170 && std::fabs(u0 - 0.5f) < 0.02f &&
-            std::fabs(v0 - 0.5f) < 0.02f && std::fabs(u1 - 1) < 0.02f && std::fabs(v1 - 1) < 0.02f) {
+        const bool split = g_players.size() == 2;
+        if (hide && !q.program && (g_players.size() == 1 || split) && side > (split ? 60 : 90) && side < 170 &&
+            std::fabs(u0 - 0.5f) < 0.02f && std::fabs(v0 - 0.5f) < 0.02f && std::fabs(u1 - 1) < 0.02f &&
+            std::fabs(v1 - 1) < 0.02f) {
             // Turned or not: the centre is the corners' middle, the tab is on the side of the larger v (seen in play).
             float cx = 0, cy = 0, nx = 0, ny = 0;
             int on_top = 0;
@@ -312,9 +313,11 @@ bool hud_take_quad(const HudQuad& q) {
             }
             if (on_top == 2) {
                 const float dx = nx / 2 - cx, dy = ny / 2 - cy, length = std::max(std::hypot(dx, dy), 1e-3f);
-                g_radar.x = cx, g_radar.y = cy, g_radar.side = side;
-                g_radar.north_x = dx / length, g_radar.north_y = dy / length;
-                g_radar.presents_since = 0;
+                const ShownPicture pic = renderer_shown_picture();
+                Radar& radar = g_radars[split && cy < pic.surface_height / 2 + pic.surface_top ? 0 : 1];
+                radar.x = cx, radar.y = cy, radar.side = side;
+                radar.north_x = dx / length, radar.north_y = dy / length;
+                radar.presents_since = 0;
             }
             return false;
         }
@@ -404,7 +407,8 @@ bool hud_take_quad(const HudQuad& q) {
         // A dial's face (or the gear's circle): a square; a needle follows on the same texture (or the digit).
         // Left out once a needle or a digit has shown what the texture is (from the next frame), so that no other
         // square goes missing.
-        if (std::fabs(width - height) < 0.12f * std::max(width, height) && width >= 30) {
+        // At least 30 across; 20 in split screen, where the gear's circle is 24 (seen 2 Dec 2026).
+        if (std::fabs(width - height) < 0.12f * std::max(width, height) && width >= (g_players.size() == 2 ? 20 : 30)) {
             Dial face;
             face.seen = true, face.left = left, face.top = top, face.right = right, face.bottom = bottom;
             for (size_t i = 0; i < r.early_needles.size(); ++i) {
@@ -468,7 +472,9 @@ bool hud_take_quad(const HudQuad& q) {
 
 void hud_frame_shown() {
     if (g_special.presents_since < 1000) ++g_special.presents_since;
-    if (g_radar.presents_since < 1000) ++g_radar.presents_since;
+    for (Radar& radar : g_radars) {
+        if (radar.presents_since < 1000) ++radar.presents_since;
+    }
     // A menu or a loading screen: no dials for a while.
     if (hud_reading() && ++g_presents_without > 30 && !g_players.empty()) {
         g_players.clear();
@@ -693,19 +699,22 @@ void hud_draw(ImDrawList* list, const HudFonts& fonts) {
     // the speedometer's outer ring, the damage on a ring of its own inside it, the special ability around the radar.
     float radar_r = 0;
     ImVec2 radar_c;
-    if (g_radar.presents_since < 30) {
+    // Each radar's; radar_c and radar_r stay the lower one's, the only one with one player (the special ability's
+    // arc and the speedometer's place are measured from it).
+    for (const Radar& radar : g_radars) {
+        if (radar.presents_since >= 30) continue;
         // The radar is the game's, its ring texture drawn again in mc3port's style (hud_mc3port). Over it, here, what
         // that texture cannot do (its palette is not coloured by the game): the N in a disc of the HUD's colour on the
         // tab. No line in that colour round the map: the opponents and checkpoints sit on the band's edge and any line
         // there crossed them. Measured on the texture, in its texels (the ring quad shows 128 of them): the ring's
         // centre is 3.7 texels from the quad's centre away from the tab and 0.8 to its right, the tab's centre 57.2
         // texels towards it. All turn with the map, as the quad does.
-        const float half = g_radar.side / 2;
-        radar_c = ImVec2(pic.window_left + (g_radar.x * narrow - pic.surface_left) * scale_x,
-                         pic.window_top + (g_radar.y - pic.surface_top) * scale_y);
-        radar_r = half * scale_y;
-        const float texel = g_radar.side / 128 * scale_y;
-        const ImVec2 north(g_radar.north_x, g_radar.north_y), right(-g_radar.north_y, g_radar.north_x);
+        const float half = radar.side / 2;
+        radar_c = ImVec2(pic.window_left + (radar.x * narrow - pic.surface_left) * scale_x,
+                         pic.window_top + (radar.y - pic.surface_top) * scale_y);
+        radar_r = half * scale_y;  // the last, the lower one's
+        const float texel = radar.side / 128 * scale_y;
+        const ImVec2 north(radar.north_x, radar.north_y), right(-radar.north_y, radar.north_x);
         const ImVec2 ring(radar_c.x + (-3.7f * north.x + 0.8f * right.x) * texel,
                           radar_c.y + (-3.7f * north.y + 0.8f * right.y) * texel);
         const ImVec2 n(ring.x + (57.2f * north.x - 0.3f * right.x) * texel, ring.y + (57.2f * north.y - 0.3f * right.y) * texel);

@@ -29,8 +29,10 @@ namespace {
 // last 3D scene still counted). The scissor rectangle follows the draw; the radar's clear of the alpha does not: its
 // mask then covered less than the original box, and the frame showed the previous one through the rest.
 int g_debug_hud = -1;        // MC3_DEBUG_HUD=<n>: the first n decisions about draws near the radar or a dial
-HudBox g_radar_box{};        // the radar's scissor rectangle...
-ULONGLONG g_radar_seen = 0;  // ...last seen then
+// The radars' scissor rectangles and when each was last seen: [1] the lower one (the only one with one player), [0]
+// the upper player's in split screen (at 45,152 87x87 over 45,366, seen 2 Dec 2026).
+HudBox g_radar_box[2]{};
+ULONGLONG g_radar_seen[2]{};
 // The radar counts as on screen this long after its last draw: enough for what a frame draws before it, and short, or
 // the texts of the map that opens over its place were narrowed as its pieces for a second (issue 36: "Tourname  nt").
 constexpr ULONGLONG kRadarShownMs = 70;  // two frames at 30 fps; at 200 the map still opened with a few split frames
@@ -102,13 +104,21 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     if (!hud_aspect() || left > right || !picture.width || !picture.height) return n;
     const float width = static_cast<float>(picture.width), height = static_cast<float>(picture.height);
     const ULONGLONG now = GetTickCount64();
-    // The radar's map: a small scissor rectangle in the lower left.
-    if (surface.clip_width <= 200 && surface.clip_height <= 200 && surface.clip_x + surface.clip_width <= width / 2 &&
-        surface.clip_y >= height / 2) {
-        g_radar_box = {static_cast<float>(surface.clip_x), static_cast<float>(surface.clip_y),
-                       static_cast<float>(surface.clip_x + surface.clip_width),
-                       static_cast<float>(surface.clip_y + surface.clip_height)};
-        g_radar_seen = now;
+    // The radar's map: a small scissor rectangle in the lower left. In split screen the upper player's is the same
+    // size in the lower part of the upper half: taken only while a lower one shows, so nothing of one player's
+    // picture passes for it.
+    if (surface.clip_width <= 200 && surface.clip_height <= 200 && surface.clip_x + surface.clip_width <= width / 2) {
+        const HudBox box{static_cast<float>(surface.clip_x), static_cast<float>(surface.clip_y),
+                         static_cast<float>(surface.clip_x + surface.clip_width),
+                         static_cast<float>(surface.clip_y + surface.clip_height)};
+        const HudBox& lower = g_radar_box[1];
+        if (surface.clip_y >= height / 2) {
+            g_radar_box[1] = box, g_radar_seen[1] = now;
+        } else if (surface.clip_y >= height / 4 && now - g_radar_seen[1] < 1000 &&
+                   std::fabs((box.right - box.left) - (lower.right - lower.left)) < 2 &&
+                   std::fabs((box.bottom - box.top) - (lower.bottom - lower.top)) < 2) {
+            g_radar_box[0] = box, g_radar_seen[0] = now;
+        }
     }
     // What can show: the part inside the scissor rectangle (the radar's map is turning tiles, cut to its box).
     left = std::max(left, static_cast<float>(surface.clip_x));
@@ -121,8 +131,11 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     // No narrowing for the song's title: the game is given an empty one and mc3port draws it (hle_patches.cpp,
     // hud.cpp). Narrowing its band towards the middle moved other texts there, the replay's first line.
     // Not what starts past the ring's right edge: the icons on the ring's edge are centred on it.
-    const bool radar = now - g_radar_seen < kRadarShownMs && left < g_radar_box.right - 1 &&
-                       inside(left, top, right, bottom, g_radar_box, 0.35f * (g_radar_box.right - g_radar_box.left));
+    const bool radar = std::any_of(std::begin(g_radar_box), std::end(g_radar_box), [&](const HudBox& box) {
+        const ULONGLONG seen = g_radar_seen[&box - g_radar_box];
+        return now - seen < kRadarShownMs && left < box.right - 1 &&
+               inside(left, top, right, bottom, box, 0.35f * (box.right - box.left));
+    });
     // With mc3port's HUD the game's dials are not drawn (hud.cpp takes them), so nothing in their boxes needs the
     // narrowing, and the letters of a text that cross a box (the slipstream's tall track reaches the texts
     // above the dials) were torn from the rest of their line.
@@ -226,8 +239,11 @@ RendererNarrowing renderer_game_narrowing(const SurfaceState& surface, const Dra
 void renderer_game_clear(const SurfaceState& surface, uint32_t channels, int& x0, int& y0, int& x1, int& y1) {
     if (channels) g_light_surfaces.erase(surface.color_address);  // counted again after each clear
     const ShownPicture picture = renderer_shown_picture();
+    // In split screen the upper player's radar too, while it shows (from its last frame).
+    const bool upper_radar = GetTickCount64() - g_radar_seen[0] < 1000 && y0 >= static_cast<int>(picture.height / 4) &&
+                             y1 <= static_cast<int>(picture.height / 2);
     if (channels == 8 && hud_aspect() && picture.width && picture.height && x1 - x0 <= 200 && y1 - y0 <= 200 &&
-        x1 <= static_cast<int>(picture.width / 2) && y0 >= static_cast<int>(picture.height / 2) &&
+        x1 <= static_cast<int>(picture.width / 2) && (y0 >= static_cast<int>(picture.height / 2) || upper_radar) &&
         renderer_over_shown_scene(surface)) {
         const float narrow = static_cast<float>(picture.width) / static_cast<float>(picture.height) / renderer_aspect();
         if (narrow < 0.99f) x0 = static_cast<int>(static_cast<float>(x0) * narrow);

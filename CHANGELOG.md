@@ -65,6 +65,10 @@
   The start of a race now runs at the frame rate's step, and the steps after it are recorded with the replay.
 - **mc3port's HUD chosen while playing** now shows its own radar at once; it needed a restart (the game's radar
   stayed).
+- **The HUD in split screen**: in 16:9 the upper player's radar was oval and further right than the lower one's, as
+  keeping the HUD round reached only the lower one; both are now round and in the same place. With
+  mc3port's HUD each radar has its N, and the gear is shown in mc3port's disc instead of the game's being left behind
+  the dial. With the game's HUD the gear's digit no longer sits outside its disc.
 - **Ambient occlusion** (issue 33) no longer leaves grey copies of pedestrians and dark streaks beside lamp posts
   and benches, nor lines on shutters and at people's feet: an object in front of a wall is no longer taken for a
   corner, and the shading is smoothed. It is a little lighter overall.
