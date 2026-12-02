@@ -18,7 +18,7 @@ $download = @"
 
 - **Windows**: ``mc3port-$Version-windows-setup.exe``. Run it: it installs for your user, and the launcher tells you about updates. It is code signed; the certificate is new, so the browser or Windows may still warn ("Keep", then "More info" and "Run anyway").
 - **Windows, without installing**: ``mc3port-$Version-windows-portable.zip``. Extract it anywhere and start ``mc3.exe``.
-- **Linux**: ``mc3port-$Version-linux.tar.gz`` (Wine; see the README).
+- **Linux, through Wine**: ``mc3port-$Version-linux-wine.tar.gz``. It is the Windows build with a script that sets it up under Wine, not a native Linux build (see the README).
 - Or install it from [RecompLauncher](https://recomplauncher.com/game/mc3port), which updates it for you.
 - You need your own disc image of the European or USA Xbox release: see the README. ``SHA256SUMS`` is for checking a download; the two ``Source code`` files are only the code.
 - [Code signing policy](https://github.com/SickSartori/mc3port#code-signing-policy) and [Privacy](https://github.com/SickSartori/mc3port#privacy).

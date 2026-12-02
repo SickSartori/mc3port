@@ -73,6 +73,8 @@
 
 ### Changed
 
+- **The Linux package is now `mc3port-<version>-linux-wine.tar.gz`** (issue 38): it was named `-linux`, yet it holds
+  the Windows build with a script that sets it up under Wine, not a native Linux build. The README says so.
 - **Car liveries** are enlarged four times with "Sharp 2D" (twice before): their stripes have smaller steps close up.
 - **Short hitches at the same places of every race** (issue 29) are not gone in 0.4.2 for everyone: the music's
   reads no longer wait for other reads, yet some still take 80 to 200 ms. A slow read now says in the log how long
