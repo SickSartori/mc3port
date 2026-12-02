@@ -2,6 +2,12 @@
 
 ## 0.4.3
 
+### Added
+
+- **Ready for Recomp Achievements**: started from RecompLauncher, mc3port lets its achievements watch the game, so
+  they unlock as you play once the game has a list there. Outside RecompLauncher nothing changes. The money button
+  in the in-game menu makes the unlocks that follow Casual, not Ranked.
+
 ### Improved
 
 - **The song's title redrawn**: on a song change the title and the artist are drawn by mc3port, sharp at any

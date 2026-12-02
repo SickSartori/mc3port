@@ -42,6 +42,7 @@
 #include "backends/imgui_impl_win32.h"
 #include "imgui.h"
 #include "imgui_internal.h"
+#include "pc/achievements.h"
 #include "pc/crash_report.h"
 #include "pc/game_pause.h"
 #include "pc/gamepad.h"
@@ -2780,7 +2781,10 @@ void Launcher::page_cheats() {
         char heading[48];
         std::snprintf(heading, sizeof(heading), "%s: $%d", t.cheat_money, *money);
         // shortcut: capped at $999,999, the most the game's six-digit counters are sure to show; raise once checked.
-        if (button_row(heading, t.cheat_money_sub, t.add_money, "##add_money")) *money = std::min(*money + 10000, 999999);
+        if (button_row(heading, t.cheat_money_sub, t.add_money, "##add_money")) {
+            *money = std::min(*money + 10000, 999999);
+            achievements_casual("cheats");
+        }
     }
 }
 

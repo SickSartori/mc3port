@@ -14,6 +14,7 @@
 #include <thread>
 #include <vector>
 
+#include "pc/achievements.h"
 #include "pc/game_pause.h"
 #include "pc/hle_patches.h"
 #include "pc/hud.h"
@@ -440,6 +441,7 @@ void service_present() {
                 }
                 time_frame_shown(static_cast<uint32_t>(vblank - last_flip_vblank));
                 profile_frame_shown(static_cast<uint32_t>(vblank - last_flip_vblank));
+                achievements_frame();
             }
             last_flip_vblank = vblank;
         }

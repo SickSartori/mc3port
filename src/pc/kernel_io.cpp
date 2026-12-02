@@ -27,6 +27,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "pc/achievements.h"
 #include "pc/archive_mods.h"
 #include "pc/handles.h"
 #include "pc/kernel_internal.h"
@@ -841,6 +842,7 @@ NTSTATUS __stdcall NtReadFile(uint32_t handle, uint32_t event, uint32_t apc_rout
     }
     file->position = offset + read;
     if (file->kind != FileObject::Kind::DiscFile) {
+        if (read) achievements_file_read(file->location.xbox_path);
         trace_saves(_ReturnAddress(), "read %s offset %llX length %X -> %08X, %X bytes", file->location.xbox_path.c_str(),
                     static_cast<unsigned long long>(offset), length, static_cast<uint32_t>(status), read);
     }

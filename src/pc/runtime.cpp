@@ -27,6 +27,7 @@
 
 #include "core/xbe.h"
 #include "core/xdvdfs.h"
+#include "pc/achievements.h"
 #include "pc/crash_report.h"
 #include "pc/decal_pages.h"
 #include "pc/exec_memory.h"
@@ -762,6 +763,7 @@ extern "C" __declspec(dllexport) __declspec(noreturn) void __cdecl mc3_run(void*
     map_xbe(*g_xbe, host);
 
     apply_hle_patches(*g_xbe);
+    achievements_start(MC3PORT_VERSION);
     install_dsound_hle(*g_xbe);
     install_input_hle(*g_xbe);
     const FsPatchReport fs = patch_fs_reads(*g_xbe, g_exec_memory);
