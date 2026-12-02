@@ -34,7 +34,6 @@ ULONGLONG g_radar_seen = 0;  // ...last seen then
 // The radar counts as on screen this long after its last draw: enough for what a frame draws before it, and short, or
 // the texts of the map that opens over its place were narrowed as its pieces for a second (issue 36: "Tourname  nt").
 constexpr ULONGLONG kRadarShownMs = 70;  // two frames at 30 fps; at 200 the map still opened with a few split frames
-std::unordered_map<uint32_t, ULONGLONG> g_title_pages;  // font pages of the song's title, by address: last used then
 
 bool inside(float left, float top, float right, float bottom, const HudBox& box, float margin) {
     return left >= box.left - margin && right <= box.right + margin && top >= box.top - margin &&
@@ -119,24 +118,10 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     if (left > right || top > bottom) return n;
     const float narrow = width / height / renderer_aspect();
     const bool over_shown_scene = renderer_over_shown_scene(surface);
-    // The song's title and artist, shown on a song change between the radar and the dials (y 355 to 395 of 480), letter
-    // by letter: narrowed towards the middle, every letter alike so the line stays whole. Widened like the rest of the
-    // HUD, a long artist line ran under mc3port's dials ("...Stone and Mikk"). Letters only: textured and at most 21
-    // lines tall (19 for the largest). The same band holds a grid of untextured squares across the whole picture, a
-    // screen effect: narrowing half of it doubled letters ("Unwrittten").
-    // Only while driving (the radar shows): the credits scroll their lines up through the same band over the menus' 3D
-    // city, and each line was squeezed and let go as it passed.
-    // The camera before a race shows the title with no radar yet (issue 34): there the game is past a loading screen
-    // and not back in a menu, which the credits are.
-    const bool letter = (now - g_radar_seen < kRadarShownMs || input_in_world()) && texture != 0 && top >= 0.72f * height &&
-                        bottom <= 0.835f * height && bottom - top <= 0.045f * height && right - left < width / 4;
-    // The longest lines start over the radar's ring, where letters and the ring's icons share the place ("di B...ig
-    // Tymers", "d...i Baby"): what tells them apart is the font's pages, which the radar never uses. A letter on a page
-    // the title used in the last 2 s is the title's (only a title's first frame can miss it).
-    const auto font_page = g_title_pages.find(texture);
-    const bool title_page = letter && font_page != g_title_pages.end() && now - font_page->second < 2000;
-    // Not what starts past the ring's right edge either: the icons on the ring's edge are centred on it.
-    const bool radar = now - g_radar_seen < kRadarShownMs && !title_page && left < g_radar_box.right - 1 &&
+    // No narrowing for the song's title: the game is given an empty one and mc3port draws it (hle_patches.cpp,
+    // hud.cpp). Narrowing its band towards the middle moved other texts there, the replay's first line.
+    // Not what starts past the ring's right edge: the icons on the ring's edge are centred on it.
+    const bool radar = now - g_radar_seen < kRadarShownMs && left < g_radar_box.right - 1 &&
                        inside(left, top, right, bottom, g_radar_box, 0.35f * (g_radar_box.right - g_radar_box.left));
     // With mc3port's HUD the game's dials are not drawn (hud.cpp takes them), so nothing in their boxes needs the
     // narrowing, and the letters of a text that cross a box (the slipstream's tall track reaches the texts
@@ -145,10 +130,8 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     const bool dial = !hud_enabled() && std::any_of(dials.begin(), dials.end(), [&](const HudBox& box) {
                           return inside(left, top, right, bottom, box, 6);
                       });
-    const bool song_title = letter && !radar && !dial;
-    if (song_title) g_title_pages[texture] = now;
-    if (narrow < 0.99f && over_shown_scene && (radar || dial || song_title)) {
-        n.anchor = radar ? 0 : dial ? width : width / 2;
+    if (narrow < 0.99f && over_shown_scene && (radar || dial)) {
+        n.anchor = radar ? 0 : width;
         n.factor = narrow;
     }
     if (g_debug_hud < 0) {
@@ -158,10 +141,10 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     // Only the draws near the radar, a dial or the song's title: menus used them all up.
     if (g_debug_hud > 0 && (radar || dial || (top >= 0.68f * height && bottom <= 0.87f * height))) {
         --g_debug_hud;
-        log_line("hud: %.0f..%.0f x %.0f..%.0f on %08X (clip %u,%u %ux%u), texture %08X: %s%s%s%s-> %.3f towards %.0f",
+        log_line("hud: %.0f..%.0f x %.0f..%.0f on %08X (clip %u,%u %ux%u), texture %08X: %s%s%s-> %.3f towards %.0f",
                  left, right, top, bottom, surface.color_address, surface.clip_x, surface.clip_y, surface.clip_width,
                  surface.clip_height, texture, over_shown_scene ? "" : "not over a shown scene ", radar ? "radar " : "",
-                 dial ? "dial " : "", song_title ? "title " : "", n.factor, n.anchor);
+                 dial ? "dial " : "", n.factor, n.anchor);
     }
     return n;
 }
