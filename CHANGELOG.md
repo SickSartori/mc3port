@@ -43,6 +43,10 @@
 
 ### Fixed
 
+- **No more hitch when the song changes** (issue 29): the frame rate dropped for a moment at every song change.
+  When the old song stopped, mc3port handed each piece of music the game gave it straight back, so the game took it
+  as free and decoded the next: forty to sixty pieces in a row before it let the song go. The stopped music now keeps
+  them until then.
 - **The song's title is no longer stretched in the camera before a race** (issue 34), nor are its brackets pushed
   away from the words ("(feat. ...)"): the title is now drawn by mc3port (see above).
 - **A quick tap of Start or Back is no longer lost now and then** (issue 35): the tap that mc3port holds back for a
