@@ -60,6 +60,9 @@ struct Kelvin {
     VertexProgram vertex_program;
     Vec4 constants[kVshConstants] = {};
     uint32_t constant_load = 0;
+    // Bumped by every method that writes the transform state the renderer keeps between draws (the vertex programs'
+    // constants, the matrices, texgen and lights): unchanged, a draw's constants need not be queued again.
+    uint32_t transform_generation = 1;
     float clip_min = 0, clip_max = 16777215.0f;
 
     uint32_t array_format[kVshAttributes] = {};
@@ -805,7 +808,8 @@ bool draw_fixed_function_on_gpu(const SurfaceState& target, uint32_t count, cons
     renderer_note_vertex_work(elapsed, count);
     debug_vertex_work(2, elapsed, count);
     prepare_draw_state();
-    renderer_draw_fixed_function(target, g_k.draw, c, data.data(), static_cast<uint32_t>(data.size()), order);
+    renderer_draw_fixed_function(target, g_k.draw, c, data.data(), static_cast<uint32_t>(data.size()), order,
+                                 g_k.transform_generation);
     return true;
 }
 
@@ -831,7 +835,8 @@ bool draw_program_on_gpu(const SurfaceState& target, uint32_t count, const Verte
     renderer_note_vertex_work(elapsed, count);
     debug_vertex_work(3, elapsed, count);
     prepare_draw_state();
-    renderer_draw_program(target, g_k.draw, program.key(), c, data.data(), static_cast<uint32_t>(data.size()), order);
+    renderer_draw_program(target, g_k.draw, program.key(), c, data.data(), static_cast<uint32_t>(data.size()), order,
+                          g_k.transform_generation);
     return true;
 }
 
@@ -1332,6 +1337,7 @@ bool kelvin_method(uint32_t method, uint32_t argument) {
         case kConstant: {
             const uint32_t slot = (method - 0x0B80) / 4;
             if (g_k.constant_load < kVshConstants) g_k.constants[g_k.constant_load][slot % 4] = as_float(argument);
+            ++g_k.transform_generation;
             if (slot % 4 == 3) ++g_k.constant_load;
             return true;
         }
@@ -1355,6 +1361,7 @@ bool kelvin_method(uint32_t method, uint32_t argument) {
         // Fixed-function transform state.
         case kModelView:
             g_k.model_view[(method - 0x0480) / 0x40][((method - 0x0480) % 0x40) / 4] = as_float(argument);
+            ++g_k.transform_generation;
             return true;
         // The fixed-function state lives in the same constant memory the vertex programs read (NV_IGRAPH_XF_XFCTX_*):
         // D3D's vertex shaders end with a screen transform that uses the viewport scale and offset as c[-38], c[-37].
@@ -1362,27 +1369,33 @@ bool kelvin_method(uint32_t method, uint32_t argument) {
             const uint32_t i = (method - 0x0680) / 4;
             g_k.composite[i] = as_float(argument);
             g_k.constants[kXfComposite + i / 4][i % 4] = as_float(argument);
+            ++g_k.transform_generation;
             return true;
         }
         case kTextureMatrix:
             g_k.texture_matrix[(method - 0x06C0) / 0x40][((method - 0x06C0) % 0x40) / 4] = as_float(argument);
+            ++g_k.transform_generation;
             return true;
         case kTextureMatrixEnable: g_k.texture_matrix_enable[(method - 0x0420) / 4] = argument != 0; return true;
         case kTexgen:
             g_k.texgen[(method - 0x03C0) / 0x10][((method - 0x03C0) % 0x10) / 4] = argument;
+            ++g_k.transform_generation;
             return true;
         case kTexgenPlane: {
             const uint32_t offset = method - 0x0840;
             g_k.texgen_plane[offset / 0x40][(offset % 0x40) / 0x10][(offset % 0x10) / 4] = as_float(argument);
+            ++g_k.transform_generation;
             return true;
         }
         case kViewportOffset:
             g_k.viewport_offset[(method - 0x0A20) / 4] = as_float(argument);
             g_k.constants[kXfViewportOffset][(method - 0x0A20) / 4] = as_float(argument);
+            ++g_k.transform_generation;
             return true;
         case kViewportScale:
             g_k.viewport_scale[(method - 0x0AF0) / 4] = as_float(argument);
             g_k.constants[kXfViewportScale][(method - 0x0AF0) / 4] = as_float(argument);
+            ++g_k.transform_generation;
             return true;
         case kFogPlane: g_k.fog_plane[(method - 0x09D0) / 4] = as_float(argument); return true;
         case kFogParams: g_k.fog_params[(method - 0x09C0) / 4] = as_float(argument); return true;
@@ -1390,9 +1403,11 @@ bool kelvin_method(uint32_t method, uint32_t argument) {
         // Lighting state.
         case kInverseModelView:
             g_k.inverse_model_view[(method - 0x0580) / 0x40][((method - 0x0580) % 0x40) / 4] = as_float(argument);
+            ++g_k.transform_generation;
             return true;
         case kLight:
             g_k.light[(method - 0x1000) / 0x80][((method - 0x1000) % 0x80) / 4] = as_float(argument);
+            ++g_k.transform_generation;
             return true;
         case kIgnored: return true;
         case kSpecularParams: g_k.specular_params[(method - 0x09E0) / 4] = as_float(argument); return true;
@@ -1401,6 +1416,7 @@ bool kelvin_method(uint32_t method, uint32_t argument) {
         case kEyePosition:
             g_k.eye_position[(method - 0x0A50) / 4] = as_float(argument);
             g_k.constants[kXfEyePosition][(method - 0x0A50) / 4] = as_float(argument);
+            ++g_k.transform_generation;
             return true;
 
         case kAlphaInput: p.alpha_input[(method - 0x0260) / 4] = argument; return true;
