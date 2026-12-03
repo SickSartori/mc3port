@@ -555,63 +555,10 @@ std::mutex g_song_mutex;
 std::string g_song_text;
 ULONGLONG g_song_at = 0;
 
-// One line as the game writes its title: small capitals (a lower-case letter is a smaller capital), gold with a dark
-// edge, centred on centre_x. Letters outside ASCII are drawn as they are, at the smaller size. Returns the line's
-// width.
-float draw_small_caps(ImDrawList* list, ImFont* font, float size, float centre_x, float top, const std::string& text,
-                     float fade) {
-    struct Run {
-        std::string text;
-        bool low;
-    };
-    std::vector<Run> runs;
-    for (const char c : text) {
-        const unsigned char u = static_cast<unsigned char>(c);
-        const bool low = (u >= 'a' && u <= 'z') || u >= 0x80;
-        if (runs.empty() || runs.back().low != low) runs.push_back({"", low});
-        runs.back().text += u >= 'a' && u <= 'z' ? static_cast<char>(u - 32) : c;
-    }
-    const float small_size = size * 0.78f;
-    float width = 0;
-    for (const Run& run : runs) width += font->CalcTextSizeA(run.low ? small_size : size, FLT_MAX, 0, run.text.c_str()).x;
-    const ImU32 gold = IM_COL32(232, 176, 84, static_cast<int>(255 * fade));
-    const ImU32 edge = IM_COL32(20, 12, 4, static_cast<int>(230 * fade));
-    const float e = std::max(1.0f, size / 14);
-    // For contrast over a bright car or road, a soft dark halo around the letters instead of a plate behind them (the
-    // plate was not liked, 30 Nov 2026): a faint wide ring, then the dark edge, then the gold, each over the whole line.
-    const ImU32 halo = IM_COL32(0, 0, 0, static_cast<int>(24 * fade));  // 24 copies overlap
-    for (int pass = 0; pass < 3; ++pass) {
-        float x = centre_x - width / 2;
-        for (const Run& run : runs) {
-            const float run_size = run.low ? small_size : size;
-            // shortcut: the baseline taken at 0.8 of the size, near enough for Michroma; read the font's ascent if it changes
-            const ImVec2 at(x, top + (size - run_size) * 0.8f);
-            if (pass < 2) {
-                // Copies all round, twelve to a circle: eight far apart showed as doubled outlines (a grain).
-                const float radii[2] = {pass == 0 ? e * 1.6f : e, pass == 0 ? e * 2.4f : 0};
-                for (const float r : radii) {
-                    for (int k = 0; r > 0 && k < 12; ++k) {
-                        const float angle = k * 0.5235988f;  // 30 degrees
-                        list->AddText(font, run_size, ImVec2(at.x + std::cos(angle) * r, at.y + std::sin(angle) * r),
-                                      pass == 0 ? halo : edge, run.text.c_str());
-                    }
-                }
-            } else {
-                list->AddText(font, run_size, at, gold, run.text.c_str());
-                // Michroma has one weight: written again a little to the right, it reads as the game's bold letters.
-                list->AddText(font, run_size, ImVec2(at.x + run_size / 22, at.y), gold, run.text.c_str());
-            }
-            x += font->CalcTextSizeA(run_size, FLT_MAX, 0, run.text.c_str()).x;
-        }
-    }
-    return width;
-}
-
 // The title in a dark band low between the radar and the dials: the song in white (without its quotes), the rest
-// (the artist's line) smaller in the HUD's colour. With no dials too (the camera before a race).
-// With the game's HUDs (like_game) it is written as the game writes it, in the same place: two gold lines in small
-// capitals, the song in its quotes, between the radar and the dials.
-void draw_song_title(ImDrawList* list, const HudFonts& fonts, const ShownPicture& pic, ImU32 accent, bool like_game) {
+// (the artist's line) smaller in the HUD's colour. With no dials too (the camera before a race). Only with mc3port's
+// HUD: with the game's the game writes it (hle_patches.cpp).
+void draw_song_title(ImDrawList* list, const HudFonts& fonts, const ShownPicture& pic, ImU32 accent) {
     constexpr ULONGLONG kShown = 6000, kFade = 400;  // kShown as in hud_song_title_shown
     std::string text;
     ULONGLONG age;
@@ -623,16 +570,6 @@ void draw_song_title(ImDrawList* list, const HudFonts& fonts, const ShownPicture
     }
     const float fade = std::min({1.0f, age / static_cast<float>(kFade), (kShown - age) / static_cast<float>(kFade)});
     const size_t line_end = text.find('\n');
-    if (like_game) {
-        const float size = pic.window_height * 0.034f, centre_x = pic.window_left + pic.window_width / 2;
-        const std::string first = text.substr(0, line_end);
-        const std::string second = line_end == std::string::npos ? "" : text.substr(line_end + 1);
-        // The second line ends at 0.88, above the game's rear-view mirror (from 0.91).
-        const float top = pic.window_top + pic.window_height * 0.80f, pitch = pic.window_height * 0.042f;
-        draw_small_caps(list, fonts.title, size, centre_x, top, first, fade);
-        if (!second.empty()) draw_small_caps(list, fonts.title, size, centre_x, top + pitch, second, fade);
-        return;
-    }
     std::string song = text.substr(0, line_end);
     if (song.size() > 2 && song.front() == '"' && song.back() == '"') song = song.substr(1, song.size() - 2);
     const std::string rest = line_end == std::string::npos ? "" : text.substr(line_end + 1);
@@ -673,12 +610,11 @@ bool hud_song_title_shown() {
 void hud_draw(ImDrawList* list, const HudFonts& fonts) {
     const ShownPicture pic = renderer_shown_picture();
     if (pic.surface_width <= 0 || pic.window_width <= 0) return;
-    // The title with the game's HUDs too, there written as the game's own.
+    if (!hud_enabled()) return;  // with the game's HUDs the game writes the title itself
     draw_song_title(list, fonts, pic, colour(static_cast<int>(std::clamp(g_hud_colour[0], 0.0f, 1.0f) * 255),
                                              static_cast<int>(std::clamp(g_hud_colour[1], 0.0f, 1.0f) * 255),
-                                             static_cast<int>(std::clamp(g_hud_colour[2], 0.0f, 1.0f) * 255)),
-                    !hud_enabled());
-    if (!hud_enabled() || g_players.empty()) return;
+                                             static_cast<int>(std::clamp(g_hud_colour[2], 0.0f, 1.0f) * 255)));
+    if (g_players.empty()) return;
     const float scale_x = pic.window_width / pic.surface_width, scale_y = pic.window_height / pic.surface_height;
     // Where a surface pixel shows: with hud_aspect the game's HUD is narrowed towards the right (renderer_d3d11.cpp).
     const float full_width = pic.surface_width + 2 * pic.surface_left;

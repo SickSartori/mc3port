@@ -1396,7 +1396,7 @@ private:
     UINT width_ = 0, height_ = 0;
     float scale_ = 1;
 
-    ImFont *body_ = nullptr, *body_bold_ = nullptr, *italic_ = nullptr, *heading_ = nullptr, *black_ = nullptr, *game_title_ = nullptr;
+    ImFont *body_ = nullptr, *body_bold_ = nullptr, *italic_ = nullptr, *heading_ = nullptr, *black_ = nullptr;
     std::vector<std::pair<int, std::vector<char>>> font_data_;
 
     std::optional<GameDisc> disc_;
@@ -1575,7 +1575,6 @@ void Launcher::load_fonts() {
     italic_ = add(IDR_FONT_MEDIUM_ITALIC, false);
     heading_ = add(IDR_FONT_EXTRABOLD_ITALIC, false);
     black_ = add(IDR_FONT_BLACK_ITALIC, false);
-    game_title_ = add(IDR_FONT_GAME_TITLE, false);
     io.FontDefault = body_;
 }
 
@@ -4869,7 +4868,7 @@ void Launcher::overlay(ID3D11Device* device, ID3D11DeviceContext* context, ID3D1
         ImGui_ImplWin32_NewFrame();
         poll_gamepads(now);
         ImGui::NewFrame();
-        if (hud_on) hud_draw(ImGui::GetBackgroundDrawList(), HudFonts{heading_, body_bold_, game_title_});  // under the menu
+        if (hud_on) hud_draw(ImGui::GetBackgroundDrawList(), HudFonts{heading_, body_bold_});  // under the menu
         if (legal_alpha > 0) draw_legal_screen(legal_alpha);
         if (visible_) {
             frame_in_game(now);

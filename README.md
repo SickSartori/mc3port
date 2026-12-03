@@ -385,8 +385,6 @@ xemu and other open-source Xbox projects were studied as references only; no cod
 - [Dear ImGui](https://github.com/ocornut/imgui) by Omar Cornut, MIT licence: the launcher's interface.
 - [SDL](https://github.com/libsdl-org/SDL) by Sam Lantinga and contributors, zlib licence: the controllers.
 - [Barlow](https://github.com/jpt/barlow) by Jeremy Tribby, SIL Open Font License: the launcher's font.
-- [Michroma](https://github.com/googlefonts/Michroma-font) by Vernon Adams, SIL Open Font License: the song's title
-  with the game's HUD.
 - The launcher's background music was generated for mc3port with ElevenLabs Music (through Magnific), and is under
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - The Português (Brasil) translation is by **refresh** (translation and romhack, version 3,

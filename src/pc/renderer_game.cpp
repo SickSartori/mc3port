@@ -36,6 +36,12 @@ ULONGLONG g_radar_seen[2]{};
 // The radar counts as on screen this long after its last draw: enough for what a frame draws before it, and short, or
 // the texts of the map that opens over its place were narrowed as its pieces for a second (issue 36: "Tourname  nt").
 constexpr ULONGLONG kRadarShownMs = 70;  // two frames at 30 fps; at 200 the map still opened with a few split frames
+std::unordered_map<uint32_t, ULONGLONG> g_title_pages;  // font pages of the song's title, by address: last used then
+struct TitleRow {
+    float bottom = 0, left = 0;  // the row's letters' bottom, and where its first letter starts
+    ULONGLONG seen = 0;
+};
+TitleRow g_title_rows[8];  // the title's rows lately drawn: the letters' bottoms (quotes, descenders and all)
 
 bool inside(float left, float top, float right, float bottom, const HudBox& box, float margin) {
     return left >= box.left - margin && right <= box.right + margin && top >= box.top - margin &&
@@ -131,10 +137,26 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     if (left > right || top > bottom) return n;
     const float narrow = width / height / renderer_aspect();
     const bool over_shown_scene = renderer_over_shown_scene(surface);
-    // No narrowing for the song's title: the game is given an empty one and mc3port draws it (hle_patches.cpp,
-    // hud.cpp). Narrowing its band towards the middle moved other texts there, the replay's first line.
-    // Not what starts past the ring's right edge: the icons on the ring's edge are centred on it.
-    const bool radar = std::any_of(std::begin(g_radar_box), std::end(g_radar_box), [&](const HudBox& box) {
+    // The song's title and artist, shown on a song change between the radar and the dials (y 355 to 395 of 480), letter
+    // by letter: with the game's HUD the game writes them (hle_patches.cpp), narrowed here towards the middle, every
+    // letter alike so the line stays whole (issue 34). Letters only: textured and at most 26 lines tall (25 for the
+    // brackets, 19 for the largest letters). The same band holds a grid of untextured squares across the whole picture,
+    // a screen effect: narrowing half of it doubled letters ("Unwrittten").
+    // Only while driving (the radar shows) or past a loading screen and not back in a menu (the camera before a race):
+    // the credits scroll their lines up through the same band over the menus' 3D city. And only while a title is up
+    // (hud_song_title_shown): the replay's first line (Change view) sits in the band too and moved towards the middle.
+    const bool radar_up = std::any_of(std::begin(g_radar_seen), std::end(g_radar_seen),
+                                      [&](ULONGLONG seen) { return now - seen < kRadarShownMs; });
+    const bool letter = !hud_enabled() && hud_song_title_shown() && (radar_up || input_in_world()) && texture != 0 &&
+                        top >= 0.72f * height && bottom <= 0.835f * height && bottom - top <= 0.055f * height &&
+                        right - left < width / 4;
+    // The longest lines start over the radar's ring, where letters and the ring's icons share the place ("di B...ig
+    // Tymers", "d...i Baby"): what tells them apart is the font's pages, which the radar never uses. A letter on a page
+    // the title used in the last 2 s is the title's (only a title's first frame can miss it).
+    const auto font_page = g_title_pages.find(texture);
+    const bool title_page = letter && font_page != g_title_pages.end() && now - font_page->second < 2000;
+    // Not what starts past the ring's right edge either: the icons on the ring's edge are centred on it.
+    const bool radar = !title_page && std::any_of(std::begin(g_radar_box), std::end(g_radar_box), [&](const HudBox& box) {
         const ULONGLONG seen = g_radar_seen[&box - g_radar_box];
         return now - seen < kRadarShownMs && left < box.right - 1 &&
                inside(left, top, right, bottom, box, 0.35f * (box.right - box.left));
@@ -143,11 +165,38 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     // narrowing, and the letters of a text that cross a box (the slipstream's tall track reaches the texts
     // above the dials) were torn from the rest of their line.
     const std::vector<HudBox>& dials = hud_boxes();
-    const bool dial = !hud_enabled() && std::any_of(dials.begin(), dials.end(), [&](const HudBox& box) {
-                          return inside(left, top, right, bottom, box, 6);
-                      });
-    if (narrow < 0.99f && over_shown_scene && (radar || dial)) {
-        n.anchor = radar ? 0 : width;
+    // The end of a long line reaches over the speedometer ("Lil' Way   ne"), whose figures can share the title's font
+    // pages. The letters come page by page, not left to right; what tells them from the figures: they sit on a row of
+    // the title (its letters' bottom, the brackets' 3 to 4 lines lower, the figures' elsewhere), and the game centres the
+    // row, so it ends where the mirror of its start is.
+    const auto on = [&](const TitleRow& r) {
+        return now - r.seen < 200 && bottom >= r.bottom - 0.002f * height && bottom <= r.bottom + 0.01f * height;
+    };
+    TitleRow* const row = std::find_if(std::begin(g_title_rows), std::end(g_title_rows), on);
+    const bool on_row = row != std::end(g_title_rows);
+    // Any row that takes it: a bracket can start a row of its own, from the middle of the line.
+    const bool row_end = title_page && std::any_of(std::begin(g_title_rows), std::end(g_title_rows), [&](const TitleRow& r) {
+                             return on(r) && right <= width - r.left + 0.005f * width;
+                         });
+    const bool in_dial = std::any_of(dials.begin(), dials.end(), [&](const HudBox& box) {
+        return inside(left, top, right, bottom, box, 6);
+    });
+    const bool dial = !hud_enabled() && !row_end && in_dial;
+    const bool song_title = letter && !radar && !dial;
+    if (song_title) g_title_pages[texture] = now;
+    // The rows from the letters outside the dials, once their boxes are known: in the first frame the speedometer's
+    // figures pass for the title's and made a row 3 lines too high, which took the artist's letters.
+    if (song_title && !in_dial && !dials.empty()) {
+        if (on_row) {
+            row->left = std::min(row->left, left), row->seen = now;
+        } else {  // a new row, in place of the oldest
+            TitleRow& oldest = *std::min_element(std::begin(g_title_rows), std::end(g_title_rows),
+                                                 [](const TitleRow& a, const TitleRow& b) { return a.seen < b.seen; });
+            oldest = {bottom, left, now};
+        }
+    }
+    if (narrow < 0.99f && over_shown_scene && (radar || dial || song_title)) {
+        n.anchor = radar ? 0 : dial ? width : width / 2;
         n.factor = narrow;
     }
     if (g_debug_hud < 0) {
@@ -157,10 +206,10 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     // Only the draws near the radar, a dial or the song's title: menus used them all up.
     if (g_debug_hud > 0 && (radar || dial || (top >= 0.68f * height && bottom <= 0.87f * height))) {
         --g_debug_hud;
-        log_line("hud: %.0f..%.0f x %.0f..%.0f on %08X (clip %u,%u %ux%u), texture %08X: %s%s%s-> %.3f towards %.0f",
+        log_line("hud: %.0f..%.0f x %.0f..%.0f on %08X (clip %u,%u %ux%u), texture %08X: %s%s%s%s-> %.3f towards %.0f",
                  left, right, top, bottom, surface.color_address, surface.clip_x, surface.clip_y, surface.clip_width,
                  surface.clip_height, texture, over_shown_scene ? "" : "not over a shown scene ", radar ? "radar " : "",
-                 dial ? "dial " : "", n.factor, n.anchor);
+                 dial ? "dial " : "", song_title ? "title " : "", n.factor, n.anchor);
     }
     return n;
 }

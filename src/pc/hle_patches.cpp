@@ -538,16 +538,19 @@ struct JumpPatch {
 
 // The song's title on a song change: the function at 0x1BDF0 looks the song's text up (or takes a custom soundtrack's
 // name) and gives it to the HUD's message 0x18 with "call 0xB4B10" at 0x1BEDC (ecx = the HUD's messages, then 0x18
-// and the text, UTF-16, on the stack). mc3port takes the text there to draw it itself, with any HUD (hud.cpp), and
-// gives the game an empty one: its own letters are 4:3 wide in 16:9 and narrowing them on screen kept missing some
-// (brackets, the camera before a race, issue 34). The same bytes in the European and the USA executables. (With the
-// pause menu up the text goes to 0x144220 instead, the Flash variable "musicTrack": not taken.)
+// and the text, UTF-16, on the stack). mc3port takes the text there. With its own HUD it draws it itself (hud.cpp)
+// and gives the game an empty one; with the game's HUDs the game writes it, as on the Xbox, narrowed to the right
+// width on screen (renderer_game.cpp; issue 34, asked to stay the game's on 3 Dec 2026). The same bytes in the
+// European and the USA executables. (With the pause menu up the text goes to 0x144220 instead, the Flash variable
+// "musicTrack": not taken.)
 const wchar_t kNoTitle[1] = {};
+const wchar_t* g_title_for_game = nullptr;  // what the game's HUD is given: the text, or kNoTitle
 
 void __cdecl song_title_set(const wchar_t* text) {
     char utf8[512] = {};
     if (text) WideCharToMultiByte(CP_UTF8, 0, text, -1, utf8, sizeof(utf8) - 1, nullptr, nullptr);
     hud_song_title(utf8);
+    g_title_for_game = hud_enabled() ? kNoTitle : text;
 }
 
 __declspec(naked) void song_title_hook() {
@@ -557,7 +560,10 @@ __declspec(naked) void song_title_hook() {
         call song_title_set
         add esp, 4
         popad
-        mov dword ptr [esp + 4], offset kNoTitle
+        push eax
+        mov eax, dword ptr [g_title_for_game]
+        mov dword ptr [esp + 8], eax  // the text's place, past the pushed eax
+        pop eax
         push 0x0001BEE1  // as the call did: its return address, then the function
         push 0x000B4B10
         ret
