@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.4
+
+### Fixed
+
+- **No halo round what the headlights light** (issue 32): since 0.4.3 the headlights' light spilled past lit pedestrians,
+  lamp posts and railings as a soft white halo. It is now enlarged from the game's own size as on the Xbox, with
+  almost no blur: smooth on the road above 1x, and kept on what it lights.
+
 ## 0.4.3 (2026-12-02)
 
 ### Added

@@ -94,7 +94,10 @@ std::unordered_set<uint32_t> g_light_surfaces;  // counted with the signed blend
 constexpr float kHeadlightGain = 1.6f;
 std::unordered_set<uint32_t> g_glow_softened;  // glow surfaces blurred since they were last drawn into
 constexpr float kGlowSoften = 2.0f;  // in the glow surface's own pixels (half the frame's)
-constexpr float kHeadlightSoften = 3.0f;  // the blur of the light's count, in the game's pixels (480 lines); more spills light over figures
+// The blur of the light's count, in the game's pixels (480 lines): taken down to the game's size and enlarged back
+// smoothly, as the Xbox's picture was, with almost no blur. 3 (0.4.3) spilled the light round lit figures and posts
+// (issue 32).
+constexpr float kHeadlightSoften = 0.5f;
 
 // Setting hud_aspect: the narrowing for a draw from `left` to `right` and `top` to `bottom`; none when it is not HUD.
 RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, float right, float top, float bottom,
