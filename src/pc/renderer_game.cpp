@@ -35,6 +35,8 @@ HudBox g_radar_box[2]{};
 ULONGLONG g_radar_seen[2]{};
 // The radar counts as on screen this long after its last draw: enough for what a frame draws before it, and short, or
 // the texts of the map that opens over its place were narrowed as its pieces for a second (issue 36: "Tourname  nt").
+// The game's song title a little smaller than the game drew it, alike across and down (asked 3 Dec 2026).
+constexpr float kTitleSize = 0.9f;
 constexpr ULONGLONG kRadarShownMs = 70;  // two frames at 30 fps; at 200 the map still opened with a few split frames
 std::unordered_map<uint32_t, ULONGLONG> g_title_pages;  // font pages of the song's title, by address: last used then
 struct TitleRow {
@@ -211,7 +213,8 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
             if (box.left > width / 2 && box.top < 0.835f * height && box.bottom > 0.72f * height)
                 room = std::min(room, width - (width - box.left) * hud_narrow - width / 2);
         room -= 0.01f * width;  // a small gap
-        if (half > room && room > 0) fit = std::max(0.8f, room / half);
+        fit = kTitleSize;
+        if (half * fit > room && room > 0) fit = std::max(0.75f, room / half);
     }
     if (over_shown_scene && (narrow < 0.99f && (radar || dial) || fit < 1)) {
         n.anchor = radar ? 0 : dial ? width : width / 2;
