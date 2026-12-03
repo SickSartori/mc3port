@@ -1,7 +1,7 @@
 # Makes textures_port's three logo pictures from the logo's picture (with transparency):
 #   python tools/logo_fit.py <logo.png> textures_port
 # The logo placed in a 1536x384 picture as the game's own sits in its 512x128 texture (bbox 9..478 x 7..120):
-# centred on the same point across, from the same top edge down to the bottom (the "PC Port" row is extra).
+# centred on the same point across, from the same top edge down to the bottom (the "PC Port" row is extra), as wide
 import os, sys
 from PIL import Image, ImageChops, ImageFilter
 src = Image.open(sys.argv[1]).convert("RGBA")
@@ -9,7 +9,10 @@ c = src.crop(src.getchannel("A").getbbox())
 W, H = 1536, 384
 top, bottom = round(7 / 128 * H), round(127 / 128 * H)
 h = bottom - top
-w = round(c.width * h / c.height)
+# Widened to the game's logo shape (469x113 texels of 512x128, about 4.15:1 on screen) measured on the logo without the
+# "PC Port" row: the rows used by its left three quarters, which the row under "REMIX" does not reach.
+main = c.getchannel("A").crop((0, 0, c.width * 3 // 4, c.height)).point(lambda v: 255 if v > 128 else 0).getbbox()[3]
+w = round(469 / 512 / (113 / 128) * 4 * h * main / c.height)
 centre = (9 + 478) / 2 / 512 * W
 c = c.resize((w, h), Image.LANCZOS)
 out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
