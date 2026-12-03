@@ -8,8 +8,9 @@
   lamp posts and railings as a soft white halo. It is now enlarged from the game's own size as on the Xbox, with
   almost no blur: smooth on the road above 1x, and kept on what it lights.
 - **The song's title in the game's own lettering again** (issue 34): with the game's HUD the game writes the title and
-  artist itself, as on the Xbox, narrowed to the middle in 16:9 only while a title shows, with the end of a long line
-  and the brackets kept in place over the speedometer. mc3port's own title is now only with mc3port's HUD.
+  artist itself, as on the Xbox and with its width, as in the replays. A long line no longer runs over the radar or the
+  speedometer, nor leaves letters behind there: it is then made a little smaller, alike across and down. mc3port's own
+  title is now only with mc3port's HUD.
 
 ## 0.4.3 (2026-12-02)
 

@@ -138,8 +138,9 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     const float narrow = width / height / renderer_aspect();
     const bool over_shown_scene = renderer_over_shown_scene(surface);
     // The song's title and artist, shown on a song change between the radar and the dials (y 355 to 395 of 480), letter
-    // by letter: with the game's HUD the game writes them (hle_patches.cpp), narrowed here towards the middle, every
-    // letter alike so the line stays whole (issue 34). Letters only: textured and at most 26 lines tall (25 for the
+    // by letter: with the game's HUD the game writes them (hle_patches.cpp), told apart here from the radar's and the
+    // dials' pieces so they stay in place when those are narrowed, and made smaller towards the middle, every letter
+    // alike so the line stays whole, when a line would run over them (issue 34). Letters only: textured and at most 26 lines tall (25 for the
     // brackets, 19 for the largest letters). The same band holds a grid of untextured squares across the whole picture,
     // a screen effect: narrowing half of it doubled letters ("Unwrittten").
     // Only while driving (the radar shows) or past a loading screen and not back in a menu (the camera before a race):
@@ -195,9 +196,27 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
             oldest = {bottom, left, now};
         }
     }
-    if (narrow < 0.99f && over_shown_scene && (radar || dial || song_title)) {
+    const float hud_narrow = narrow < 0.99f ? narrow : 1.0f;
+    // The title keeps the game's width, as in the replays (narrowed, its letters looked squashed: asked 3 Dec 2026).
+    // The longest lines run over the radar's ring and the speedometer, on the Xbox too (4:3): the whole title is then
+    // made a little smaller, alike across and down so its letters keep their shape, to fit between them.
+    float fit = 1;
+    if (song_title) {
+        float half = 0;  // the widest row's half, as the game centres it
+        for (const TitleRow& r : g_title_rows)
+            if (now - r.seen < 200) half = std::max(half, width / 2 - r.left);
+        float room = width / 2;  // from the middle to the nearest of the radar and the speedometer, as shown
+        if (now - g_radar_seen[1] < 1000) room = std::min(room, width / 2 - g_radar_box[1].right * hud_narrow);
+        for (const HudBox& box : dials)
+            if (box.left > width / 2 && box.top < 0.835f * height && box.bottom > 0.72f * height)
+                room = std::min(room, width - (width - box.left) * hud_narrow - width / 2);
+        room -= 0.01f * width;  // a small gap
+        if (half > room && room > 0) fit = std::max(0.8f, room / half);
+    }
+    if (over_shown_scene && (narrow < 0.99f && (radar || dial) || fit < 1)) {
         n.anchor = radar ? 0 : dial ? width : width / 2;
-        n.factor = narrow;
+        n.factor = song_title ? fit : narrow;
+        if (fit < 1) n.factor_y = fit, n.anchor_y = 0.78f * height;  // the title's middle (y 355 to 395)
     }
     if (g_debug_hud < 0) {
         char value[16] = {};
