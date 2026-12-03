@@ -3,7 +3,7 @@
 Pictures mc3port shows in place of the game's, with every HUD, named after the hash of the game texture each replaces
 (`external/xport`, the same naming as `textures_replace` in the data folder, whose pictures win over these).
 
-- `4B08E442017FBC3F.png` and `913FE3ADDE762A6F.png`: the logo with "PC Port" under it, for the launcher and for the
+- `4B08E442017FBC3F.png` and `913FE3ADDE762A6F.png`: the logo with a "PC Port" tag under "REMIX", for the launcher and for the
   game's own screens (the
   legal screen, the title). Made by SickSartori from the game's logo; the game's is 512x128, so this one sits in the
   middle of a picture of the same shape (1536x384) to keep its proportions. `0A8654940F6DD42F.png` is the same
