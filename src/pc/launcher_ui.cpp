@@ -100,7 +100,7 @@ struct Texts {
     const char *fps_counter, *fps_counter_sub, *background_pause, *background_pause_sub, *resume_hint, *tabs_hint, *play_hint;
     const char *pad_keys, *pad_menu_keys, *motion_blur, *pages_hint, *move_hint, *dpad, *enter_hint;
     const char *light_streaks;
-    const char *skip_intro, *skip_intro_sub, *legal_screen, *legal_screen_sub, *restart_needed, *restart_lead, *restart_now;
+    const char *skip_intro, *skip_intro_sub, *legal_screen, *legal_screen_sub, *port_logo, *port_logo_sub, *restart_needed, *restart_lead, *restart_now;
     const char *hud, *hud_sub, *hud_game, *hud_redrawn, *speed_unit, *sharp_2d, *sharp_2d_sub, *sharp_textures, *sharp_textures_sub;
     const char *cheats, *cheats_lead, *cheat_money, *cheat_money_sub, *add_money, *game_codes, *game_codes_lead;
     const char *loading_screens, *loading_screens_sub;
@@ -169,6 +169,7 @@ const Texts kEnglish = {
     "Light streaks",
     "Skip the opening films", "The Rockstar logos and the intro, straight to the title screen",
     "Legal screen", "The game's own, as on the Xbox, or mc3port's, still, with mc3port's notices",
+    "Logo", "On the legal and title screens: the game's own, or mc3port's with PC Port under it",
     "Restart needed", "For the changes that apply at start; unsaved progress is lost", "Restart now",
     "HUD", "mc3port's: the dials drawn again, sharp at any resolution", "The game's", "HD", "Speed unit",
     "Sharp pictures", "The radar's map, icons, letters and car stickers enlarged with clean edges",
@@ -285,6 +286,7 @@ const Texts kItalian = {
     "Scie delle luci",
     "Salta i video iniziali", "I loghi Rockstar e l'introduzione, dritto alla schermata del titolo",
     "Schermata legale", "Quella del gioco, come su Xbox, o quella di mc3port, ferma, con le note di mc3port",
+    "Logo", "Sulle schermate legale e del titolo: quello del gioco, o quello di mc3port con PC Port sotto",
     "Riavvio necessario", "Per le modifiche che valgono all'avvio; i progressi non salvati si perdono", "Riavvia ora",
     "HUD", "Quello di mc3port: quadranti ridisegnati, nitidi a ogni risoluzione", "Del gioco", "HD", "Unit\xC3\xA0 di velocit\xC3\xA0",
     "Immagini nitide", "Mappa del radar, icone, lettere e adesivi delle auto ingranditi con bordi puliti",
@@ -399,6 +401,7 @@ const Texts kPortuguese = {
     "Rastros das luzes",
     "Pular os vídeos iniciais", "Os logos da Rockstar e a introdução, direto para a tela de título",
     "Tela legal", "A do jogo, como no Xbox, ou a do mc3port, parada, com os avisos do mc3port",
+    "Logotipo", "Nas telas legal e de título: o do jogo, ou o do mc3port com PC Port embaixo",
     "Reinício necessário", "Para as mudanças que valem no início; o progresso não salvo é perdido", "Reiniciar agora",
     "HUD", "O do mc3port: mostradores redesenhados, nítidos em qualquer resolução", "O do jogo", "HD", "Unidade de velocidade",
     "Imagens nítidas", "Mapa do radar, ícones, letras e adesivos dos carros ampliados com bordas limpas",
@@ -512,6 +515,7 @@ const Texts kSpanish = {
     "Estelas de las luces",
     "Saltar los vídeos iniciales", "Los logotipos de Rockstar y la introducción, directo a la pantalla de título",
     "Pantalla legal", "La del juego, como en Xbox, o la de mc3port, fija, con los avisos de mc3port",
+    "Logotipo", "En las pantallas legal y de título: el del juego, o el de mc3port con PC Port debajo",
     "Hace falta reiniciar", "Para los cambios que se aplican al empezar; se pierde el progreso no guardado", "Reiniciar ahora",
     "HUD", "El de mc3port: indicadores redibujados, nítidos a cualquier resolución", "El del juego", "HD", "Unidad de velocidad",
     "Imágenes nítidas", "El mapa del radar, iconos, letras y pegatinas de los coches ampliados con bordes limpios",
@@ -2338,7 +2342,7 @@ std::string pad_text(const char* text) {
 // In the game: a setting the game or the renderer reads only at start (the rows marked "next start") has changed.
 bool restart_pending() {
     for (const char* key :
-         {"game_language", "frame_rate", "vsync", "widescreen", "render_scale", "upscaler", "upscaler_quality", "sharp_2d", "sharp_textures"}) {
+         {"game_language", "frame_rate", "vsync", "widescreen", "render_scale", "upscaler", "upscaler_quality", "sharp_2d", "sharp_textures", "port_logo"}) {
         if (setting(key) != setting_at_start(key)) return true;
     }
     // hud_style and anisotropy apply at once, but for the redrawn pictures (hud_style 2), read at start.
@@ -2694,6 +2698,10 @@ void Launcher::page_settings() {
             int legal = setting("legal_screen") != 0 ? 1 : 0;
             if (segmented("##legal_screen", legal_choices, 2, &legal)) set_setting("legal_screen", static_cast<float>(legal));
         }
+        row(t.port_logo, t.port_logo_sub);
+        const char* logo_choices[] = {t.hud_game, "mc3port"};
+        int logo = setting("port_logo") != 0 ? 1 : 0;
+        if (segmented("##port_logo", logo_choices, 2, &logo)) set_setting("port_logo", static_cast<float>(logo));
         row(t.background_pause, t.background_pause_sub);
         int pause = setting("pause_in_background") != 0 ? 1 : 0;
         if (segmented("##background_pause", toggle, 2, &pause)) set_setting("pause_in_background", static_cast<float>(pause));

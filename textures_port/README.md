@@ -9,4 +9,4 @@ Pictures mc3port shows in place of the game's, with every HUD, named after the h
   middle of a picture of the same shape (1536x384) to keep its proportions. `0A8654940F6DD42F.png` is the same
   smeared sideways, the copy the title screen moves across.
 
-To have the game's own logo back, put a copy of it under this name in `textures_replace`, or delete this file.
+Shown only with the setting `port_logo = 1` (the launcher's Logo: mc3port); the launcher's own header uses it always.
