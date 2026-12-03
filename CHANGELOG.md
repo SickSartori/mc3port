@@ -2,6 +2,11 @@
 
 ## 0.4.4
 
+### Changed
+
+- **The game's own legal screen again** (issue 40): its scrolling notices, its squares and the fade to black, as on
+  the Xbox. mc3port's still one, with mc3port's notices, is a choice in the launcher (Legal screen) or `legal_screen = 1`.
+
 ### Fixed
 
 - **No halo round what the headlights light** (issue 32): since 0.4.3 the headlights' light spilled past lit pedestrians,

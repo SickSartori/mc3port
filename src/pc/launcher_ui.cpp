@@ -100,7 +100,7 @@ struct Texts {
     const char *fps_counter, *fps_counter_sub, *background_pause, *background_pause_sub, *resume_hint, *tabs_hint, *play_hint;
     const char *pad_keys, *pad_menu_keys, *motion_blur, *pages_hint, *move_hint, *dpad, *enter_hint;
     const char *light_streaks;
-    const char *skip_intro, *skip_intro_sub, *restart_needed, *restart_lead, *restart_now;
+    const char *skip_intro, *skip_intro_sub, *legal_screen, *legal_screen_sub, *restart_needed, *restart_lead, *restart_now;
     const char *hud, *hud_sub, *hud_game, *hud_redrawn, *speed_unit, *sharp_2d, *sharp_2d_sub, *sharp_textures, *sharp_textures_sub;
     const char *cheats, *cheats_lead, *cheat_money, *cheat_money_sub, *add_money, *game_codes, *game_codes_lead;
     const char *loading_screens, *loading_screens_sub;
@@ -168,6 +168,7 @@ const Texts kEnglish = {
     "Move \xC2\xB7 right: into the page",
     "Light streaks",
     "Skip the opening films", "The Rockstar logos and the intro, straight to the title screen",
+    "Legal screen", "The game's own, as on the Xbox, or mc3port's, still, with mc3port's notices",
     "Restart needed", "For the changes that apply at start; unsaved progress is lost", "Restart now",
     "HUD", "mc3port's: the dials drawn again, sharp at any resolution", "The game's", "HD", "Speed unit",
     "Sharp pictures", "The radar's map, icons, letters and car stickers enlarged with clean edges",
@@ -283,6 +284,7 @@ const Texts kItalian = {
     "Croce", "Muovi \xC2\xB7 destra: nella pagina",
     "Scie delle luci",
     "Salta i video iniziali", "I loghi Rockstar e l'introduzione, dritto alla schermata del titolo",
+    "Schermata legale", "Quella del gioco, come su Xbox, o quella di mc3port, ferma, con le note di mc3port",
     "Riavvio necessario", "Per le modifiche che valgono all'avvio; i progressi non salvati si perdono", "Riavvia ora",
     "HUD", "Quello di mc3port: quadranti ridisegnati, nitidi a ogni risoluzione", "Del gioco", "HD", "Unit\xC3\xA0 di velocit\xC3\xA0",
     "Immagini nitide", "Mappa del radar, icone, lettere e adesivi delle auto ingranditi con bordi puliti",
@@ -396,6 +398,7 @@ const Texts kPortuguese = {
     "Mover · direita: entrar na página",
     "Rastros das luzes",
     "Pular os vídeos iniciais", "Os logos da Rockstar e a introdução, direto para a tela de título",
+    "Tela legal", "A do jogo, como no Xbox, ou a do mc3port, parada, com os avisos do mc3port",
     "Reinício necessário", "Para as mudanças que valem no início; o progresso não salvo é perdido", "Reiniciar agora",
     "HUD", "O do mc3port: mostradores redesenhados, nítidos em qualquer resolução", "O do jogo", "HD", "Unidade de velocidade",
     "Imagens nítidas", "Mapa do radar, ícones, letras e adesivos dos carros ampliados com bordas limpas",
@@ -508,6 +511,7 @@ const Texts kSpanish = {
     "Mover · derecha: entrar en la página",
     "Estelas de las luces",
     "Saltar los vídeos iniciales", "Los logotipos de Rockstar y la introducción, directo a la pantalla de título",
+    "Pantalla legal", "La del juego, como en Xbox, o la de mc3port, fija, con los avisos de mc3port",
     "Hace falta reiniciar", "Para los cambios que se aplican al empezar; se pierde el progreso no guardado", "Reiniciar ahora",
     "HUD", "El de mc3port: indicadores redibujados, nítidos a cualquier resolución", "El del juego", "HD", "Unidad de velocidad",
     "Imágenes nítidas", "El mapa del radar, iconos, letras y pegatinas de los coches ampliados con bordes limpios",
@@ -2685,6 +2689,10 @@ void Launcher::page_settings() {
             row(t.skip_intro, t.skip_intro_sub);
             int skip = setting("skip_intro") != 0 ? 1 : 0;
             if (segmented("##skip_intro", toggle, 2, &skip)) set_setting("skip_intro", static_cast<float>(skip));
+            row(t.legal_screen, t.legal_screen_sub);
+            const char* legal_choices[] = {t.hud_game, "mc3port"};
+            int legal = setting("legal_screen") != 0 ? 1 : 0;
+            if (segmented("##legal_screen", legal_choices, 2, &legal)) set_setting("legal_screen", static_cast<float>(legal));
         }
         row(t.background_pause, t.background_pause_sub);
         int pause = setting("pause_in_background") != 0 ? 1 : 0;
@@ -4660,7 +4668,7 @@ float legal_screen_closed_for() {
 
 // How opaque mc3port's legal screen is: fully from the moment the game opens its own, so that one is never seen.
 float legal_screen_alpha() {
-    if (!g_legal.opened) return 0.0f;
+    if (!g_legal.opened || setting("legal_screen") == 0) return 0.0f;  // 0: the game's own (issue 40)
     return std::clamp(1 - (legal_screen_closed_for() - kLegalTail) / kLegalFade, 0.0f, 1.0f);
 }
 
@@ -5011,7 +5019,9 @@ void game_menu_open() {
 void legal_screen_opened(const uint8_t* file, size_t size) {
     std::vector<std::string> paragraphs = legal_paragraphs(file, size);
     log_line("legal screen: %zu paragraphs of the game's notices read%s", paragraphs.size(),
-             paragraphs.empty() ? "; the game's own screen stays" : ", mc3port's screen over the game's");
+             setting("legal_screen") == 0 ? "; the game's own screen (legal_screen 0)"
+             : paragraphs.empty()         ? "; the game's own screen stays"
+                                          : ", mc3port's screen over the game's");
     if (paragraphs.empty()) return;
     for (const std::string& text : paragraphs) log_line("legal screen: %s", text.c_str());
     std::lock_guard<std::mutex> lock(g_legal.mutex);
