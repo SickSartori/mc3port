@@ -24,6 +24,7 @@ struct HudQuad {
 };
 
 bool hud_enabled();
+bool hud_redrawn();  // hud_style 2: the game's HUD with its pictures redrawn sharp
 // hud_style 1 and hud_aspect as they are now (they apply at once); refreshed once a frame by hud_settings_refresh.
 bool hud_aspect_on();
 void hud_settings_refresh();

@@ -278,6 +278,11 @@ bool hud_enabled() {
     return g_live_hud_style == 1;
 }
 
+bool hud_redrawn() {
+    if (g_live_hud_style < 0) hud_settings_refresh();
+    return g_live_hud_style == 2;
+}
+
 bool hud_aspect_on() {
     if (g_live_hud_style < 0) hud_settings_refresh();
     return g_live_hud_aspect;

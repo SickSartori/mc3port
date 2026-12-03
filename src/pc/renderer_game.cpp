@@ -236,9 +236,9 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     return n;
 }
 
-// With the game's HUDs (hud_style 0 and 2): the side arcs (the special ability's over the radar, the slipstream's and
-// the nitrous's beside the dials) smaller, so they end above the radar and the dials instead of under them (asked for
-// the HD one on 26 Nov 2026, for the game's own on 30 Nov). Each is
+// With the redrawn HUD (hud_style 2): the side arcs (the special ability's over the radar, the slipstream's and the
+// nitrous's beside the dials) smaller, so they end above the radar and the dials instead of under them (asked on 26 Nov
+// 2026). With the game's own (0) they keep the game's size and place, as on the Xbox (issue 40). Each is
 // a tall track and pieces on its texture around it (its fill rising from its foot, the stored charges beside it): all
 // scale alike towards the track's top, so the fill still meets the track.
 // shortcut: one track a texture; in split screen the arcs keep their size. Track each player's when that is wanted.
@@ -273,7 +273,7 @@ RendererNarrowing renderer_game_narrowing(const SurfaceState& surface, const Dra
         g_glow_softened.insert(texture).second) {
         renderer_soften_target(texture, kGlowSoften);
     }
-    const bool small_arcs = !hud_enabled();  // with mc3port's HUD the game's arcs are not shown
+    const bool small_arcs = hud_redrawn();
     const ShownPicture picture = renderer_shown_picture();
     if (!texture || left > right || !picture.width || !picture.height || !renderer_over_shown_scene(surface)) {
         return aspect_narrowing(surface, left, right, top, bottom, texture);
