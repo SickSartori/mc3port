@@ -21,6 +21,9 @@
   alike across and down. mc3port's own title is now only with mc3port's HUD.
 - **The nitrous and ability meters as on the Xbox with the game's HUD** (issue 40): their size and place are the
   game's again. They stay shorter, ending above the radar and the dials, with the HD HUD.
+- **A press of Start or Back no longer lost now and then** (issue 35): 0.4.3 covered quick taps, but a press a little
+  longer than the moment mc3port waits to tell it from Back+Start reached the game for a few milliseconds only, and
+  the game could miss it. A press of any length now reaches the game.
 
 ## 0.4.3 (2026-12-02)
 
