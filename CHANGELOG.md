@@ -37,7 +37,8 @@
   game's again. They stay shorter, ending above the radar and the dials, with the HD HUD.
 - **A press of Start or Back no longer lost now and then** (issue 35): 0.4.3 covered quick taps, but a press a little
   longer than the moment mc3port waits to tell it from Back+Start reached the game for a few milliseconds only, and
-  the game could miss it. A press of any length now reaches the game.
+  one let go while the game was busy could be over before it looked. The press now waits for the game to read
+  it, for up to a second.
 
 ## 0.4.3 (2026-12-02)
 
