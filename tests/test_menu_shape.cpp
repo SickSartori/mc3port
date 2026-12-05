@@ -120,6 +120,22 @@ int main() {
         CHECK(s.factor == narrow && s.anchor == width);
     }
     CHECK(menu_piece_shape(0, 720, 0, 480, width, narrow, true, panel).factor == 1);
+    // A tournament's standings start further left (issue 45): about 218 in a player's picture, where only that left
+    // side could be measured; how far they run off the right is taken from the pause menu's.
+    MenuPieces standings;
+    standings.add(218, 1248.9f, 100, 140, width, strip);
+    standings.next_frame();
+    CHECK(standings.on_the_right(width));
+    // So is the pause menu's confirmation box, whose scrolling header reaches left to about 179.
+    MenuPieces confirm;
+    confirm.add(179.2f, 1248.9f, 100, 140, width, strip);
+    confirm.next_frame();
+    CHECK(confirm.on_the_right(width));
+    // From within the left fifth it is not one, though it runs off the right.
+    MenuPieces wider;
+    wider.add(130, 1248.9f, 100, 140, width, strip);
+    wider.next_frame();
+    CHECK(!wider.on_the_right(width));
     // With something on the left (the map, the garage), or nothing off the right side (a box in the middle), it is not.
     MenuPieces both = panel;
     both.add(299.9f, 1248.9f, 139.6f, 238.2f, width, strip);

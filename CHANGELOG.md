@@ -9,8 +9,9 @@
 - **The log records each press of the D-pad's left and right in the city and races** (they change the song), to look
   into songs that change by themselves (issue 43).
 - **The map, the pause menu, the garage and the loading screens keep their shape in 16:9** (issue 36): their letters
-  and icons are no longer a fifth too wide, nor are the replay's controls. The pause and replay menus keep to the
-  right side, a little narrower. With `hud_aspect = 0` they stay as before.
+  and icons are no longer a fifth too wide, nor are the replay's controls. The pause and replay menus, their
+  confirmation boxes and a tournament's standings keep to the right side, a little narrower. With `hud_aspect = 0`
+  they stay as before.
 - **The game's own legal screen again** (issue 40): its scrolling notices, its squares and the fade to black, as on
   the Xbox. mc3port's still one, with mc3port's notices, is a choice in the launcher (Legal screen) or `legal_screen = 1`.
 - **The game's own logo again** (issue 40) on the legal and title screens. mc3port's, with PC Port under it, is a
@@ -22,6 +23,7 @@
 - **The map opens with its texts and buttons whole** in 16:9 (issue 36 again). With the game's own dials, the words
   low on the right and the OK button stayed narrowed for 30 frames (a second at 30 fps). With any HUD, those on the
   left were split for more frames the higher the frame rate. Both now end a frame or two after the map opens.
+  The same happened as a tournament's standings opened: a few digits showed aside for a moment (issue 45).
 - **The nitrous no longer shows full after a pause**: the gauge of mc3port's HUD took what was left when the game
   came back for a full one.
 - **mc3port's HUD goes away with the game's** when the pause menu or another screen opens, not half a second (a

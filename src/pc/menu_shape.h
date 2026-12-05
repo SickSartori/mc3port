@@ -52,9 +52,11 @@ public:
     // Whether a menu was on the picture just before. Its first frame tells nothing yet, and is left as drawn: narrowed
     // blind, its background's squares and the curve by the side moved for a frame (as the map opens).
     bool known() const { return since_ <= 2; }
-    // Whether the last frame's menu was a panel on the right (the pause menu's): nothing of it on the left third of the
-    // picture, and it ran off the right side.
-    bool on_the_right(float width) const { return last_.off_right && last_.leftmost >= width / 3; }
+    // Whether the last frame's menu was a panel on the right: nothing of it on the left fifth of the picture, and it ran
+    // off the right side. Of 720, the pause menu's reaches left to 266 (its checkered header scrolls), its wider
+    // confirmation box to 179, a tournament's standings start about 218 (issue 45); the map, the garage and the loading
+    // screens start left of 100.
+    bool on_the_right(float width) const { return last_.off_right && last_.leftmost >= width / 5; }
     // How many of the last frame's were this size, a quarter of a pixel either way: the squares of a pattern differ by
     // no more, and the pause menu's drawn curve has pieces half a pixel off its header's squares.
     int alike(float width, float height) const {
