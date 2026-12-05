@@ -4,6 +4,10 @@
 
 ### Changed
 
+- **Updating from the launcher without the browser**: in a copy installed with the setup, Update downloads the new
+  installer, keeps it only if its SHA-256 is the release's and it is signed by the same publisher as the running
+  program, and starts it when you press Install. If that cannot be done, your browser downloads it as before. The
+  portable and Linux packages are updated as before. It shows from the update after this one.
 - **The nitrous gauge of mc3port's HUD is cut into the car's bottles**, as many as it holds, so what is left is seen
   at a look.
 - **The log records each press of the D-pad's left and right in the city and races** (they change the song), to look

@@ -5,7 +5,6 @@
 #include <dxgi1_2.h>
 #include <shellapi.h>
 #include <shobjidl.h>
-#include <winhttp.h>
 #include <mmsystem.h>
 #include <xaudio2.h>
 #include <wrl/client.h>
@@ -61,6 +60,7 @@
 #include "pc/settings.h"
 #include "pc/soundtracks.h"
 #include "pc/update_check.h"
+#include "pc/update_install.h"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 
@@ -91,9 +91,9 @@ struct Texts {
     const char *about_lead, *checking, *up_to_date, *update_found, *update_sub, *open, *logs, *logs_sub, *report, *report_sub, *update_to,
         *legal,
         *credits, *translation_credit, *credits_tab;
-    const char *update_now, *update_install_sub;
-    const char *update_title, *update_lead, *update_big, *update_install_note, *update_page, *update_portable_note,
-        *update_later;
+    const char *update_now, *update_install_sub, *update_browser_sub, *downloading, *update_failed;
+    const char *update_title, *update_lead, *update_big, *update_install, *update_install_note, *update_browser_note,
+        *update_page, *update_portable_note, *update_later, *update_progress, *update_ready, *update_install_small;
     const char *welcome, *welcome_lead, *next, *style_title, *style_lead;
     const char *bar_disc, *bar_disc_ok, *bar_disc_none, *bar_pad, *bar_pad_on, *bar_pad_off, *bar_version, *select, *back;
     const char *resume, *back_to_game, *paused, *paused_lead, *exit_game, *exit_lead, *exit_now, *next_start, *menu_key;
@@ -153,10 +153,14 @@ const Texts kEnglish = {
     "Licences, credits and how to contribute: on GitHub",
     "Translated by refresh (version 3), used with his permission",
     "Credits",
-    "Update", "Your browser downloads the installer; open it to update",
-    "NEW VERSION", "mc3port %s is out. What is new:", "UPDATE",
+    "Update", "Downloads and checks the installer; then you start it with one click",
+    "Your browser downloads the installer; open it to update", "Downloading the update...",
+    "The update could not be downloaded or checked",
+    "NEW VERSION", "mc3port %s is out. What is new:", "UPDATE", "INSTALL",
+    "The launcher closes and the installer opens. Your saves and settings stay.",
     "Your browser downloads the installer: open it and it replaces this version. Your saves and settings stay.",
-    "OPEN THE PAGE", "This copy is portable: download the new version from the release page.", "Later",
+    "OPEN THE PAGE", "This copy is portable: download the new version from the release page.",
+    "Later", "%.1f of %.1f MB", "Update ready", "Install",
     "WELCOME", "You need your own copy: a disc image (ISO) of the Xbox Midnight Club 3: DUB Edition Remix, Europe or USA.",
     "NEXT", "STYLE", "Original is the game as it was on the Xbox, Enhanced the best this port can show. You can change it any time in the settings.",
     "Disc", "Xbox \xC2\xB7 Europe or USA", "none", "Controller", "connected", "not connected", "Version", "Select", "Back",
@@ -267,11 +271,14 @@ const Texts kItalian = {
     "Licenze, crediti e come contribuire: su GitHub",
     "Tradotto da refresh (versione 3), usato con il suo permesso",
     "Crediti",
-    "Aggiorna", "Il browser scarica l'installer: aprilo per aggiornare",
-    "NUOVA VERSIONE", "\xC3\x88 uscito mc3port %s. Le novit\xC3\xA0:", "AGGIORNA",
+    "Aggiorna", "Scarica e verifica l'installer, poi lo avvii con un clic",
+    "Il browser scarica l'installer: aprilo per aggiornare", "Scarico l'aggiornamento...",
+    "Non \xC3\xA8 stato possibile scaricare o verificare l'aggiornamento",
+    "NUOVA VERSIONE", "\xC3\x88 uscito mc3port %s. Le novit\xC3\xA0:", "AGGIORNA", "INSTALLA",
+    "Il launcher si chiude e si apre l'installer. Salvataggi e impostazioni restano.",
     "Il browser scarica l'installer: aprilo e sostituisce questa versione. Salvataggi e impostazioni restano.",
     "APRI LA PAGINA", "Questa copia \xC3\xA8 portatile: scarica la nuova versione dalla pagina della release.",
-    "Pi\xC3\xB9 tardi",
+    "Pi\xC3\xB9 tardi", "%.1f di %.1f MB", "Aggiornamento pronto", "Installa",
     "BENVENUTO",
     "Per giocare serve la tua copia: l'immagine ISO del disco Xbox di Midnight Club 3: DUB Edition Remix, Europa o USA.",
     "AVANTI", "STILE", "Originale \xC3\xA8 il gioco com'era sull'Xbox, Migliorata il meglio che questo port sa mostrare. Potrai cambiarlo quando vuoi nelle impostazioni.",
@@ -385,10 +392,14 @@ const Texts kPortuguese = {
     "Licenças, créditos e como contribuir: no GitHub",
     "Tradução de refresh (versão 3), usada com a permissão dele",
     "Créditos",
-    "Atualizar", "O navegador baixa o instalador: abra-o para atualizar",
-    "NOVA VERSÃO", "Saiu o mc3port %s. As novidades:", "ATUALIZAR",
+    "Atualizar", "Baixa e verifica o instalador; depois você o inicia com um clique",
+    "O navegador baixa o instalador: abra-o para atualizar", "Baixando a atualização...",
+    "Não foi possível baixar ou verificar a atualização",
+    "NOVA VERSÃO", "Saiu o mc3port %s. As novidades:", "ATUALIZAR", "INSTALAR",
+    "O launcher fecha e o instalador abre. Seus saves e configurações ficam.",
     "O navegador baixa o instalador: abra-o e ele substitui esta versão. Seus saves e configurações ficam.",
-    "ABRIR A PÁGINA", "Esta cópia é portátil: baixe a nova versão na página da versão.", "Mais tarde",
+    "ABRIR A PÁGINA", "Esta cópia é portátil: baixe a nova versão na página da versão.",
+    "Mais tarde", "%.1f de %.1f MB", "Atualização pronta", "Instalar",
     "BEM-VINDO", "Você precisa da sua cópia: uma imagem de disco (ISO) do Midnight Club 3: DUB Edition Remix de Xbox, Europa ou EUA.",
     "AVANÇAR", "ESTILO", "Original é o jogo como era no Xbox, Melhorado o melhor que este port consegue mostrar. Você pode mudar quando quiser nas configurações.",
     "Disco", "Xbox · Europa ou EUA", "nenhum", "Controle", "conectado", "não conectado", "Versão", "Selecionar", "Voltar",
@@ -499,10 +510,14 @@ const Texts kSpanish = {
     "Licencias, créditos y cómo contribuir: en GitHub",
     "Traducido por refresh (versión 3), usado con su permiso",
     "Créditos",
-    "Actualizar", "El navegador descarga el instalador: ábrelo para actualizar",
-    "NUEVA VERSIÓN", "Ha salido mc3port %s. Las novedades:", "ACTUALIZAR",
+    "Actualizar", "Descarga y comprueba el instalador; luego lo inicias con un clic",
+    "El navegador descarga el instalador: ábrelo para actualizar", "Descargando la actualización...",
+    "No se pudo descargar o comprobar la actualización",
+    "NUEVA VERSIÓN", "Ha salido mc3port %s. Las novedades:", "ACTUALIZAR", "INSTALAR",
+    "El launcher se cierra y se abre el instalador. Tus partidas y ajustes se quedan.",
     "El navegador descarga el instalador: ábrelo y sustituye esta versión. Tus partidas y ajustes se quedan.",
-    "ABRIR LA PÁGINA", "Esta copia es portátil: descarga la nueva versión desde la página de la versión.", "Más tarde",
+    "ABRIR LA PÁGINA", "Esta copia es portátil: descarga la nueva versión desde la página de la versión.",
+    "Más tarde", "%.1f de %.1f MB", "Actualización lista", "Instalar",
     "BIENVENIDO", "Necesitas tu copia: una imagen de disco (ISO) de Midnight Club 3: DUB Edition Remix de Xbox, Europa o EE. UU.",
     "SIGUIENTE", "ESTILO", "Original es el juego como era en Xbox, Mejorado lo mejor que este port puede mostrar. Puedes cambiarlo cuando quieras en los ajustes.",
     "Disco", "Xbox · Europa o EE. UU.", "ninguno", "Mando", "conectado", "no conectado", "Versión", "Elegir", "Volver",
@@ -966,48 +981,14 @@ struct UpdateCheck {
     std::mutex mutex;
     int state = 0;  // 0 checking, 1 up to date, 2 newer found, 3 failed (shown as nothing)
     std::string version, url;
-    std::string setup_url;  // the release's installer, if it has one: the browser downloads it
+    std::string setup_url, sums_url;  // the release's installer and SHA256SUMS, if it has them
+    bool can_install = false;         // this program is signed: a downloaded installer can be compared with it
+    int download = 0;                 // 0 none, 1 downloading, 2 verified (the player installs it), 3 failed
+    uint64_t received = 0, size = 0;  // of the installer, while it downloads
+    std::atomic<bool> cancel{false};  // the launcher closes
+    std::filesystem::path setup_file;
     std::vector<std::string> points;  // what is new, from the release's notes
 };
-
-// A GET over HTTPS. WinHTTP follows redirects, which GitHub's release downloads need. The body only when the answer
-// is 200; *status is the answer, for the log.
-std::string https_get(const std::wstring& url, const wchar_t* headers, DWORD* status) {
-    std::string body;
-    *status = 0;
-    wchar_t host[256] = {}, path[2048] = {}, query[2048] = {};
-    URL_COMPONENTS parts = {sizeof(parts)};
-    parts.lpszHostName = host;
-    parts.dwHostNameLength = 256;
-    parts.lpszUrlPath = path;
-    parts.dwUrlPathLength = 2048;
-    parts.lpszExtraInfo = query;
-    parts.dwExtraInfoLength = 2048;
-    if (!WinHttpCrackUrl(url.c_str(), 0, 0, &parts) || parts.nScheme != INTERNET_SCHEME_HTTPS) return body;
-    const std::wstring target = std::wstring(path) + query;
-    const std::string version = MC3PORT_VERSION;
-    const std::wstring agent = L"mc3port/" + std::wstring(version.begin(), version.end());
-    HINTERNET session = WinHttpOpen(agent.c_str(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0);
-    HINTERNET connection = session ? WinHttpConnect(session, host, parts.nPort, 0) : nullptr;
-    HINTERNET request = connection ? WinHttpOpenRequest(connection, L"GET", target.c_str(), nullptr, nullptr, nullptr,
-                                                        WINHTTP_FLAG_SECURE)
-                                   : nullptr;
-    DWORD size = sizeof(*status);
-    if (request && WinHttpSendRequest(request, headers ? headers : WINHTTP_NO_ADDITIONAL_HEADERS,
-                                      headers ? static_cast<DWORD>(-1) : 0, nullptr, 0, 0, 0) &&
-        WinHttpReceiveResponse(request, nullptr) &&
-        WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, nullptr, status, &size,
-                            nullptr) &&
-        *status == 200) {
-        char buffer[16384];
-        DWORD read = 0;
-        while (WinHttpReadData(request, buffer, sizeof(buffer), &read) && read) body.append(buffer, read);
-    }
-    if (request) WinHttpCloseHandle(request);
-    if (connection) WinHttpCloseHandle(connection);
-    if (session) WinHttpCloseHandle(session);
-    return body;
-}
 
 // MC3_UPDATE_TEST=<version>: test runs of the update notice, as an installed copy of that version.
 const char* update_test() {
@@ -1016,21 +997,36 @@ const char* update_test() {
     return set ? version : nullptr;
 }
 
+std::filesystem::path program_file() {
+    wchar_t exe[MAX_PATH] = {};
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    return exe;
+}
+
+std::string update_get(const std::string& url, const wchar_t* headers, unsigned long* status,
+                       const std::function<bool(uint64_t, uint64_t)>& progress = nullptr) {
+    const std::string version = MC3PORT_VERSION;
+    const std::wstring agent = L"mc3port/" + std::wstring(version.begin(), version.end());
+    return https_get(std::wstring(url.begin(), url.end()), agent.c_str(), headers, status, progress);
+}
+
 void check_for_updates(UpdateCheck* check) {
-    wchar_t latest[160];
-    std::swprintf(latest, 160, L"https://api.github.com/repos/%hs/releases/latest", kRepository);
-    DWORD status = 0;
-    const std::string body = https_get(latest, L"Accept: application/vnd.github+json\r\n", &status);
+    const std::string latest = std::string("https://api.github.com/repos/") + kRepository + "/releases/latest";
+    unsigned long status = 0;
+    const std::string body = update_get(latest, L"Accept: application/vnd.github+json\r\n", &status);
     const std::string tag = json_text(body, "tag_name"), url = json_text(body, "html_url");
+    const bool newer = !tag.empty() &&
+                       version_numbers(tag) > version_numbers(update_test() ? update_test() : MC3PORT_VERSION);
+    const bool can_install = newer && (update_test() || !file_publisher(program_file()).empty());
     std::lock_guard<std::mutex> lock(check->mutex);
     if (tag.empty()) {
         check->state = 3;
         log_line("launcher: update check: no answer (HTTP %lu)", status);
         return;
     }
-    const bool newer = version_numbers(tag) > version_numbers(update_test() ? update_test() : MC3PORT_VERSION);
     check->state = newer ? 2 : 1;
     check->version = tag;
+    check->can_install = can_install;
     check->url = release_link(url, kRepository, "tag/") ? url : std::string("https://github.com/") + kRepository + "/releases";
     const std::string marker = "\"browser_download_url\":\"";
     for (size_t at = body.find(marker); at != std::string::npos; at = body.find(marker, at + 1)) {
@@ -1038,9 +1034,47 @@ void check_for_updates(UpdateCheck* check) {
         const std::string asset = body.substr(start, end - start);
         if (!release_link(asset, kRepository, "download/")) continue;
         if (asset.size() > 10 && asset.compare(asset.size() - 10, 10, "-setup.exe") == 0) check->setup_url = asset;
+        if (asset.size() > 10 && asset.compare(asset.size() - 10, 10, "SHA256SUMS") == 0) check->sums_url = asset;
     }
     check->points = release_points(json_text(body, "body"), 6);
     log_line("launcher: latest release %s (%s)", tag.c_str(), newer ? "newer" : "not newer");
+}
+
+// Downloads the release's SHA256SUMS and installer. Only an installer whose hash the list has and whose signature is
+// this program's publisher's is kept, in %TEMP%\mc3port-update, and the player starts it (install_update): mc3port
+// never runs it by itself.
+void download_update(UpdateCheck* check) {
+    std::string setup_url, sums_url;
+    {
+        std::lock_guard<std::mutex> lock(check->mutex);
+        setup_url = check->setup_url;
+        sums_url = check->sums_url;
+    }
+    wchar_t temp[MAX_PATH] = {};
+    GetTempPathW(MAX_PATH, temp);
+    const std::string name = setup_url.substr(setup_url.rfind('/') + 1);
+    unsigned long sums_status = 0, setup_status = 0;
+    const std::string sums = update_get(sums_url, nullptr, &sums_status);
+    const std::string installer =
+        sums.empty() ? std::string()
+                     : update_get(setup_url, nullptr, &setup_status, [check](uint64_t received, uint64_t size) {
+                           std::lock_guard<std::mutex> lock(check->mutex);
+                           check->received = received, check->size = size;
+                           return !check->cancel;
+                       });
+    const char* why = nullptr;
+    const std::filesystem::path setup = save_installer(
+        installer, sums, name, std::filesystem::path(temp) / "mc3port-update",
+        [](const std::filesystem::path& file) { return same_publisher(file, program_file()); }, &why);
+    if (why) {
+        log_line("launcher: update %s refused: %s (HTTP %lu for SHA256SUMS, %lu for the installer)", name.c_str(), why,
+                 sums_status, setup_status);
+    } else {
+        log_line("launcher: update %s downloaded and verified", name.c_str());
+    }
+    std::lock_guard<std::mutex> lock(check->mutex);
+    check->download = why ? 3 : 2;
+    check->setup_file = setup;
 }
 
 // --- the background: the disc's artwork, crossfading with a slow zoom, graded towards the game's menus ---
@@ -1327,6 +1361,10 @@ private:
     void page_about();
     void update_row(bool always);
     void page_update();
+    bool self_update();
+    void start_update_download();
+    void install_update();
+    bool install_requested_ = false;  // Install pressed: started between frames (install_update)
     bool update_prompt_ = false, update_prompt_shown_ = false;  // the new version's notice, once per start
     Page update_prompt_page_ = Page::kPlay;                      // another page from the menu closes it
     void move_data_row();
@@ -1420,7 +1458,7 @@ private:
 
     std::unique_ptr<LauncherMusic> music_;
     UpdateCheck updates_;
-    std::thread update_thread_;
+    std::thread update_thread_, download_thread_;
     std::thread dlss_thread_;  // upscale64 --check: whether DLSS runs here
     std::atomic<int> dlss_ready_{-1};  // -2 no helper beside the game (no rows), -1 still checking, 0 no, 1 yes
     decltype(&XInputGetState) xinput_get_state_ = nullptr;
@@ -1590,6 +1628,8 @@ void Launcher::stop_graphics() {
     music_.reset();  // fades out
     if (art_thread_.joinable()) art_thread_.join();
     if (update_thread_.joinable()) update_thread_.join();
+    updates_.cancel = true;
+    if (download_thread_.joinable()) download_thread_.join();
     if (dlss_thread_.joinable()) dlss_thread_.join();
     {
         std::lock_guard<std::recursive_mutex> lock(g_ui_mutex);
@@ -2894,30 +2934,41 @@ void Launcher::page_controls() {
 }
 
 // The update notice: on the first page only when there is a newer version, on About always. An installed copy
-// (the setup's uninstaller next to mc3.exe) opens the new installer's link, which the browser downloads; a portable
-// one opens the release page. mc3port downloads and starts nothing by itself.
+// (the setup's uninstaller next to mc3.exe) downloads and checks the new installer, which the player then starts; where
+// that cannot be done or fails, the browser downloads it. A portable copy opens the release page.
 void Launcher::update_row(bool always) {
     const Texts& t = T();
-    int state;
+    int state, download;
     std::string version, url, setup_url;
     {
         std::lock_guard<std::mutex> lock(updates_.mutex);
         state = updates_.state;
+        download = updates_.download;
         version = updates_.version;
         url = updates_.url;
         setup_url = updates_.setup_url;
     }
     if (setting("check_updates") == 0 || state == 3 || (!always && state != 2)) return;
-    const bool by_setup = installed_copy() && !setup_url.empty();
+    if (state != 2) {
+        status(true, state == 0 ? t.checking : t.up_to_date, "", nullptr, nullptr);
+        return;
+    }
     char found[96];
     std::snprintf(found, sizeof(found), t.update_found, version.c_str());
-    if (state == 2) {
-        if (status(false, found, by_setup ? t.update_install_sub : t.update_sub, by_setup ? t.update_now : t.open,
-                   "##update")) {
+    const bool by_setup = installed_copy() && !setup_url.empty();
+    const bool here = self_update() && download != 3;
+    if (download == 1) {
+        status(false, t.downloading, found, nullptr, nullptr, true);
+    } else if (download == 2) {
+        if (status(true, t.update_ready, found, t.update_install_small, "##update")) install_requested_ = true;
+    } else if (status(false, download == 3 ? t.update_failed : found,
+                      here ? t.update_install_sub : by_setup ? t.update_browser_sub : t.update_sub,
+                      by_setup ? t.update_now : t.open, "##update", download != 3)) {
+        if (here) {
+            start_update_download();
+        } else {
             ShellExecuteA(nullptr, "open", (by_setup ? setup_url : url).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
         }
-    } else {
-        status(true, state == 0 ? t.checking : t.up_to_date, "", nullptr, nullptr);
     }
 }
 
@@ -2934,14 +2985,62 @@ bool Launcher::installed_copy() {
     return update_test() || (!portable_mode() && std::filesystem::exists(program_directory() / "unins000.exe", ignored));
 }
 
-// The new version's notice, over the first page once per start: what is new, then Update (an installed copy: the
-// browser downloads the new installer) or the release page (a portable copy), or Later.
+// Whether the launcher itself can download and start the update: an installed copy of a signed program, a release with
+// its installer and SHA256SUMS. Never from the game's menu: the setup would replace what is running.
+bool Launcher::self_update() {
+    if (in_game_ || !installed_copy()) return false;
+    std::lock_guard<std::mutex> lock(updates_.mutex);
+    return updates_.can_install && !updates_.setup_url.empty() && !updates_.sums_url.empty();
+}
+
+void Launcher::start_update_download() {
+    {
+        std::lock_guard<std::mutex> lock(updates_.mutex);
+        if (updates_.download == 1) return;
+        updates_.download = 1;
+        updates_.received = updates_.size = 0;
+    }
+    if (download_thread_.joinable()) download_thread_.join();  // an earlier one, finished
+    updates_.cancel = false;
+    download_thread_ = std::thread(download_update, &updates_);
+}
+
+// The player pressed Install: the installer, which waited in %TEMP%, is checked again and started, and the launcher
+// closes so that it can replace the program's files. Should Windows refuse to start it, Explorer shows it instead.
+// Called between frames: ShellExecute sends messages to our window, whose thread waits for the UI lock a frame holds.
+void Launcher::install_update() {
+    std::filesystem::path setup;
+    {
+        std::lock_guard<std::mutex> lock(updates_.mutex);
+        setup = updates_.setup_file;
+    }
+    if (!same_publisher(setup, program_file())) {
+        log_line("launcher: update: the saved installer no longer passes the check");
+        std::lock_guard<std::mutex> lock(updates_.mutex);
+        updates_.download = 3;
+        return;
+    }
+    const HINSTANCE started = ShellExecuteW(window_, L"open", setup.c_str(), nullptr, setup.parent_path().c_str(), SW_SHOWNORMAL);
+    if (reinterpret_cast<INT_PTR>(started) <= 32) {
+        const std::wstring argument = L"/select,\"" + setup.wstring() + L"\"";
+        ShellExecuteW(nullptr, L"open", L"explorer.exe", argument.c_str(), nullptr, SW_SHOWNORMAL);
+    }
+    log_line("launcher: update: %s the installer, closing", reinterpret_cast<INT_PTR>(started) > 32 ? "started" : "showing");
+    done_ = true;
+}
+
+// The new version's notice, over the first page once per start: what is new, then Update (the download with its
+// progress, then Install; or the browser's download) or the release page (a portable copy), or Later.
 void Launcher::page_update() {
     const Texts& t = T();
+    int download;
+    uint64_t received, size;
     std::string version, url, setup_url;
     std::vector<std::string> points;
     {
         std::lock_guard<std::mutex> lock(updates_.mutex);
+        download = updates_.download;
+        received = updates_.received, size = updates_.size;
         version = updates_.version, url = updates_.url, setup_url = updates_.setup_url;
         points = updates_.points;
     }
@@ -2957,13 +3056,31 @@ void Launcher::page_update() {
         cursor_ += point_size.y + px(10);
     }
     cursor_ += px(8);
-    const bool installed = installed_copy();
-    if (installed && !setup_url.empty()) {
-        if (big_button(t.update_big, "##update_big", true)) ShellExecuteA(nullptr, "open", setup_url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    if (download == 1) {
+        std::snprintf(line, sizeof(line), t.update_progress, received / 1048576.0, size / 1048576.0);
+        status(false, t.downloading, size ? line : "", nullptr, nullptr, true);
+        if (size) {  // the bar under the row
+            const float y = origin_.y + cursor_ - px(14), fraction = std::min(1.0f, static_cast<float>(received) / size);
+            list_->AddRectFilled(ImVec2(origin_.x, y), ImVec2(origin_.x + panel_width_, y + px(4)), fade(IM_COL32(255, 255, 255, 30)));
+            list_->AddRectFilled(ImVec2(origin_.x, y), ImVec2(origin_.x + panel_width_ * fraction, y + px(4)), fade(kRed));
+        }
+        return;  // no Later while it downloads: the download goes on in any case
+    }
+    if (download == 2) {
+        if (big_button(t.update_install, "##update_install", true)) install_requested_ = true;
         lead(t.update_install_note);
     } else {
-        if (big_button(t.update_page, "##update_page", true)) ShellExecuteA(nullptr, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-        if (!installed) lead(t.update_portable_note);
+        if (download == 3) status(false, t.update_failed, "", nullptr, nullptr);
+        const bool installed = installed_copy();
+        if (download != 3 && self_update()) {
+            if (big_button(t.update_big, "##update_big", true)) start_update_download();
+        } else if (installed && !setup_url.empty()) {
+            if (big_button(t.update_big, "##update_big", true)) ShellExecuteA(nullptr, "open", setup_url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+            lead(t.update_browser_note);
+        } else {
+            if (big_button(t.update_page, "##update_page", true)) ShellExecuteA(nullptr, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+            if (!installed) lead(t.update_portable_note);
+        }
     }
     if (small_button(t.update_later, ImVec2(origin_.x, origin_.y + cursor_), "##update_later")) {
         update_prompt_ = false;
@@ -4959,6 +5076,10 @@ std::optional<GameDisc> Launcher::run() {
         draw_background(time);
         ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
         swap_chain_->Present(1, 0);
+        if (install_requested_) {  // outside the lock, like the dialogs
+            install_requested_ = false;
+            install_update();
+        }
         if (choose_disc_requested_) {  // outside the lock: see choose_disc
             choose_disc_requested_ = false;
             run_disc_dialog();

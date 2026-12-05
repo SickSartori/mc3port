@@ -121,7 +121,7 @@ be switched off, see [Privacy](#privacy)). Without an audio device the game simp
 | Way | How | Updates |
 |---|---|---|
 | **[RecompLauncher](https://recomplauncher.com/game/mc3port)** (easiest) | Find mc3port in the catalog and install it. The launcher checks your disc, keeps the main settings on the game's page and starts the game straight away. | Automatic |
-| **Installer** | Download `mc3port-<version>-windows-setup.exe` from the [latest release](https://github.com/SickSartori/mc3port/releases/latest) and run it. It installs for your user only (no administrator rights), with Start menu and desktop shortcuts. | The launcher tells you; its Update button has your browser download the new installer |
+| **Installer** | Download `mc3port-<version>-windows-setup.exe` from the [latest release](https://github.com/SickSartori/mc3port/releases/latest) and run it. It installs for your user only (no administrator rights), with Start menu and desktop shortcuts. | The launcher tells you; its Update button downloads and checks the new installer, then you press Install |
 | **Portable** | Download `mc3port-<version>-windows-portable.zip`, extract it anywhere and start `mc3port\mc3.exe`. | Extract the new version over the old one |
 | **Linux (Wine)** | Download `mc3port-<version>-linux-wine.tar.gz`: see [Linux](#linux-experimental). | Run `install.sh` again |
 
@@ -412,8 +412,10 @@ SHA-256 in `SHA256SUMS`. Earlier releases are not signed.
 mc3port collects no personal data and has no telemetry. The only connection it makes on its own is the update check:
 when the launcher opens, it asks `api.github.com` for this project's latest release. You can turn it off in the
 installer, or at any time with `check_updates = 0` in `Documents\mc3port\mc3port.ini`; started from RecompLauncher, it
-is always off. If you accept an update, the launcher opens the new installer's link on this project's GitHub
-releases in your browser, which downloads it; mc3port itself downloads and starts nothing. **Report a problem** only opens GitHub's bug form in your browser, filled in for you to read and send
+is always off. If you accept an update, an installed copy downloads the new installer and `SHA256SUMS` from this
+project's GitHub releases, keeps the installer only if its SHA-256 is listed there and it is signed by the same
+publisher as the copy you are running, and starts it when you press Install; if that cannot be done, your browser
+downloads it. mc3port installs nothing without that press. **Report a problem** only opens GitHub's bug form in your browser, filled in for you to read and send
 yourself. The game's online play is not available.
 
 ## Supporting the project
