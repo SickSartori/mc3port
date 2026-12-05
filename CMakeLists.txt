@@ -71,6 +71,7 @@ if(WIN32)
         src/pc/keyboard_bindings.cpp
         src/pc/launcher_art.cpp
         src/pc/launcher_ui.cpp
+        src/pc/legal_screen.cpp
         src/pc/loading_music.cpp
         src/pc/nv2a.cpp
         src/pc/nv2a_kelvin.cpp
@@ -131,6 +132,7 @@ if(WIN32)
         mc3_test(test_direction_pace)
         mc3_test(test_menu_combo)
         mc3_test(test_menu_shape)
+        mc3_test(test_legal_screen src/pc/legal_screen.cpp)
         mc3_test(test_frame_step)
         mc3_test(test_soundtracks src/pc/soundtracks.cpp)
         target_link_libraries(test_soundtracks PRIVATE mf mfplat mfreadwrite mfuuid ole32 shell32)

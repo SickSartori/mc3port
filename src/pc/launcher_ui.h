@@ -10,6 +10,8 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <string>
+#include <vector>
 
 #include "pc/game_disc.h"
 
@@ -25,9 +27,10 @@ void start_game_menu(HWND window, const std::filesystem::path& disc_path);
 // Opens the menu (a controller's Back+Start).
 void game_menu_open();
 
-// The game opened its legal screen's Flash file (flash\legal_<language>_x.xbck, its bytes here): mc3port draws its
-// own screen over the game's, with the game's notices read from the file, until the game opens another screen's.
-void legal_screen_opened(const uint8_t* file, size_t size);
+// The game opened its legal screen's Flash file (flash\legal_<language>_x.xbck): with setting legal_screen, mc3port
+// draws that screen itself, with its credit (legal_screen.h), until the game opens another screen's. `file` is the
+// disc's file, empty when a mod's takes its place.
+void legal_screen_opened(const std::string& path, const std::vector<uint8_t>& file);
 void legal_screen_closed();
 
 }  // namespace xport::pc

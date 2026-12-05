@@ -16,8 +16,11 @@
   and icons are no longer a fifth too wide, nor are the replay's controls. The pause and replay menus, their
   confirmation boxes and a tournament's standings keep to the right side, a little narrower. With `hud_aspect = 0`
   they stay as before.
-- **The game's own legal screen again** (issue 40): its scrolling notices, its squares and the fade to black, as on
-  the Xbox. mc3port's still one, with mc3port's notices, is a choice in the launcher (Legal screen) or `legal_screen = 1`.
+- **The game's legal screen again, with the port's credit** (issue 40): its scrolling notices, its squares and the fade
+  to black, as on the Xbox. mc3port draws it again from the pieces on your disc (its letters, its squares, its
+  pictures), with one more paragraph at the end of the scroll, "Unofficial PC port by SickSartori." in the game's
+  language. The game's own, without it, is a choice in the launcher (Legal screen) or `legal_screen = 0`, and is what
+  shows with the USA disc or a mod's legal screen. The still one of 0.4.3 is gone.
 - **The game's own logo again** (issue 40) on the legal and title screens. mc3port's, with PC Port under it, is a
   choice in the launcher (Logo) or `port_logo = 1`, after a restart. It is redrawn too: "PC Port" is now a small tag
   under "REMIX", in the same style.

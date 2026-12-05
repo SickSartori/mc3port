@@ -747,9 +747,12 @@ NTSTATUS __stdcall NtCreateFile(uint32_t* file_handle, uint32_t desired_access, 
     if (status >= 0) {  // the legal screen, until the game opens another screen or a film
         const std::string path = lower(location->xbox_path);
         if (path.find("\\flash\\legal") != std::string::npos && path.ends_with("_x.xbck")) {
-            std::vector<uint8_t> bytes(static_cast<size_t>(std::min<uint64_t>(unmodded_size(*file), 1 << 20)));
-            bytes.resize(read_unmodded(*file, 0, bytes.data(), bytes.size()));
-            legal_screen_opened(bytes.data(), bytes.size());
+            std::vector<uint8_t> bytes;
+            if (file->kind == FileObject::Kind::DiscFile) {
+                bytes.resize(static_cast<size_t>(std::min<uint64_t>(unmodded_size(*file), 1 << 20)));
+                bytes.resize(read_unmodded(*file, 0, bytes.data(), bytes.size()));
+            }
+            legal_screen_opened(path, bytes);
             g_start_films_over = true;
         } else if (path.find("\\flash\\") != std::string::npos || path.find("\\video\\") != std::string::npos) {
             legal_screen_closed();

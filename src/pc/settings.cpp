@@ -64,7 +64,7 @@ const Setting kSettings[] = {
     {"loading_screen_seconds", 0, "The game's loading screens stay at least this many seconds, any number; never less than 2 (0 = the shortest)."},
     {"skip_intro", 1, "Skip the films at start (Rockstar logos and the game's intro): 1 = yes, 0 = show them."},
     {"port_logo", 0, "The game's logo on its legal and title screens: 0 = the game's own; 1 = mc3port's, with PC Port under it."},
-    {"legal_screen", 0, "Legal screen at start: 0 = the game's own, as on the Xbox; 1 = mc3port's, still, with mc3port's notices."},
+    {"legal_screen", 1, "Legal screen at start: 1 = the game's own drawn by mc3port, with its credit as the last lines (European disc); 0 = the game's own, as on the Xbox."},
     {"rumble", 100, "How strongly the controllers rumble, in percent of what the game asks: 100 = like the Xbox, 0 = never."},
     {"pause_in_background", 1, "Pause the game (in-game menu) when its window goes to the background: 1 = yes, 0 = no."},
     {"check_updates", 1, "Look for a newer mc3port release on GitHub when the launcher opens: 1 = yes, 0 = no."},
