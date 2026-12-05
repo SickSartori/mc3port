@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <algorithm>
 #include <atomic>
+#include <cstdio>
 #include <cstring>
 #include <map>
 #include <mutex>
@@ -504,6 +505,94 @@ __declspec(naked) void unlock_cache_traced() {  // thiscall (list, notify), ret 
     }
 }
 
+// XACT in the game. Its engine (the pointer at 0x410FA8) is made with 176 voices, 168 of them 2D, and a wave bank
+// holds one while it is registered. The game ignores a registration that fails, marks the bank loaded anyway and later
+// unregisters the null pointer, which XACT reads (0x40701F): the crash in the garage. Why a registration fails is not
+// known yet, so a failure goes to the log with XACT's counts. The same bytes in the European and USA executables.
+uint32_t xact_list_length(const uint8_t* head) {
+    uint32_t count = 0;
+    for (const uint8_t* node = *reinterpret_cast<const uint8_t* const*>(head); node && node != head && count < 2000;
+         node = *reinterpret_cast<const uint8_t* const*>(node)) {
+        ++count;
+    }
+    return count;
+}
+
+void log_xact_state(const char* what) {
+    const uint8_t* engine = *reinterpret_cast<const uint8_t* const*>(0x410FA8);
+    if (!engine) return;
+    const auto value = [engine](uint32_t at) { return *reinterpret_cast<const uint32_t*>(engine + at); };
+    log_line("xact: %s: %u 2D and %u 3D voices free, %u released voices kept, %u waiting for a read, %u wave banks, "
+             "%u sounds",
+             what, value(0x80), value(0x88), xact_list_length(engine + 0x1C), xact_list_length(engine + 0x24),
+             xact_list_length(engine + 0x44), xact_list_length(engine + 0x5C));
+}
+
+void log_wave_bank_failure(int32_t result) {
+    static uint32_t logged = 0;
+    if (logged++ >= 20) return;
+    char what[64] = {};
+    std::snprintf(what, sizeof(what), "wave bank not registered (error %08X)", static_cast<uint32_t>(result));
+    log_xact_state(what);
+}
+
+// The first instructions of each function, which the jump covers, then on with the rest of it.
+__declspec(naked) void register_wave_bank_original() {
+    __asm {
+        push esi
+        push edi
+        push 0x00407597
+        push 0x00405A80
+        ret
+    }
+}
+__declspec(naked) void register_streamed_wave_bank_original() {
+    __asm {
+        push esi
+        push edi
+        push 0x004075DA
+        push 0x00405A80
+        ret
+    }
+}
+
+int32_t __stdcall register_wave_bank(void* engine, void* data, uint32_t size, void** bank) {
+    using Function = int32_t(__stdcall*)(void*, void*, uint32_t, void**);
+    const int32_t result = reinterpret_cast<Function>(&register_wave_bank_original)(engine, data, size, bank);
+    if (result < 0) log_wave_bank_failure(result);
+    return result;
+}
+
+int32_t __stdcall register_streamed_wave_bank(void* engine, void* parameters, void** bank) {
+    using Function = int32_t(__stdcall*)(void*, void*, void**);
+    const int32_t result =
+        reinterpret_cast<Function>(&register_streamed_wave_bank_original)(engine, parameters, bank);
+    if (result < 0) log_wave_bank_failure(result);
+    return result;
+}
+
+void __cdecl log_null_wave_bank() {
+    static uint32_t logged = 0;
+    if (logged++ < 20) log_line("xact: a wave bank that was never registered is unregistered: skipped");
+}
+
+// IXACTEngine::UnRegisterWaveBank (stdcall (engine, bank)): without a bank there is nothing to do, and 0 is "done".
+__declspec(naked) void unregister_wave_bank() {
+    __asm {
+        cmp dword ptr [esp + 8], 0
+        je no_bank
+        push esi
+        push edi
+        push 0x00407619
+        push 0x00405A80
+        ret
+    no_bank:
+        call log_null_wave_bank
+        xor eax, eax
+        ret 8
+    }
+}
+
 // The race's state (0x1C3B70, thiscall (state), ret 4; called with 2 by 0x273537 for a new race and for its replay):
 // from 2 to the next state the fixed step is the frame rate's (g_race_starting).
 void __stdcall race_state_changed(uint32_t state) {
@@ -594,6 +683,12 @@ const JumpPatch kJumpPatches[] = {
      reinterpret_cast<const void*>(&race_state_set)},
     {"time manager fixed step in replays", 0x0020B942, {0xF3, 0x0F, 0x10, 0x05, 0x58, 0x2D, 0x4B, 0x00},
      reinterpret_cast<const void*>(&replay_fixed_step)},
+    {"XACT RegisterWaveBank", 0x00407590, {0x56, 0x57, 0xE8, 0xE9, 0xE4, 0xFF, 0xFF},
+     reinterpret_cast<const void*>(&register_wave_bank)},
+    {"XACT RegisterStreamedWaveBank", 0x004075D3, {0x56, 0x57, 0xE8, 0xA6, 0xE4, 0xFF, 0xFF},
+     reinterpret_cast<const void*>(&register_streamed_wave_bank)},
+    {"XACT UnRegisterWaveBank", 0x00407612, {0x56, 0x57, 0xE8, 0x67, 0xE4, 0xFF, 0xFF},
+     reinterpret_cast<const void*>(&unregister_wave_bank)},
     {"D3D kick-off", 0x004163E7, {0x8B, 0x88, 0x10, 0x04, 0x10}, reinterpret_cast<const void*>(&kick_off_without_trap)},
     {"D3D read of GET", 0x00416260, {0x8B, 0x81, 0x20, 0x1C, 0x00}, reinterpret_cast<const void*>(&read_get_without_trap)},
 };
@@ -633,6 +728,15 @@ const Patch kPatches[] = {
 };
 
 }  // namespace
+
+// MC3_TRACE_XACT=1: XACT's counts every 10 s (diagnostic), from DirectSoundDoWork on the game's thread.
+void trace_xact() {
+    static const bool enabled = GetEnvironmentVariableA("MC3_TRACE_XACT", nullptr, 0) != 0;
+    static uint64_t next = 0;
+    if (!enabled || GetTickCount64() < next) return;
+    next = GetTickCount64() + 10000;
+    log_xact_state("now");
+}
 
 // On the GPU thread, for each new frame shown: `vblanks` since the previous one. The average over the last frames sets
 // the fixed step, so that game time follows real time even when frames come late now and then.

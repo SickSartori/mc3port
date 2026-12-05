@@ -14,6 +14,9 @@
 
 ### Fixed
 
+- **A sound bank that failed to load no longer ends the game** (a crash seen in the garage, at 00407027): the game
+  unloaded it as if it had loaded. Its sounds are missing until it loads again. Why loading fails is not known yet:
+  the log now says when it does, with XACT's voice counts.
 - **The game no longer quits at start when its hard disk file cannot be opened** (issue 42): when another program
   holds `Partition0.raw` (cloud sync of the Documents folder, an antivirus) or it is read-only, mc3port waits a moment
   and then uses an empty one for that session. The log says which Windows error it was.

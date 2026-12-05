@@ -21,6 +21,7 @@
 #include "pc/audio_gains.h"
 #include "pc/audio_mixer.h"
 #include "pc/exec_memory.h"
+#include "pc/hle_patches.h"
 #include "pc/log.h"
 #include "pc/profile.h"
 #include "pc/xbox_thread.h"
@@ -340,6 +341,7 @@ HRESULT32 __stdcall DirectSoundCreateStream(const XDsStreamDesc* desc, uint32_t*
 
 // Delivers stream packet callbacks on the calling game thread, as the Xbox does from its DirectSound work.
 void __stdcall DirectSoundDoWork() {
+    trace_xact();
     std::vector<CompletedPacket> completed;
     {
         GameLock lock(audio_lock());
