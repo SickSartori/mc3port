@@ -16,6 +16,9 @@
 
 ### Fixed
 
+- **The map opens with its texts and buttons whole** in 16:9 (issue 36 again). With the game's own dials, the words
+  low on the right and the OK button stayed narrowed for 30 frames (a second at 30 fps). With any HUD, those on the
+  left were split for more frames the higher the frame rate. Both now end a frame or two after the map opens.
 - **The nitrous no longer shows full after a pause**: the gauge of mc3port's HUD took what was left when the game
   came back for a full one.
 - **mc3port's HUD goes away with the game's** when the pause menu or another screen opens, not half a second (a

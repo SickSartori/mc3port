@@ -33,11 +33,13 @@ int g_debug_hud = -1;        // MC3_DEBUG_HUD=<n>: the first n decisions about d
 // the upper player's in split screen (at 45,152 87x87 over 45,366, seen 2 Dec 2026).
 HudBox g_radar_box[2]{};
 ULONGLONG g_radar_seen[2]{};
-// The radar counts as on screen this long after its last draw: enough for what a frame draws before it, and short, or
-// the texts of the map that opens over its place were narrowed as its pieces for a second (issue 36: "Tourname  nt").
+// The same, in frames shown: what narrows draws by the radar's place counts it as on screen up to the frame after its
+// last draw, for what a frame draws before it. Any longer and the texts of the map that opens over its place were
+// narrowed as its pieces (issue 36: "Tourname  nt"); counted in ms, that was more frames the higher the frame rate.
+unsigned g_frame = 0, g_radar_frame[2]{~0u / 2, ~0u / 2};
+bool radar_shown(size_t i) { return g_frame - g_radar_frame[i] <= 1; }
 // The game's song title a little smaller than the game drew it, alike across and down (asked 3 Dec 2026).
 constexpr float kTitleSize = 0.9f;
-constexpr ULONGLONG kRadarShownMs = 70;  // two frames at 30 fps; at 200 the map still opened with a few split frames
 std::unordered_map<uint32_t, ULONGLONG> g_title_pages;  // font pages of the song's title, by address: last used then
 struct TitleRow {
     float bottom = 0, left = 0;  // the row's letters' bottom, and where its first letter starts
@@ -124,11 +126,11 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
                          static_cast<float>(surface.clip_y + surface.clip_height)};
         const HudBox& lower = g_radar_box[1];
         if (surface.clip_y >= height / 2) {
-            g_radar_box[1] = box, g_radar_seen[1] = now;
+            g_radar_box[1] = box, g_radar_seen[1] = now, g_radar_frame[1] = g_frame;
         } else if (surface.clip_y >= height / 4 && now - g_radar_seen[1] < 1000 &&
                    std::fabs((box.right - box.left) - (lower.right - lower.left)) < 2 &&
                    std::fabs((box.bottom - box.top) - (lower.bottom - lower.top)) < 2) {
-            g_radar_box[0] = box, g_radar_seen[0] = now;
+            g_radar_box[0] = box, g_radar_seen[0] = now, g_radar_frame[0] = g_frame;
         }
     }
     // What can show: the part inside the scissor rectangle (the radar's map is turning tiles, cut to its box).
@@ -148,8 +150,7 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     // Only while driving (the radar shows) or past a loading screen and not back in a menu (the camera before a race):
     // the credits scroll their lines up through the same band over the menus' 3D city. And only while a title is up
     // (hud_song_title_shown): the replay's first line (Change view) sits in the band too and moved towards the middle.
-    const bool radar_up = std::any_of(std::begin(g_radar_seen), std::end(g_radar_seen),
-                                      [&](ULONGLONG seen) { return now - seen < kRadarShownMs; });
+    const bool radar_up = radar_shown(0) || radar_shown(1);
     const bool letter = !hud_enabled() && hud_song_title_shown() && (radar_up || input_in_world()) && texture != 0 &&
                         top >= 0.72f * height && bottom <= 0.835f * height && bottom - top <= 0.055f * height &&
                         right - left < width / 4;
@@ -160,8 +161,7 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     const bool title_page = letter && font_page != g_title_pages.end() && now - font_page->second < 2000;
     // Not what starts past the ring's right edge either: the icons on the ring's edge are centred on it.
     const bool radar = !title_page && std::any_of(std::begin(g_radar_box), std::end(g_radar_box), [&](const HudBox& box) {
-        const ULONGLONG seen = g_radar_seen[&box - g_radar_box];
-        return now - seen < kRadarShownMs && left < box.right - 1 &&
+        return radar_shown(&box - g_radar_box) && left < box.right - 1 &&
                inside(left, top, right, bottom, box, 0.35f * (box.right - box.left));
     });
     // With mc3port's HUD the game's dials are not drawn (hud.cpp takes them), so nothing in their boxes needs the
@@ -379,6 +379,6 @@ void renderer_game_draw(const SurfaceState& surface, const DrawState& state, flo
     }
 }
 
-void renderer_game_frame_shown() { hud_frame_shown(); }
+void renderer_game_frame_shown() { ++g_frame, hud_frame_shown(); }
 
 }  // namespace xport::pc

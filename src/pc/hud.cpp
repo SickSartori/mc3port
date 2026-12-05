@@ -303,7 +303,12 @@ bool hud_aspect_on() {
 
 bool hud_reading() { return hud_enabled() || (setting_at_start("widescreen") != 0 && hud_aspect_on()); }
 
-const std::vector<HudBox>& hud_boxes() { return g_boxes; }
+// None once the game has stopped drawing its dials: kept until the reading was forgotten, they narrowed what the map
+// or a menu drew in their place for 30 frames (issue 36: the OK button and the words low on the right).
+const std::vector<HudBox>& hud_boxes() {
+    static const std::vector<HudBox> none;
+    return g_presents_without < kGoneAfter ? g_boxes : none;
+}
 
 bool hud_take_quad(const HudQuad& q) {
     if (!hud_reading()) return false;

@@ -34,7 +34,7 @@ const char* hud_replacement_folder(int style);
 bool hud_reading();
 // The draw is one of the dials the new HUD replaces: it is then not drawn (with hud_style only).
 bool hud_take_quad(const HudQuad& quad);
-// Where the game's dials were in the last frame read (surface pixels): each face, the gear, the slipstream's arc
+// Where the game's dials were in the last frame read, none when it no longer draws them (surface pixels): each face, the gear, the slipstream's arc
 // and the red bar.
 struct HudBox {
     float left, top, right, bottom;
