@@ -505,6 +505,30 @@ __declspec(naked) void unlock_cache_traced() {  // thiscall (list, notify), ret 
     }
 }
 
+// The nitrous gauge (0xD4440, hudNitro's draw: edi = the car, esi = the widget, its player at +0xC) at 0xD4486, where
+// it takes the car's nitrous (car +0x180): the bottles it holds (+0xE, the game shows 5 at most), those left (+0x12)
+// and, while one burns (+0x20), what is left of that one (+0x1C). mc3port's HUD draws them. The same bytes in the
+// European and USA executables.
+void __stdcall nitro_gauge_drawn(const uint8_t* widget, const uint8_t* car) {
+    const uint8_t* nitrous = *reinterpret_cast<const uint8_t* const*>(car + 0x180);
+    const int bottles = *reinterpret_cast<const int16_t*>(nitrous + 0x0E);
+    const int full = std::min<int>(*reinterpret_cast<const int16_t*>(nitrous + 0x12), 5);
+    const float burning = nitrous[0x20] ? std::clamp(*reinterpret_cast<const float*>(nitrous + 0x1C), 0.0f, 1.0f) : 0;
+    hud_nitro(*reinterpret_cast<const uint32_t*>(widget + 0x0C), bottles, static_cast<float>(full) + burning);
+}
+__declspec(naked) void nitro_gauge_hook() {
+    __asm {
+        pushad
+        push edi
+        push esi
+        call nitro_gauge_drawn
+        popad
+        mov ecx, dword ptr [edi + 180h]  // the 6 bytes the jump covers
+        push 0x000D448C
+        ret
+    }
+}
+
 // XACT in the game. Its engine (the pointer at 0x410FA8) is made with 176 voices, 168 of them 2D, and a wave bank
 // holds one while it is registered. The game ignores a registration that fails, marks the bank loaded anyway and later
 // unregisters the null pointer, which XACT reads (0x40701F): the crash in the garage. Why a registration fails is not
@@ -683,6 +707,8 @@ const JumpPatch kJumpPatches[] = {
      reinterpret_cast<const void*>(&race_state_set)},
     {"time manager fixed step in replays", 0x0020B942, {0xF3, 0x0F, 0x10, 0x05, 0x58, 0x2D, 0x4B, 0x00},
      reinterpret_cast<const void*>(&replay_fixed_step)},
+    {"nitrous bottles, for the HUD", 0x000D4486, {0x8B, 0x8F, 0x80, 0x01, 0x00, 0x00},
+     reinterpret_cast<const void*>(&nitro_gauge_hook)},
     {"XACT RegisterWaveBank", 0x00407590, {0x56, 0x57, 0xE8, 0xE9, 0xE4, 0xFF, 0xFF},
      reinterpret_cast<const void*>(&register_wave_bank)},
     {"XACT RegisterStreamedWaveBank", 0x004075D3, {0x56, 0x57, 0xE8, 0xA6, 0xE4, 0xFF, 0xFF},

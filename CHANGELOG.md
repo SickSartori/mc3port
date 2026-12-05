@@ -4,6 +4,8 @@
 
 ### Changed
 
+- **The nitrous gauge of mc3port's HUD is cut into the car's bottles**, as many as it holds, so what is left is seen
+  at a look.
 - **The log records each press of the D-pad's left and right in the city and races** (they change the song), to look
   into songs that change by themselves (issue 43).
 - **The game's own legal screen again** (issue 40): its scrolling notices, its squares and the fade to black, as on
@@ -14,6 +16,8 @@
 
 ### Fixed
 
+- **The nitrous no longer shows full after a pause**: the gauge of mc3port's HUD took what was left when the game
+  came back for a full one.
 - **A sound bank that failed to load no longer ends the game** (a crash seen in the garage, at 00407027): the game
   unloaded it as if it had loaded. Its sounds are missing until it loads again. Why loading fails is not known yet:
   the log now says when it does, with XACT's voice counts.

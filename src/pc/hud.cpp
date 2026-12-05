@@ -36,7 +36,8 @@ struct Player {
     Dial speed, rpm;
     int gear = 0;  // 1-6; 0 none seen, -1 reverse, -2 neutral, -3 a cell not known yet
     float slipstream = -1;  // the slipstream turbo's charge, 0 to 1; -1 none seen
-    float nitro = -1;    // what is left of the nitrous, 0 to 1; -1 none seen (a car without it)
+    float nitro = -1;    // nitrous bottles left, the burning one's rest as a fraction; -1 none seen (no nitrous)
+    int bottles = 1;     // the nitrous bottles the car holds
     float nitro_colour[3] = {};
     std::vector<std::pair<float, float>> damage;  // the damage meter's lit pieces: (degrees clockwise from up around
                                                   // the speedometer, alpha)
@@ -109,9 +110,14 @@ int gear_of_cell(float u, float v) {
 }
 
 // The nitrous gauge: one quad up and to the right of the speedometer (77,-47 and 80 x 40 on a face of 108), whose top
-// comes down as the nitrous burns, to a height of 0, still drawn. Only a car with nitrous has it.
+// comes down as the nitrous burns, to a height of 0, still drawn. Only a car with nitrous has it. Its height says
+// what is left, not what the car can hold: both come from the game's gauge itself (hud_nitro).
 constexpr float kNitroLeft = 77.0f / 108, kNitroBottom = -7.0f / 108, kNitroWidth = 80.0f / 108, kNitroHeight = 40.0f / 108;
-float g_nitro_full = 0;          // the tallest seen since the dials last showed
+struct NitroState {
+    std::atomic<int> bottles{0};
+    std::atomic<float> left{0};
+};
+NitroState g_nitro[2];  // by the game's player
 // The HUD colour the player chose in the garage: the game tints only the nitrous gauge (and the radar's ring) with it,
 // so it is read there and kept for cars without nitrous. Orange until one is seen, the game's default.
 float g_hud_colour[3] = {1.0f, 0.54f, 0.0f};
@@ -188,9 +194,12 @@ void publish(Reading& r) {
     }
     for (const Reading::Nitro& nitro : r.nitros) {
         if (Player* p = nearest((nitro.left + nitro.right) / 2, nitro.bottom)) {
-            // Relative to the fullest seen on this car: upgrades give it more, and 40 lines are only what was measured.
-            g_nitro_full = std::max(g_nitro_full, nitro.height);
-            p->nitro = g_nitro_full > 0 ? std::clamp(nitro.height / g_nitro_full, 0.0f, 1.0f) : 0;
+            // shortcut: in split screen the upper speedometer is taken as the game's first player (not seen in play)
+            const bool lower = players.size() == 2 &&
+                               p->speed.top > std::min(players[0].speed.top, players[1].speed.top);
+            const NitroState& state = g_nitro[lower ? 1 : 0];
+            p->bottles = std::max(1, state.bottles.load());
+            p->nitro = state.left.load();
             std::copy(nitro.colour, nitro.colour + 3, p->nitro_colour);
             std::copy(nitro.colour, nitro.colour + 3, g_hud_colour);
         }
@@ -475,6 +484,12 @@ bool hud_take_quad(const HudQuad& q) {
     return false;
 }
 
+void hud_nitro(uint32_t player, int bottles, float left) {
+    if (player >= 2) return;
+    g_nitro[player].bottles = std::clamp(bottles, 0, 5);
+    g_nitro[player].left = std::clamp(left, 0.0f, 5.0f);
+}
+
 void hud_frame_shown() {
     if (g_special.presents_since < 1000) ++g_special.presents_since;
     for (Radar& radar : g_radars) {
@@ -484,7 +499,6 @@ void hud_frame_shown() {
     if (hud_reading() && ++g_presents_without > 30 && !g_players.empty()) {
         g_players.clear();
         g_boxes.clear();
-        g_nitro_full = 0;  // perhaps another car
         g_special = Special{};
         log_line("hud: no dials for 30 presents, the HUD is hidden");
     }
@@ -744,9 +758,15 @@ void hud_draw(ImDrawList* list, const HudFonts& fonts) {
                          text);
         };
         if (p.nitro >= 0) {
-            // shortcut: one arc for all the bottles; drawn as the game's separate bottles once their count is read
+            // A piece of the arc for each bottle the car holds, filled from the bottom: what is left is seen at a look.
             const ImU32 nitro = colour(channel(p.nitro_colour[0]), channel(p.nitro_colour[1]), channel(p.nitro_colour[2]));
-            meter(205, 295, 205, 205 + 90 * p.nitro, nitro);
+            const float piece = 90.0f / static_cast<float>(p.bottles);
+            constexpr float kGap = 5;  // degrees between two bottles, the dark bands' edges in it
+            for (int i = 0; i < p.bottles; ++i) {
+                const float from = 205 + piece * i + (i ? kGap / 2 : 0);
+                const float to = 205 + piece * (i + 1) - (i + 1 < p.bottles ? kGap / 2 : 0);
+                meter(from, to, from, from + (to - from) * std::clamp(p.nitro - i, 0.0f, 1.0f), nitro);
+            }
             // its mark at the top end, in a disc like the gear's, in the nitrous's colour while some is left
             const ImVec2 m = polar(speed_centre, outer, 305);
             list->AddCircleFilled(ImVec2(m.x, m.y + 2 * s), 17 * s, colour(0, 0, 0, 0.45f), 32);
