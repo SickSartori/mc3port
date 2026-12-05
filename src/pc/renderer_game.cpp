@@ -265,6 +265,9 @@ struct SideArc {
 };
 SideArc g_side_arcs[4];  // by the track's texture: one on the left, two on the right
 constexpr float kSideArcScale = 0.7f;
+// With the game's own HUD, the side arcs a little higher, of the picture's height: the nitrous's ended against the
+// gear's dial and the special ability's inside the radar's ring (asked on 5 Dec 2026).
+constexpr float kSideArcRaise = 12.0f / 480;
 
 }  // namespace
 
@@ -315,7 +318,14 @@ RendererNarrowing renderer_game_narrowing(const SurfaceState& surface, const Dra
     // inside the radar's box, and were narrowed towards the left apart from the curve they fill (seen with the game's
     // HUD, 28 Nov 2026).
     RendererNarrowing n = aspect_narrowing(surface, side.left, side.right, side.top, side.bottom, texture);
-    if (!small_arcs) return n;
+    if (!small_arcs) {
+        if (!hud_enabled()) {
+            // A narrowing moves by a factor about an anchor: all but 1, about a far one, is a shift up.
+            constexpr float factor = 0.999f;
+            n.factor_y = factor, n.anchor_y = -kSideArcRaise * height / (1 - factor);
+        }
+        return n;
+    }
     // After the scaling: anchor a and factor f, then anchor A and factor k, make one anchor c with the factor f k.
     const float f = kSideArcScale, k = n.factor, a = (side.left + side.right) / 2, A = n.anchor;
     n.anchor = (A * (1 - k) + a * k * (1 - f)) / (1 - f * k);

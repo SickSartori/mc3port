@@ -38,8 +38,9 @@
   artist itself, as on the Xbox and with its proportions, as in the replays, a little smaller (0.9). A long line no
   longer runs over the radar or the speedometer, nor leaves letters behind there: it is then made a little smaller,
   alike across and down. mc3port's own title is now only with mc3port's HUD.
-- **The nitrous and ability meters as on the Xbox with the game's HUD** (issue 40): their size and place are the
-  game's again. They stay shorter, ending above the radar and the dials, with the HD HUD.
+- **The nitrous and ability meters as on the Xbox with the game's HUD** (issue 40): their size is the game's again.
+  They sit a little higher than there, clear of the gear's dial and the radar's ring. They stay shorter, ending above
+  the radar and the dials, with the HD HUD.
 - **A press of Start or Back no longer lost now and then** (issue 35): 0.4.3 covered quick taps, but a press a little
   longer than the moment mc3port waits to tell it from Back+Start reached the game for a few milliseconds only, and
   one let go while the game was busy could be over before it looked. The press now waits for the game to read
