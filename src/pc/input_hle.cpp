@@ -455,6 +455,14 @@ uint32_t __stdcall XInputGetState(uint32_t handle, XboxInputState* state) {
     }
     if (g_in_garage) pace_garage_directions(port->index, pad);
     if (g_in_garage && port->index == 0) garage_mouse_drag(pad);
+    // In the city and in races the D-pad's left and right change the song (issue 43): the log keeps each press the
+    // game is given, to tell a controller's presses from songs that change by themselves.
+    const uint16_t pressed = static_cast<uint16_t>(pad.buttons & ~port->last.buttons & (kDpadLeft | kDpadRight));
+    static uint32_t logged = 0;  // a bouncing D-pad would fill the log
+    if (pressed && g_in_world && !g_in_garage && logged < 300) {
+        ++logged;
+        log_line("input: D-pad %s to the game (controller %u)", pressed & kDpadLeft ? "left" : "right", port->index + 1);
+    }
     if (std::memcmp(&pad, &port->last, sizeof(pad)) != 0) {
         port->last = pad;
         ++port->packet_number;
