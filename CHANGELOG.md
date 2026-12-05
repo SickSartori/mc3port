@@ -9,7 +9,8 @@
 - **The log records each press of the D-pad's left and right in the city and races** (they change the song), to look
   into songs that change by themselves (issue 43).
 - **The map, the pause menu, the garage and the loading screens keep their shape in 16:9** (issue 36): their letters
-  and icons are no longer a fifth too wide, nor are the replay's controls. With `hud_aspect = 0` they stay as before.
+  and icons are no longer a fifth too wide, nor are the replay's controls. The pause and replay menus keep to the
+  right side, a little narrower. With `hud_aspect = 0` they stay as before.
 - **The game's own legal screen again** (issue 40): its scrolling notices, its squares and the fade to black, as on
   the Xbox. mc3port's still one, with mc3port's notices, is a choice in the launcher (Legal screen) or `legal_screen = 1`.
 - **The game's own logo again** (issue 40) on the legal and title screens. mc3port's, with PC Port under it, is a

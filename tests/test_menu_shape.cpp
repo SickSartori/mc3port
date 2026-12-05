@@ -12,7 +12,7 @@ int main() {
     const float width = 720, narrow = 720.0f / 480.0f / (16.0f / 9.0f);  // 0.844: side strips of 56 pixels
     const float strip = width * (1 - narrow) / 2;
     MenuPieces blank;  // a menu on the picture, that showed nothing to keep
-    blank.note();
+    blank.note(100, 200, width);
     blank.next_frame();
     const MenuPieces& nothing = blank;
     const auto shape = [&](float left, float right, bool textured, const MenuPieces& seen) {
@@ -105,6 +105,31 @@ int main() {
     CHECK(!stays(690, 700, 406, 410));    // the other side
     map.next_frame();                     // the picture shown again: kept
     CHECK(map.by_a_line(0, 400, 405));
+
+    // The pause menu is a panel on the right that runs off that side: all of it is narrowed towards it, so its texts
+    // stay centred in it, its checkered header with it.
+    MenuPieces panel;
+    panel.add(299.9f, 1248.9f, 139.6f, 238.2f, width, strip);
+    panel.note(380, 400, width);
+    panel.note(0, 720, width);  // the scene under it: tells nothing of where the menu is
+    for (int i = 0; i < 30; ++i) panel.add(705.5f, 720.5f, 100, 113.5f, width, strip);
+    panel.next_frame();
+    CHECK(panel.on_the_right(width));
+    for (float left : {299.9f, 380.0f, 705.5f}) {
+        const PieceShape s = menu_piece_shape(left, left + 15, 100, 113.5f, width, narrow, false, panel);
+        CHECK(s.factor == narrow && s.anchor == width);
+    }
+    CHECK(menu_piece_shape(0, 720, 0, 480, width, narrow, true, panel).factor == 1);
+    // With something on the left (the map, the garage), or nothing off the right side (a box in the middle), it is not.
+    MenuPieces both = panel;
+    both.add(299.9f, 1248.9f, 139.6f, 238.2f, width, strip);
+    both.note(60, 80, width);
+    both.next_frame();
+    CHECK(!both.on_the_right(width));
+    MenuPieces box;
+    box.note(260, 460, width);
+    box.next_frame();
+    CHECK(!box.on_the_right(width));
 
     MenuPieces sizes;
     const auto square = [&](float w, float h) { sizes.add(300, 300 + w, 100, 100 + h, width, strip); };

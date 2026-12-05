@@ -228,7 +228,7 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     // towards the middle (menu_shape.h). In 16:9 only: wider pictures were not tried.
     if (menu && over_shown_scene && !radar_up && hud_boxes().empty() && !song_title && narrow < 0.99f && narrow > 0.8f) {
         if (texture) {
-            g_menu_pieces.note();
+            g_menu_pieces.note(menu->screen_left, menu->screen_right, width);
         } else {
             g_menu_pieces.add(menu->screen_left, menu->screen_right, menu->screen_top, menu->screen_bottom, width,
                               width * (1 - narrow) / 2);

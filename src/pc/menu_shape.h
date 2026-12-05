@@ -21,11 +21,15 @@ constexpr int kPatternAlike = 24;  // seen: 128 and 60 squares of the map's and 
 // the picture by a side (the map's lower left curve).
 class MenuPieces {
 public:
-    // A menu's textured piece: only that the frame had one.
-    void note() { drawn_ = true; }
+    // A menu's textured piece, of a picture `width` wide: only that the frame had one, and where.
+    void note(float left, float right, float width) {
+        drawn_ = true;
+        place(left, right, width);
+    }
     // An untextured one, of a picture `width` wide whose outer `strip` pixels on each side the narrowing empties.
     void add(float left, float right, float top, float bottom, float width, float strip) {
         drawn_ = true;
+        place(left, right, width);
         const float wide = right - left, tall = bottom - top;
         ++now_.sizes[key(quarters(wide), quarters(tall))];
         // A small piece across a side; not a square of a pattern, which lies anywhere.
@@ -48,6 +52,9 @@ public:
     // Whether a menu was on the picture just before. Its first frame tells nothing yet, and is left as drawn: narrowed
     // blind, its background's squares and the curve by the side moved for a frame (as the map opens).
     bool known() const { return since_ <= 2; }
+    // Whether the last frame's menu was a panel on the right (the pause menu's): nothing of it on the left third of the
+    // picture, and it ran off the right side.
+    bool on_the_right(float width) const { return last_.off_right && last_.leftmost >= width / 3; }
     // How many of the last frame's were this size, a quarter of a pixel either way: the squares of a pattern differ by
     // no more, and the pause menu's drawn curve has pieces half a pixel off its header's squares.
     int alike(float width, float height) const {
@@ -74,7 +81,15 @@ private:
     struct Frame {
         std::unordered_map<uint64_t, int> sizes;
         Band bands[2];
+        float leftmost = 1e9f;
+        bool off_right = false;
     };
+    // Of what shows on the picture without covering it (a cover tells nothing of where the menu is).
+    void place(float left, float right, float width) {
+        if (right <= 0 || left >= width || std::min(right, width) - std::max(left, 0.0f) >= 0.9f * width) return;
+        now_.leftmost = std::min(now_.leftmost, left);
+        if (right > width + 1) now_.off_right = true;
+    }
     static long quarters(float size) { return std::lround(size * 4); }
     static uint64_t key(long width, long height) {
         return static_cast<uint64_t>(static_cast<uint32_t>(width)) << 32 | static_cast<uint32_t>(height);
@@ -103,6 +118,9 @@ inline PieceShape menu_piece_shape(float left, float right, float top, float bot
     const float middle = width / 2;
     const auto narrowed = [&](float x) { return middle + (x - middle) * narrow; };
     const bool covers = std::min(right, width) - std::max(left, 0.0f) >= 0.9f * width;
+    // A panel on the right is narrowed whole, towards that side: its texts stay centred in it (towards the middle of the
+    // picture they moved left while the panel still reached the side).
+    if (seen.on_the_right(width)) return covers ? PieceShape{} : PieceShape{narrow, width};
     if (textured) {
         if (covers) return {};
     } else {
