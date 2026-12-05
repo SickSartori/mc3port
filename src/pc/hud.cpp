@@ -263,6 +263,10 @@ bool starts_next_frame(const Reading& r, uint32_t texture, float left, float top
 }
 
 int g_presents_without = 0;  // presents since the last dial was read
+// What the game has not drawn for this many frames is no longer drawn here either: a pause or a menu took it away.
+// A frame or two without them are allowed for (one seen as a drive starts); what was read is forgotten much later
+// (hud_frame_shown), so a frame cut short loses nothing.
+constexpr int kGoneAfter = 3;
 
 }  // namespace
 
@@ -633,7 +637,7 @@ void hud_draw(ImDrawList* list, const HudFonts& fonts) {
     draw_song_title(list, fonts, pic, colour(static_cast<int>(std::clamp(g_hud_colour[0], 0.0f, 1.0f) * 255),
                                              static_cast<int>(std::clamp(g_hud_colour[1], 0.0f, 1.0f) * 255),
                                              static_cast<int>(std::clamp(g_hud_colour[2], 0.0f, 1.0f) * 255)));
-    if (g_players.empty()) return;
+    if (g_players.empty() || g_presents_without >= kGoneAfter) return;
     const float scale_x = pic.window_width / pic.surface_width, scale_y = pic.window_height / pic.surface_height;
     // Where a surface pixel shows: with hud_aspect the game's HUD is narrowed towards the right (renderer_d3d11.cpp).
     const float full_width = pic.surface_width + 2 * pic.surface_left;
@@ -657,7 +661,7 @@ void hud_draw(ImDrawList* list, const HudFonts& fonts) {
     // Each radar's; radar_c and radar_r stay the lower one's, the only one with one player (the special ability's
     // arc and the speedometer's place are measured from it).
     for (const Radar& radar : g_radars) {
-        if (radar.presents_since >= 30) continue;
+        if (radar.presents_since >= kGoneAfter) continue;
         // The radar is the game's, its ring texture drawn again in mc3port's style (hud_mc3port). Over it, here, what
         // that texture cannot do (its palette is not coloured by the game): the N in a disc of the HUD's colour on the
         // tab. No line in that colour round the map: the opponents and checkpoints sit on the band's edge and any line
@@ -678,7 +682,7 @@ void hud_draw(ImDrawList* list, const HudFonts& fonts) {
         list->AddCircleFilled(n, 7 * texel, see_through, 32);
         centred_text(list, fonts.numbers, 9 * texel, n, colour(17, 17, 17, 0.8f), "N");
     }
-    if (g_special.presents_since < 30 && radar_r > 0) {
+    if (g_special.presents_since < kGoneAfter && radar_r > 0) {
         // The special ability's charge, a bar of its own beside the radar (asked for 28 Nov 2026): an arc hugging the
         // radar's right side, filling from the bottom up in the HUD's colour as the car goes, on a dark band, SP above
         // its top, lit when a charge is stored; the stored charges are dashes along it, one each.

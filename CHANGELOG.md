@@ -18,6 +18,8 @@
 
 - **The nitrous no longer shows full after a pause**: the gauge of mc3port's HUD took what was left when the game
   came back for a full one.
+- **mc3port's HUD goes away with the game's** when the pause menu or another screen opens, not half a second (a
+  second at 30 fps) later.
 - **A sound bank that failed to load no longer ends the game** (a crash seen in the garage, at 00407027): the game
   unloaded it as if it had loaded. Its sounds are missing until it loads again. Why loading fails is not known yet:
   the log now says when it does, with XACT's voice counts.
