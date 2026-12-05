@@ -12,6 +12,9 @@
 
 ### Fixed
 
+- **The game no longer quits at start when its hard disk file cannot be opened** (issue 42): when another program
+  holds `Partition0.raw` (cloud sync of the Documents folder, an antivirus) or it is read-only, mc3port waits a moment
+  and then uses an empty one for that session. The log says which Windows error it was.
 - **No halo round what the headlights light** (issue 32): since 0.4.3 the headlights' light spilled past lit pedestrians,
   lamp posts and railings as a soft white halo. It is now enlarged from the game's own size as on the Xbox, with
   almost no blur: smooth on the road above 1x, and kept on what it lights.

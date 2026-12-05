@@ -601,6 +601,51 @@ void attach_archive_mods(FileObject& file) {
     file.archive_mods = std::move(overlay);
 }
 
+// A raw partition (Partition0 holds XAPI's cache database) can be held by another program, for a moment or for good:
+// cloud sync with the data folder in OneDrive, an antivirus; or be read-only. The game quits if it does not open
+// (mc3port issue 42). So: share everything, wait a little, and else use an empty one in the temporary folder, which
+// the game fills in as on a first start.
+HANDLE open_raw_partition(const fs::path& raw, uint32_t partition) {
+    const auto open = [](const fs::path& path) {
+        return CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE,
+                           FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_ALWAYS,
+                           FILE_ATTRIBUTE_NORMAL, nullptr);
+    };
+    // The partitions given up on: the rest of the session stays on the spare, never half on each file.
+    static std::atomic<uint32_t> spared{0};
+    const uint32_t bit = 1u << (partition & 31);
+    const std::string name = raw.filename().string();
+    std::error_code ignored;
+    const fs::path spare = fs::temp_directory_path(ignored) /
+                           ("mc3port-" + std::to_string(GetCurrentProcessId()) + "-" + name);
+    DWORD error = ERROR_SUCCESS;  // the game only gets "access denied", the log says which it was
+    if (!(spared & bit)) {
+        HANDLE handle = open(raw);
+        if (handle != INVALID_HANDLE_VALUE) return handle;
+        error = GetLastError();
+        for (int attempt = 0; attempt < 30 && handle == INVALID_HANDLE_VALUE; ++attempt) {
+            Sleep(100);
+            handle = open(raw);
+        }
+        if (handle != INVALID_HANDLE_VALUE) {
+            log_line("files: %s was busy (Windows error %lu), opened after waiting", name.c_str(), error);
+            return handle;
+        }
+        spared |= bit;
+        log_line("files: cannot open %s (Windows error %lu): using an empty one in the temporary folder",
+                 name.c_str(), error);
+    } else {
+        log_line("files: %s: the one in the temporary folder again", name.c_str());
+    }
+    const HANDLE handle = open(spare);
+    if (handle == INVALID_HANDLE_VALUE) {
+        if (error == ERROR_SUCCESS) error = GetLastError();
+        log_line("files: no spare %s either (Windows error %lu)", name.c_str(), GetLastError());
+        SetLastError(error);
+    }
+    return handle;
+}
+
 NTSTATUS open_host(const Location& location, uint32_t access, uint32_t disposition, uint32_t options, FileObject& file,
                    uint32_t* information) {
     file.host_path = host_path_of(location);
@@ -608,8 +653,7 @@ NTSTATUS open_host(const Location& location, uint32_t access, uint32_t dispositi
         // Raw sector access to a partition (Partition0 is the whole disk: XAPI keeps its cache partition
         // database there). Backed by a sparse file; never-written sectors read as zeros.
         const fs::path raw = g_host_root / ("Partition" + std::to_string(location.partition) + ".raw");
-        file.host = CreateFileW(raw.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                                nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        file.host = open_raw_partition(raw, location.partition);
         if (file.host == INVALID_HANDLE_VALUE) return status_from_win32(GetLastError());
         file.kind = FileObject::Kind::Volume;
         *information = kInfoOpened;
