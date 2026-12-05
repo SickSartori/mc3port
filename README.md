@@ -256,7 +256,7 @@ The quickest choice is the **style**, above the tabs:
 | Controller rumble | how strongly the controllers rumble, 0 to 100% of what the game asks (100%, the default); 0 turns it off |
 | Skip the opening films | the Rockstar logos and the game's intro, straight to the title screen; on by default |
 | Loading screens | how long the game waits before loading, with the screen animating: 2 seconds (off, the default), or 4, 8 or 12; any other number in `mc3port.ini` (`loading_screen_seconds`), never less than 2 |
-| `hud_aspect` (ini only) | in 16:9, the HUD keeps its shape (1, the default) or is stretched as on a widescreen TV (0) |
+| `hud_aspect` (ini only) | in 16:9, the HUD, the map, the menus and the loading screens keep their shape (1, the default) or are stretched as on a widescreen TV (0) |
 
 </details>
 

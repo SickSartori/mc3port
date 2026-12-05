@@ -1,0 +1,130 @@
+#pragma once
+
+// Setting hud_aspect, off the HUD: the map, the pause menu, the garage and the other menus drawn over the 3D scene. MC3
+// draws them with the pixel sizes of 4:3 on a picture shown 16:9, so their letters and icons come out wide. Their flat
+// pieces (the menus are Flash movies, a draw a letter; frames and curves are many untextured pieces) are narrowed
+// towards the middle, each alike, so what lies together stays together. What must keep reaching the screen's sides
+// still does (renderer_game.cpp).
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <unordered_map>
+#include <utility>
+
+namespace xport::pc {
+
+constexpr int kPatternAlike = 24;  // seen: 128 and 60 squares of the map's and the pause menu's checkered backgrounds
+
+// What the last frame's untextured pieces tell of the next one's: how many are of a size (the menus' checkered
+// backgrounds are hundreds of squares alike, their drawn icons and boxes a few of a size), and where drawn lines leave
+// the picture by a side (the map's lower left curve).
+class MenuPieces {
+public:
+    // A menu's textured piece: only that the frame had one.
+    void note() { drawn_ = true; }
+    // An untextured one, of a picture `width` wide whose outer `strip` pixels on each side the narrowing empties.
+    void add(float left, float right, float top, float bottom, float width, float strip) {
+        drawn_ = true;
+        const float wide = right - left, tall = bottom - top;
+        ++now_.sizes[key(quarters(wide), quarters(tall))];
+        // A small piece across a side; not a square of a pattern, which lies anywhere.
+        if (wide >= 2 * strip || tall >= strip || alike(wide, tall) >= kPatternAlike) return;
+        for (int side = 0; side < 2; ++side) {
+            const float x = side ? width : 0.0f;
+            if (left < x - 0.6f && right > x - 0.6f && (side == 0 || left < x + 0.6f)) now_.bands[side].take(top, bottom);
+        }
+    }
+    // A frame shown. One without a menu piece (the picture shown again) keeps what was known.
+    void next_frame() {
+        if (!drawn_) {
+            if (since_ < 1000) ++since_;
+            return;
+        }
+        std::swap(now_, last_);
+        now_ = {};
+        drawn_ = false, since_ = 0;
+    }
+    // Whether a menu was on the picture just before. Its first frame tells nothing yet, and is left as drawn: narrowed
+    // blind, its background's squares and the curve by the side moved for a frame (as the map opens).
+    bool known() const { return since_ <= 2; }
+    // How many of the last frame's were this size, a quarter of a pixel either way: the squares of a pattern differ by
+    // no more, and the pause menu's drawn curve has pieces half a pixel off its header's squares.
+    int alike(float width, float height) const {
+        int count = 0;
+        for (long dx = -1; dx <= 1; ++dx) {
+            for (long dy = -1; dy <= 1; ++dy) {
+                const auto found = last_.sizes.find(key(quarters(width) + dx, quarters(height) + dy));
+                if (found != last_.sizes.end()) count += found->second;
+            }
+        }
+        return count;
+    }
+    // Whether a line left the picture by that side about this high (side 0: left, 1: right).
+    bool by_a_line(int side, float top, float bottom) const {
+        const Band& band = last_.bands[side];
+        return band.top <= band.bottom && top >= band.top - 20 && bottom <= band.bottom + 20;
+    }
+
+private:
+    struct Band {
+        float top = 1e9f, bottom = -1e9f;
+        void take(float from, float to) { top = std::min(top, from), bottom = std::max(bottom, to); }
+    };
+    struct Frame {
+        std::unordered_map<uint64_t, int> sizes;
+        Band bands[2];
+    };
+    static long quarters(float size) { return std::lround(size * 4); }
+    static uint64_t key(long width, long height) {
+        return static_cast<uint64_t>(static_cast<uint32_t>(width)) << 32 | static_cast<uint32_t>(height);
+    }
+    Frame now_, last_;
+    bool drawn_ = false;
+    int since_ = 1000;  // frames shown since the one last_ is of
+};
+
+// A piece's x on screen: anchor + (x - anchor) * factor. A factor of 1 keeps it as drawn.
+struct PieceShape {
+    float factor = 1, anchor = 0;
+};
+
+// How a piece of a picture `width` wide is narrowed by `narrow` towards the middle. Every piece is narrowed alike, so
+// the lines, curves and boxes drawn from several pieces stay joined (narrowing some and not their neighbours tore the
+// corners of the garage's and the pause menu's frames). Kept: what covers the picture; and of the untextured pieces
+// (`seen`: what the last frame tells), the checkered patterns (moved in, they left the sides bare), and by a side where
+// a line leaves the picture, what lies there and the line that meets it (the map's bottom line and the curve at its
+// end). A long piece that ends at a side, or an untextured one that runs well past it, still does: the side stays and
+// its other end goes where the narrowing takes it (the pause menu's panel, the loading screen's picture). A menu's
+// first frame is left as drawn.
+inline PieceShape menu_piece_shape(float left, float right, float top, float bottom, float width, float narrow,
+                                   bool textured, const MenuPieces& seen) {
+    if (!seen.known() || (left <= 0.6f && right >= width - 0.6f)) return {};
+    const float middle = width / 2;
+    const auto narrowed = [&](float x) { return middle + (x - middle) * narrow; };
+    const bool covers = std::min(right, width) - std::max(left, 0.0f) >= 0.9f * width;
+    if (textured) {
+        if (covers) return {};
+    } else {
+        if (seen.alike(right - left, bottom - top) >= kPatternAlike) return {};
+        const float strip = width * (1 - narrow) / 2;
+        if (left < strip && (right <= strip || covers) && seen.by_a_line(0, top, bottom)) return {};
+        if (right > width - strip && (left >= width - strip || covers) && seen.by_a_line(1, top, bottom)) return {};
+    }
+    // Stretched to a side: long pieces that end there (the loading screen's pictures stop up to 7 pixels short, each in
+    // its own place), and flat colour running past it, which hides what lies outside a frame (the black beside the garage's and the loading
+    // screen's). A short piece, a letter or an icon, would be pulled out of shape, and a sliver of flat colour barely
+    // on the picture would fill the strip.
+    constexpr float kSliver = 10;
+    const float reach = textured ? 12.0f : 6.0f;  // how short of a side a long piece may end and still be one that reaches it
+    if (left > 0 && left < width && ((right >= width - reach && width - left >= width / 4) ||
+                                     (!textured && right > width + 1 && width - left >= kSliver))) {
+        return {(width - narrowed(left)) / (width - left), width};
+    }
+    if (right > 0 && right < width && ((left <= reach && right >= width / 4) || (!textured && left < -1 && right >= kSliver))) {
+        return {narrowed(right) / right, 0};
+    }
+    return {narrow, middle};
+}
+
+}  // namespace xport::pc

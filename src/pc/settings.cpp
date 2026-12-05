@@ -29,7 +29,7 @@ const Setting kSettings[] = {
     {"vsync", 0, "Wait for the screen before showing a frame: 1 = the picture never tears (on a slow PC the game may drop to 30 fps), 0 = more frames per second."},
     {"widescreen", 1, "Picture shape: 1 = 16:9, the game's own widescreen mode (wider view, no black bars); 0 = 4:3 like a classic TV; 2 = your screen's shape when it is wider than 16:9 (21:9, 32:9: the view widens to the sides, films and loading screens stay 16:9)."},
     {"field_of_view", 100, "Field of view, in percent of the game's own: 100 = like the Xbox, more = wider (75 to 130 in the launcher)."},
-    {"hud_aspect", 1, "In 16:9, keep the HUD's round shapes round (radar, dials): 1 = yes, 0 = stretched as on the Xbox."},
+    {"hud_aspect", 1, "In 16:9, keep the HUD's round shapes round (radar, dials) and the letters of the map, the menus and the loading screens their shape: 1 = yes, 0 = stretched as on the Xbox."},
     {"sharp_2d", 1, "The HUD's pictures (radar map, icons, letters) and the cars' stickers enlarged with their edges kept: 1 = sharper at high resolutions, 0 = as the game's."},
     {"sharp_textures", 0, "The textures of the 3D scene (roads, buildings, cars) enlarged two times with their edges kept, as sharp_2d does for the HUD: 1 = sharper from close, 0 = as the game's. Needs more graphics memory; they sharpen a few seconds after a place loads."},
     {"hud_style", 1, "HUD: 0 = the game's, 1 = mc3port's (a new HUD, sharp at any resolution), 2 = the game's with its pictures redrawn sharp (the folder hud_redrawn)."},

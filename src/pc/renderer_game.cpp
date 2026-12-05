@@ -13,6 +13,7 @@
 #include "pc/hud.h"
 #include "pc/input_hle.h"
 #include "pc/log.h"
+#include "pc/menu_shape.h"
 #include "pc/physical_memory.h"
 #include "pc/renderer_d3d11.h"
 #include "pc/settings.h"
@@ -38,6 +39,7 @@ ULONGLONG g_radar_seen[2]{};
 // narrowed as its pieces (issue 36: "Tourname  nt"); counted in ms, that was more frames the higher the frame rate.
 unsigned g_frame = 0, g_radar_frame[2]{~0u / 2, ~0u / 2};
 bool radar_shown(size_t i) { return g_frame - g_radar_frame[i] <= 1; }
+MenuPieces g_menu_pieces;  // what the menus drawn over the scene showed last (menu_shape.h)
 // The game's song title a little smaller than the game drew it, alike across and down (asked 3 Dec 2026).
 constexpr float kTitleSize = 0.9f;
 std::unordered_map<uint32_t, ULONGLONG> g_title_pages;  // font pages of the song's title, by address: last used then
@@ -110,8 +112,9 @@ constexpr float kGlowSoften = 2.0f;  // in the glow surface's own pixels (half t
 constexpr float kHeadlightSoften = 0.5f;
 
 // Setting hud_aspect: the narrowing for a draw from `left` to `right` and `top` to `bottom`; none when it is not HUD.
+// `menu`: the draw itself, when it may be a menu's piece (not a side arc's, measured by its track).
 RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, float right, float top, float bottom,
-                                   uint32_t texture) {
+                                   uint32_t texture, const DrawState* menu = nullptr) {
     RendererNarrowing n;
     const ShownPicture picture = renderer_shown_picture();
     if (!hud_aspect() || left > right || !picture.width || !picture.height) return n;
@@ -221,6 +224,19 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
         n.factor = song_title ? fit : narrow;
         if (fit < 1) n.factor_y = fit, n.anchor_y = 0.78f * height;  // the title's middle (y 355 to 395)
     }
+    // Off the HUD (no radar and no dials: the map, the pause menu, the garage), the menus keep their shape too, narrowed
+    // towards the middle (menu_shape.h). In 16:9 only: wider pictures were not tried.
+    if (menu && over_shown_scene && !radar_up && hud_boxes().empty() && !song_title && narrow < 0.99f && narrow > 0.8f) {
+        if (texture) {
+            g_menu_pieces.note();
+        } else {
+            g_menu_pieces.add(menu->screen_left, menu->screen_right, menu->screen_top, menu->screen_bottom, width,
+                              width * (1 - narrow) / 2);
+        }
+        const PieceShape shape = menu_piece_shape(menu->screen_left, menu->screen_right, menu->screen_top,
+                                                  menu->screen_bottom, width, narrow, texture != 0, g_menu_pieces);
+        if (shape.factor != 1) n.factor = shape.factor, n.anchor = shape.anchor;
+    }
     if (g_debug_hud < 0) {
         char value[16] = {};
         g_debug_hud = GetEnvironmentVariableA("MC3_DEBUG_HUD", value, sizeof(value)) ? std::atoi(value) : 0;
@@ -276,7 +292,7 @@ RendererNarrowing renderer_game_narrowing(const SurfaceState& surface, const Dra
     const bool small_arcs = hud_redrawn();
     const ShownPicture picture = renderer_shown_picture();
     if (!texture || left > right || !picture.width || !picture.height || !renderer_over_shown_scene(surface)) {
-        return aspect_narrowing(surface, left, right, top, bottom, texture);
+        return aspect_narrowing(surface, left, right, top, bottom, texture, &state);
     }
     const float width = static_cast<float>(picture.width), height = static_cast<float>(picture.height);
     const ULONGLONG now = GetTickCount64();
@@ -293,7 +309,7 @@ RendererNarrowing renderer_game_narrowing(const SurfaceState& surface, const Dra
     // 50 to the sides: the nitrous's fill reaches 45 past its track (618..698 beside 609..653).
     const bool piece = found != std::end(g_side_arcs) && now - found->seen < 1000 && left >= found->left - 50 &&
                        right <= found->right + 50 && top >= found->top - 2 && bottom <= found->bottom + 2;
-    if (!piece) return aspect_narrowing(surface, left, right, top, bottom, texture);
+    if (!piece) return aspect_narrowing(surface, left, right, top, bottom, texture, &state);
     const SideArc& side = *found;
     // The pieces are narrowed as their track is, with any HUD: the special ability's short fills at its track's foot are
     // inside the radar's box, and were narrowed towards the left apart from the curve they fill (seen with the game's
@@ -379,6 +395,10 @@ void renderer_game_draw(const SurfaceState& surface, const DrawState& state, flo
     }
 }
 
-void renderer_game_frame_shown() { ++g_frame, hud_frame_shown(); }
+void renderer_game_frame_shown() {
+    ++g_frame;
+    g_menu_pieces.next_frame();
+    hud_frame_shown();
+}
 
 }  // namespace xport::pc
