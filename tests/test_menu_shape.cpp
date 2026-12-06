@@ -11,6 +11,7 @@ using namespace xport::pc;
 int main() {
     const float width = 720, narrow = 720.0f / 480.0f / (16.0f / 9.0f);  // 0.844: side strips of 56 pixels
     const float strip = width * (1 - narrow) / 2;
+    const float spread = narrow * kSpread;  // what is not a panel on the right: 640 laid over the 720 (menu_shape.h)
     MenuPieces blank;  // a menu on the picture, that showed nothing to keep
     blank.note(100, 200, width);
     blank.next_frame();
@@ -19,7 +20,7 @@ int main() {
         return menu_piece_shape(left, right, 100, 110, width, narrow, textured, seen);
     };
     const auto shown = [&](const PieceShape& s, float x) { return s.anchor + (x - s.anchor) * s.factor; };
-    const auto moved = [&](float x) { return width / 2 + (x - width / 2) * narrow; };
+    const auto moved = [&](float x) { return width / 2 + (x - width / 2) * spread; };
     const auto near_to = [](float a, float b) { return std::fabs(a - b) < 0.01f; };
     const auto kept = [&](float left, float right, bool textured) {
         return shape(left, right, textured, nothing).factor == 1;
@@ -27,7 +28,7 @@ int main() {
     // Narrowed towards the middle, as all that lies away from the sides.
     const auto narrowed = [&](float left, float right, bool textured) {
         const PieceShape s = shape(left, right, textured, nothing);
-        return s.factor == narrow && s.anchor == width / 2;
+        return s.factor == spread && s.anchor == width / 2;
     };
 
     CHECK(narrowed(58, 182, true));   // letters of the title
@@ -76,7 +77,7 @@ int main() {
     const PieceShape first = shape(81.4f, 398.5f, true, nothing), second = shape(397.9f, 715.1f, true, nothing);
     CHECK(near_to(shown(first, 81.4f), moved(81.4f)));
     CHECK(near_to(shown(second, 397.9f), moved(397.9f)));
-    CHECK(shown(second, 715.1f) > 715);
+    CHECK(shown(second, 715.1f) > 714);  // within the overscan, as before the extra narrowing
 
     // Another of those pictures ends 7 pixels short.
     const PieceShape other = shape(396.9f, 712.7f, true, nothing);
@@ -117,7 +118,7 @@ int main() {
     CHECK(panel.on_the_right(width));
     for (float left : {299.9f, 380.0f, 705.5f}) {
         const PieceShape s = menu_piece_shape(left, left + 15, 100, 113.5f, width, narrow, false, panel);
-        CHECK(s.factor == narrow && s.anchor == width);
+        CHECK(s.factor == narrow && s.anchor == width);  // the pause family keeps the 16:9 narrowing: it is exact
     }
     CHECK(menu_piece_shape(0, 720, 0, 480, width, narrow, true, panel).factor == 1);
     // A tournament's standings start further left (issue 45): about 218 in a player's picture, where only that left
@@ -162,8 +163,14 @@ int main() {
     CHECK(sizes.alike(15.8f, 13.6f) == 1);
     CHECK(menu_piece_shape(300, 315, 100, 113.5f, width, narrow, false, sizes).factor == 1);  // a square stays
 
+    // 4:3 and 16:9 shapes: a letter 20 pixels wide of a 720-wide picture is 20 / 720 * 4/3 of the screen's height in 4:3;
+    // in 16:9 narrowed by `narrow` it is 1.125 of that, and the menus that are not the pause family come back to 1.
+    const float letter_43 = 4.0f / 3.0f, letter_169 = 16.0f / 9.0f;
+    CHECK(near_to(letter_169 * narrow / letter_43, 1.125f));
+    CHECK(near_to(letter_169 * spread / letter_43, 1.0f));
+
     // On a 21:9 picture the pieces are chosen as in 16:9, and those that move go as much further as the screen is wider.
-    const float beyond = 16.0f / 9.0f / (21.0f / 9.0f), to = narrow * beyond;
+    const float beyond = 16.0f / 9.0f / (21.0f / 9.0f), to = spread * beyond, panel_to = narrow * beyond;
     const auto far = [&](float left, float right, float top, float bottom, const MenuPieces& seen) {
         return menu_piece_shape(left, right, top, bottom, width, narrow, false, seen, beyond);
     };
@@ -175,7 +182,7 @@ int main() {
     CHECK(near_to(shown(side, 299.9f), width / 2 + (299.9f - width / 2) * to));
     CHECK(near_to(shown(side, width), width));
     const PieceShape right_panel = far(380, 395, 100, 113.5f, panel);
-    CHECK(right_panel.factor == to && right_panel.anchor == width);
+    CHECK(right_panel.factor == panel_to && right_panel.anchor == width);
 
     // A menu's first frame on that picture: narrowed as it goes, a panel on the right towards its side.
     MenuPieces first_map, first_panel;
@@ -185,7 +192,7 @@ int main() {
     CHECK(menu_piece_shape(0, 720, 0, 480, width, narrow, true, first_map, beyond).factor == 1);  // a background stays
     first_panel.add(299.9f, 1248.9f, 139.6f, 238.2f, width, strip);  // its first piece tells what it is
     const PieceShape panel_first = menu_piece_shape(380, 395, 100, 113.5f, width, narrow, false, first_panel, beyond);
-    CHECK(panel_first.factor == to && panel_first.anchor == width);
+    CHECK(panel_first.factor == panel_to && panel_first.anchor == width);
     CHECK(menu_piece_shape(380, 395, 100, 113.5f, width, narrow, false, first_panel).factor == 1);  // in 16:9: as drawn
     return test_result();
 }
