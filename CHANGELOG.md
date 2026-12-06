@@ -4,6 +4,10 @@
 
 ### Changed
 
+- **The window remembers where it was and how big**, and whether it was maximized: at the next start it opens there
+  (settings `window_left`, `window_top`, `window_width`, `window_height`, `window_maximized`). If that place is on a
+  monitor no longer connected, it opens centred as before; if it is larger than the monitor's usable area, it is
+  made to fit. If a monitor is unplugged or its resolution lowered while playing, the window comes back into view.
 - **Full screen without a border, better kept**: F11 and Alt+Enter now remember the mode for the next start (they did
   not; only the launcher did). Started in full screen, the framed window no longer shows for an instant first. In
   full screen the mouse pointer hides after two seconds without moving and comes back with the mouse. If the
