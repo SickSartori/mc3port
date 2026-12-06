@@ -257,6 +257,7 @@ The quickest choice is the **style**, above the tabs:
 | Skip the opening films | the Rockstar logos and the game's intro, straight to the title screen; on by default |
 | Loading screens | how long the game waits before loading, with the screen animating: 2 seconds (off, the default), or 4, 8 or 12; any other number in `mc3port.ini` (`loading_screen_seconds`), never less than 2 |
 | `hud_aspect` (ini only) | in 16:9 and wider, the HUD, the map, the menus and the loading screens keep their shape (1, the default) or are stretched as on a widescreen TV (0) |
+| `film_fill` (ini only) | in 16:9 and wider, the films (cutscenes, tutorials, rewards) are enlarged to fill the picture's width, a little of their top and bottom cut (1, the default), or keep the black bars at their sides as on the Xbox (0) |
 
 </details>
 

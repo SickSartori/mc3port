@@ -291,6 +291,38 @@ constexpr float kSideArcScale = 0.7f;
 // gear's dial and the special ability's inside the radar's ring (asked on 5 Dec 2026).
 constexpr float kSideArcRaise = 12.0f / 480;
 
+// Setting film_fill. The game's films (cutscenes, tutorials, rewards) are Bink pictures of 640 by 480, one texture
+// (linear X8R8G8B8, 640x480, a new one for each film) on a quad from 40 to 680 across the 720-pixel frame, whatever the
+// shape it is shown in: 25 of the 690 pixels the window shows (the outer 1/48 of each side is cut, renderer_d3d11.cpp)
+// stay black down each side, a bar of 3.6% of the screen's width at 16:9 (the quad's corners, read from the vertex
+// stage's output on 6 Dec 2026). The story films' and the tutorials' own pictures reach their sides (every 24th frame
+// of the 106 films on the European disc looked at with ffmpeg's cropdetect). The picture is enlarged from its middle, alike across and down so it keeps the shape the game shows it in, until it
+// fills the window's width: the top and bottom lose 3.5% each more than the window cut already. Not in 4:3, where the
+// picture is the Xbox's shape and 640 of 720 is what a television showed.
+bool film_texture(const TextureStage& stage) {
+    return stage.enabled && texture_is_linear(stage.descriptor) && (stage.descriptor.format >> 8 & 0xFF) == 0x1E &&
+           stage.descriptor.rect == (640u << 16 | 480u);
+}
+
+RendererNarrowing film_narrowing(const DrawState& state) {
+    RendererNarrowing n;
+    static const bool fill = setting_at_start("film_fill") != 0 && setting_at_start("widescreen") != 0;
+    if (!fill || !film_texture(state.textures[0])) return n;
+    const ShownPicture picture = renderer_shown_picture();
+    if (!picture.width || !picture.height) return n;
+    const float zoom = picture.surface_width / 640.0f;
+    if (zoom <= 1.001f) return n;
+    n.factor = n.factor_y = zoom;
+    n.anchor = picture.surface_left + picture.surface_width / 2;
+    n.anchor_y = picture.surface_top + picture.surface_height / 2;
+    static uint32_t logged = 0;  // a film's frames come through one texture
+    if (state.textures[0].descriptor.address != logged) {
+        logged = state.textures[0].descriptor.address;
+        log_line("renderer: film at %08X enlarged %.3f times to fill the picture's width (film_fill)", logged, zoom);
+    }
+    return n;
+}
+
 }  // namespace
 
 // The narrowing for something from `left` to `right` and `top` to `bottom` (pixels) on `surface`; none when it is
@@ -298,6 +330,7 @@ constexpr float kSideArcRaise = 12.0f / 480;
 RendererNarrowing renderer_game_narrowing(const SurfaceState& surface, const DrawState& state) {
     const float left = state.screen_left, right = state.screen_right, top = state.screen_top, bottom = state.screen_bottom;
     const uint32_t texture = state.textures[0].enabled ? state.textures[0].descriptor.address : 0;
+    if (const RendererNarrowing film = film_narrowing(state); film.factor != 1) return film;
     // The headlights' light is counted in shells, a step of light each (issue 31): drawn at the internal resolution
     // their edges are sharp rings on the road. Blurred here, just before the pass that adds the count to the frame
     // (the same test as in renderer_game_draw, which then forgets the surface): this hook runs before the draw's

@@ -25,6 +25,11 @@
   and icons are no longer a fifth too wide, nor are the replay's controls. The pause and replay menus, their
   confirmation boxes and a tournament's standings keep to the right side, a little narrower. With `hud_aspect = 0`
   they stay as before.
+- **The films fill the picture's width in 16:9**: the game draws its films (cutscenes, tutorials and rewards, all 4:3
+  pictures) 640 pixels wide on a frame of 720, which left a black bar down each side. They are now enlarged, the shape
+  the game gives them kept, until they reach the sides; a little of their top and bottom is cut. The black bands of the
+  few films that have their own (the intro's, the last tournament's) stay. On a screen wider than 16:9 the films stay
+  16:9, with bars at the sides of the screen as before. `film_fill = 0` in `mc3port.ini` brings back the bars.
 - **The game's legal screen again, with the port's credit** (issue 40): its scrolling notices, its squares and the fade
   to black, as on the Xbox. mc3port draws it again from the pieces on your disc (its letters, its squares, its
   pictures), with one more paragraph at the end of the scroll, "Unofficial PC port by SickSartori." in the game's
