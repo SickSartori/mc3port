@@ -5,6 +5,9 @@
 // pieces (the menus are Flash movies, a draw a letter; frames and curves are many untextured pieces) are narrowed
 // towards the middle, each alike, so what lies together stays together. What must keep reaching the screen's sides
 // still does (renderer_game.cpp).
+// Exact for the pause menu's family (pause, options, confirmations). The map, the garage, the loading and legal
+// screens are spread from 640 pixels over the picture's 720 instead, and stay 1.125 wider than in 4:3: their pieces
+// reach the renderer in screen pixels, and no sign in a draw has been found yet that tells the two apart.
 
 #include <algorithm>
 #include <cmath>
@@ -57,6 +60,8 @@ public:
     // confirmation box to 179, a tournament's standings start about 218 (issue 45); the map, the garage and the loading
     // screens start left of 100.
     bool on_the_right(float width) const { return last_.off_right && last_.leftmost >= width / 5; }
+    // The same, of what this frame has drawn so far: a menu's first frame has no last one to tell by.
+    bool on_the_right_so_far(float width) const { return now_.off_right && now_.leftmost >= width / 5; }
     // How many of the last frame's were this size, a quarter of a pixel either way: the squares of a pattern differ by
     // no more, and the pause menu's drawn curve has pieces half a pixel off its header's squares.
     int alike(float width, float height) const {
@@ -113,16 +118,26 @@ struct PieceShape {
 // a line leaves the picture, what lies there and the line that meets it (the map's bottom line and the curve at its
 // end). A long piece that ends at a side, or an untextured one that runs well past it, still does: the side stays and
 // its other end goes where the narrowing takes it (the pause menu's panel, the loading screen's picture). A menu's
-// first frame is left as drawn.
+// first frame is left as drawn (in 16:9).
+// On a picture wider than 16:9, `narrow` is still 16:9's and `wider` (below 1) what the screen adds to it: the pieces
+// are chosen as in 16:9, and those that move are narrowed by both. Chosen by the wider strips, the legend's icons and
+// the L and R boxes of the map stayed at the side while their texts moved.
 inline PieceShape menu_piece_shape(float left, float right, float top, float bottom, float width, float narrow,
-                                   bool textured, const MenuPieces& seen) {
-    if (!seen.known() || (left <= 0.6f && right >= width - 0.6f)) return {};
-    const float middle = width / 2;
-    const auto narrowed = [&](float x) { return middle + (x - middle) * narrow; };
+                                   bool textured, const MenuPieces& seen, float wider = 1) {
+    if (left <= 0.6f && right >= width - 0.6f) return {};
+    const float middle = width / 2, to = narrow * wider;
+    const auto narrowed = [&](float x) { return middle + (x - middle) * to; };
     const bool covers = std::min(right, width) - std::max(left, 0.0f) >= 0.9f * width;
+    if (!seen.known()) {
+        // A menu's first frame is left as drawn in 16:9, a little wide. On a wider picture it would be half as wide again
+        // for a frame: a panel on the right, told by its own pieces (drawn first) as the frame goes, is narrowed towards
+        // that side, anything else towards the middle; backgrounds stay.
+        if (wider >= 1 || covers) return {};
+        return {to, seen.on_the_right_so_far(width) ? width : middle};
+    }
     // A panel on the right is narrowed whole, towards that side: its texts stay centred in it (towards the middle of the
     // picture they moved left while the panel still reached the side).
-    if (seen.on_the_right(width)) return covers ? PieceShape{} : PieceShape{narrow, width};
+    if (seen.on_the_right(width)) return covers ? PieceShape{} : PieceShape{to, width};
     if (textured) {
         if (covers) return {};
     } else {
@@ -144,7 +159,7 @@ inline PieceShape menu_piece_shape(float left, float right, float top, float bot
     if (right > 0 && right < width && ((left <= reach && right >= width / 4) || (!textured && left < -1 && right >= kSliver))) {
         return {narrowed(right) / right, 0};
     }
-    return {narrow, middle};
+    return {to, middle};
 }
 
 }  // namespace xport::pc

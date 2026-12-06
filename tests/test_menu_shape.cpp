@@ -161,5 +161,31 @@ int main() {
     CHECK(sizes.alike(14.4f, 14.2f) == 1);
     CHECK(sizes.alike(15.8f, 13.6f) == 1);
     CHECK(menu_piece_shape(300, 315, 100, 113.5f, width, narrow, false, sizes).factor == 1);  // a square stays
+
+    // On a 21:9 picture the pieces are chosen as in 16:9, and those that move go as much further as the screen is wider.
+    const float beyond = 16.0f / 9.0f / (21.0f / 9.0f), to = narrow * beyond;
+    const auto far = [&](float left, float right, float top, float bottom, const MenuPieces& seen) {
+        return menu_piece_shape(left, right, top, bottom, width, narrow, false, seen, beyond);
+    };
+    CHECK(far(60, 75, 395, 410, map).factor == to && far(60, 75, 395, 410, map).anchor == width / 2);
+    CHECK(far(23.5f, 30, 406, 410, map).factor == 1);      // by the line: stays, as in 16:9
+    CHECK(far(80, 95, 406, 410, map).factor == to);        // in 21:9's strip, not in 16:9's: moves
+    CHECK(far(0, 720, 0, 480, nothing).factor == 1);
+    const PieceShape side = far(299.9f, 744, 100, 110, nothing);  // still runs off the side
+    CHECK(near_to(shown(side, 299.9f), width / 2 + (299.9f - width / 2) * to));
+    CHECK(near_to(shown(side, width), width));
+    const PieceShape right_panel = far(380, 395, 100, 113.5f, panel);
+    CHECK(right_panel.factor == to && right_panel.anchor == width);
+
+    // A menu's first frame on that picture: narrowed as it goes, a panel on the right towards its side.
+    MenuPieces first_map, first_panel;
+    first_map.add(60, 75, 100, 113.5f, width, strip);
+    const PieceShape blind = menu_piece_shape(60, 75, 100, 113.5f, width, narrow, false, first_map, beyond);
+    CHECK(blind.factor == to && blind.anchor == width / 2);
+    CHECK(menu_piece_shape(0, 720, 0, 480, width, narrow, true, first_map, beyond).factor == 1);  // a background stays
+    first_panel.add(299.9f, 1248.9f, 139.6f, 238.2f, width, strip);  // its first piece tells what it is
+    const PieceShape panel_first = menu_piece_shape(380, 395, 100, 113.5f, width, narrow, false, first_panel, beyond);
+    CHECK(panel_first.factor == to && panel_first.anchor == width);
+    CHECK(menu_piece_shape(380, 395, 100, 113.5f, width, narrow, false, first_panel).factor == 1);  // in 16:9: as drawn
     return test_result();
 }

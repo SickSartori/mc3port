@@ -4698,10 +4698,12 @@ void Launcher::draw_legal_screen(const std::shared_ptr<const LegalPage>& page) {
     const ShownPicture shown = renderer_shown_picture();
     if (shown.surface_width <= 0 || shown.surface_height <= 0 || shown.window_width <= 0) return;
     if (page != legal_drawn_) upload_legal(page);
-    // The squares fill the frame's width; the rest is laid about its middle, 32/27 wider in any shape but 16:9 (4:3,
-    // 21:9), as the game's movie does it.
+    // The squares fill the frame's width; the rest is laid about its middle, as the game's movie shows: narrowed with
+    // setting hud_aspect in 16:9 and wider (this screen has no 3D scene, so it is shown 16:9 at most), else 32/27 wider
+    // (4:3, or hud_aspect off).
     const float frame_width = static_cast<float>(shown.width);
-    const float across = frame_width / 720 * (std::fabs(renderer_aspect() - 16.0f / 9.0f) < 0.01f ? 1.0f : 32.0f / 27.0f);
+    const bool narrowed = hud_aspect_on() && renderer_aspect() > 16.0f / 9.0f - 0.01f;
+    const float across = frame_width / 720 * (narrowed ? 1.0f : 32.0f / 27.0f);
     const auto window = [&](float x, float y) {  // x in the frame's width, y in 480ths
         return ImVec2(shown.window_left + (x - shown.surface_left) * shown.window_width / shown.surface_width,
                       shown.window_top + (y * shown.height / 480 - shown.surface_top) * shown.window_height / shown.surface_height);

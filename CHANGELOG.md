@@ -27,6 +27,12 @@
 
 ### Fixed
 
+- **On screens wider than 16:9 the menus, the race's texts and the loading screens keep the shape they have in
+  16:9** (21:9 setting): their letters and icons were as much wider as the screen. The map and the garage are laid
+  as in 16:9 in the middle of the picture, the pause and options menus stay at the right side, the race's prompts,
+  time and place come in towards the middle, and the loading and legal screens, shown 16:9 with bars at the sides,
+  are narrowed as there. The radar and the dials stay at the sides. With `hud_aspect = 0` all stay as before; in
+  16:9 the legal screen with the port's credit now keeps the game's width then, as the game's own does.
 - **The map opens with its texts and buttons whole** in 16:9 (issue 36 again). With the game's own dials, the words
   low on the right and the OK button stayed narrowed for 30 frames (a second at 30 fps). With any HUD, those on the
   left were split for more frames the higher the frame rate. Both now end a frame or two after the map opens.

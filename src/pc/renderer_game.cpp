@@ -143,6 +143,10 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     bottom = std::min(bottom, static_cast<float>(surface.clip_y + surface.clip_height));
     if (left > right || top > bottom) return n;
     const float narrow = width / height / renderer_aspect();
+    // By the shape the frames are shown at (a screen with no 3D scene is shown 16:9 at most), and how much of a
+    // narrowing a screen wider than 16:9 adds to 16:9's: 1 up to 16:9.
+    const float shown = picture.window_height > 0 ? picture.window_width / picture.window_height : renderer_aspect();
+    const float wider = shown > 1.79f ? 16.0f / 9.0f / shown : 1.0f;
     const bool over_shown_scene = renderer_over_shown_scene(surface);
     // The song's title and artist, shown on a song change between the radar and the dials (y 355 to 395 of 480), letter
     // by letter: with the game's HUD the game writes them (hle_patches.cpp), told apart here from the radar's and the
@@ -217,25 +221,43 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
                 room = std::min(room, width - (width - box.left) * hud_narrow - width / 2);
         room -= 0.01f * width;  // a small gap
         fit = kTitleSize;
-        if (half * fit > room && room > 0) fit = std::max(0.75f, room / half);
+        if (half * wider * fit > room && room > 0) fit = std::max(0.75f, room / (half * wider));
     }
     if (over_shown_scene && (narrow < 0.99f && (radar || dial) || fit < 1)) {
         n.anchor = radar ? 0 : dial ? width : width / 2;
-        n.factor = song_title ? fit : narrow;
+        n.factor = song_title ? fit * wider : narrow;
         if (fit < 1) n.factor_y = fit, n.anchor_y = 0.78f * height;  // the title's middle (y 355 to 395)
     }
     // Off the HUD (no radar and no dials: the map, the pause menu, the garage), the menus keep their shape too, narrowed
-    // towards the middle (menu_shape.h). In 16:9 only: wider pictures were not tried.
-    if (menu && over_shown_scene && !radar_up && hud_boxes().empty() && !song_title && narrow < 0.99f && narrow > 0.8f) {
+    // towards the middle (menu_shape.h). By the shape the frames are shown at, not renderer_aspect: on a screen wider
+    // than 16:9 (widescreen 2) loading and legal screens have no 3D scene and are shown 16:9, so they are narrowed as
+    // in 16:9. The menus over a scene shown wider than that are laid as in 16:9, in the middle of the picture.
+    const float menu_narrow = width / height / std::min(shown, 16.0f / 9.0f);
+    if (menu && over_shown_scene && !radar_up && hud_boxes().empty() && !song_title && menu_narrow < 0.99f &&
+        menu_narrow > 0.8f) {
         if (texture) {
             g_menu_pieces.note(menu->screen_left, menu->screen_right, width);
         } else {
             g_menu_pieces.add(menu->screen_left, menu->screen_right, menu->screen_top, menu->screen_bottom, width,
-                              width * (1 - narrow) / 2);
+                              width * (1 - menu_narrow) / 2);
         }
-        const PieceShape shape = menu_piece_shape(menu->screen_left, menu->screen_right, menu->screen_top,
-                                                  menu->screen_bottom, width, narrow, texture != 0, g_menu_pieces);
+        const PieceShape shape =
+            menu_piece_shape(menu->screen_left, menu->screen_right, menu->screen_top, menu->screen_bottom, width,
+                             menu_narrow, texture != 0, g_menu_pieces, wider);
         if (shape.factor != 1) n.factor = shape.factor, n.anchor = shape.anchor;
+    }
+    // Over the HUD on a screen wider than 16:9, the race's texts (its prompts, the countdown, the time and the place)
+    // keep the shape they have in 16:9: their pieces, textured and the size of a letter (larger ones near the middle: the
+    // countdown's figures), go towards the middle by what the screen adds, all alike so words stay whole. Not in 16:9, where they are the Xbox's. Not a piece whose
+    // middle is off the picture: what is parked there, out of sight, came in with them. One across the side does come
+    // ("Prepare to Race" ends over it).
+    if (wider < 1 && menu && over_shown_scene && (radar_up || !hud_boxes().empty()) && texture != 0 && !radar && !dial &&
+        !song_title) {
+        const float across = (menu->screen_left + menu->screen_right) / 2;
+        const bool lettered = bottom - top <= 0.15f * height && right - left < width / 4;
+        const bool figure = std::fabs(across - width / 2) < width / 10 && bottom - top <= 0.4f * height &&
+                            right - left < width / 3;
+        if ((lettered || figure) && across > 0 && across < width) n.anchor = width / 2, n.factor = wider;
     }
     if (g_debug_hud < 0) {
         char value[16] = {};
