@@ -52,6 +52,13 @@
 
 ### Fixed
 
+- **A stray word in the GPU's commands no longer stops the game** (issue 47, "GPU generated an error", a stop at
+  0041B77A; reported on Linux with Wine or Proton, and seen once in 18 starts on Windows): the game's Direct3D stops
+  with that error when a software method of a kind it has no code for reaches it, which it never sends itself, so the
+  port's reading of the commands was probably out of step. Such a method is now skipped, and `mc3port.log` says where
+  the GPU was reading and the words around it. This is a safeguard, not a fix: the cause of the stream going out of
+  step is not found yet (not reproduced in 40 test starts, nor with a slowed-down drawing thread), so if the game
+  still misbehaves after one of those log lines, send the log.
 - **On screens wider than 16:9 the menus, the race's texts and the loading screens keep the shape they have in
   16:9** (21:9 setting): their letters and icons were as much wider as the screen. The map and the garage are laid
   as in 16:9 in the middle of the picture, the pause and options menus stay at the right side, the race's prompts,

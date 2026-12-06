@@ -27,6 +27,7 @@
 #include "pc/physical_memory.h"
 #include "pc/profile.h"
 #include "pc/settings.h"
+#include "pc/software_method.h"
 
 namespace xport::pc {
 namespace {
@@ -174,6 +175,7 @@ struct PushBufferState {
     uint32_t decoded = 0;
     uint32_t subroutine_return = 0;
     bool subroutine_active = false;
+    uint32_t at = 0;  // where the word is that the slow path hands to execute_method (for the log of a bad trap)
     uint32_t method = 0;
     uint32_t subchannel = 0;
     uint32_t method_count = 0;
@@ -507,10 +509,80 @@ void log_recent_traps() {
     }
 }
 
+// The command headers the GPU thread decoded last (the slow path of run_push_buffer only: the words of a method's
+// data are not kept), for the log of a software method the game does not know.
+struct ControlWord {
+    uint32_t address, word;
+};
+constexpr uint32_t kControlWords = 32;
+ControlWord g_control_words[kControlWords] = {};
+uint32_t g_control_count = 0;  // GPU thread only, like g_push
+
+void log_push_words(const char* label, uint32_t first, uint32_t count) {
+    for (uint32_t done = 0; done < count; done += 8) {
+        char line[160];
+        int length = snprintf(line, sizeof(line), "nv2a:   %s %08X:", label, first + done * 4);
+        for (uint32_t i = done; i < std::min(count, done + 8); ++i) {
+            const uint8_t* pointer = physical_pointer(first + i * 4);
+            length += pointer ? snprintf(line + length, sizeof(line) - length, " %08X",
+                                         *reinterpret_cast<const uint32_t*>(pointer))
+                              : snprintf(line + length, sizeof(line) - length, " --------");
+        }
+        log_line("%s", line);
+    }
+}
+
+// A NOP whose argument has a kind the game's handler has no code for: Direct3D never sends one, so the stream was read
+// out of step (a stale word of the ring, a header taken for data). The game would answer "GPU generated an error!" and
+// stop at an int3 (issue 47); here the word is skipped, and the log tells where the GPU was. The first two in full.
+void log_unknown_software_method(uint32_t subchannel, uint32_t argument) {
+    static uint32_t skipped = 0;
+    ++skipped;
+    const uint32_t at = g_push.at;
+    if (skipped > 12) {
+        if ((skipped & (skipped - 1)) == 0) log_line("nv2a: %u software methods of an unknown kind skipped so far", skipped);
+        return;
+    }
+    log_line("nv2a: software method NOP(%08X) on subchannel %u at %08X is of kind %u, which the game's handler has no "
+             "code for (it would stop with 'GPU generated an error'): skipped (%u)",
+             argument, subchannel, at, argument & 0x1F, skipped);
+    if (skipped > 2) return;
+    log_line("nv2a:   GPU thread read up to %08X, GET shown to the game %08X, PUT %08X; command in progress: method "
+             "%04X, %u words left",
+             g_push.decoded, g_push.get.load(), reg(kUserDmaPut), g_push.method, g_push.method_count);
+    std::string headers;
+    for (uint32_t i = std::min(g_control_count, kControlWords); i > 0; --i) {
+        const ControlWord& c = g_control_words[(g_control_count - i) % kControlWords];
+        char item[24];
+        snprintf(item, sizeof(item), " %08X:%08X", c.address, c.word);
+        headers += item;
+    }
+    log_line("nv2a:   the last headers (address:word):%s", headers.c_str());
+    log_push_words("before", at - 24 * 4, 24);
+    log_push_words("from  ", at, 9);
+}
+
+// Whether to raise the trap: the game's own table of software methods says it has code for the argument's kind. Read
+// once, from the game's image; a Direct3D library with another table is not judged (as before this check).
+bool software_method_has_code(uint32_t argument) {
+    static const uint32_t* table = []() -> const uint32_t* {
+        const auto* game = reinterpret_cast<const uint32_t*>(static_cast<uintptr_t>(kSoftwareMethodTable));
+        if (software_method_table_is_known(game)) {
+            log_line("nv2a: software methods are checked against the game's table at %08X", kSoftwareMethodTable);
+            return game;
+        }
+        log_line("nv2a: the game's table of software methods (%08X) is not the known one: they are not checked",
+                 kSoftwareMethodTable);
+        return nullptr;
+    }();
+    return !table || software_method_known(argument, table, kSoftwareMethodError);
+}
+
 // NO_OPERATION with an argument is the driver's software method: the GPU stops and interrupts the CPU, whose
 // handler reads the trapped method and data, does the work (callbacks, fences) and acknowledges by clearing the
 // interrupt.
 void trap_software_method(uint32_t subchannel, uint32_t method, uint32_t argument) {
+    if (!software_method_has_code(argument)) return log_unknown_software_method(subchannel, argument);
     TrapRecord& record = g_traps[g_trap_count % 16];
     record = {method, argument, g_push.get.load(), GetTickCount64(), 0};
     ++g_trap_count;
@@ -778,11 +850,13 @@ void run_push_buffer(uint32_t put) {
         get += 4;
 
         if (s.method_count) {
+            s.at = get - 4;
             execute_method(s.subchannel, s.method, word);
             if (!s.non_increasing) s.method += 4;
             --s.method_count;
             continue;
         }
+        g_control_words[g_control_count++ % kControlWords] = {get - 4, word};
         if (g_trace_budget > 0 && g_frames >= g_trace_after_frame && (word & 3)) {
             log_line("nv2a: %08X: control %08X", get - 4, word);
         }
