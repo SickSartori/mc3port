@@ -621,6 +621,9 @@ void prepare_draw_state() {
 // from the first draw), to see what the frames are made of.
 // (Globals, not statics: draw is a template, and each instantiation would get its own window.)
 void update_debug_window() {
+    // Called for every draw: with no window set (MC3_DEBUG_FRAME_AT) and none asked for (F9) it does nothing, without
+    // the clock and the atomic exchange below (3% of the GPU thread's time).
+    if (g_window_start == ~0ull && !g_window_requested.load(std::memory_order_relaxed)) return;
     const ULONGLONG now = GetTickCount64();
     if (!g_window_start) {
         char value[32] = {};

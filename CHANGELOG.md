@@ -34,6 +34,17 @@
   choice in the launcher (Logo) or `port_logo = 1`, after a restart. It is redrawn too: "PC Port" is now a small tag
   under "REMIX", in the same style.
 
+### Improved
+
+- **Enlarging the pictures (setting `sharp_2d`) takes about a third of the time.** In the city a picture the game
+  redraws every few seconds (probably a car's stickers: 256x256, a size that is enlarged four times; not checked) kept
+  the enlarging thread busy almost all the time. The work is now two to three times faster in a test of its own
+  (128x128: 105 to 36 ms, 256x256: 373 to 136 ms), and the thread's busy time in the city fell from hundreds of
+  milliseconds a second to about a hundred. The enlarged pictures are the same but for one level of 255 in some
+  values, where a calculation fell exactly between two. The picture is still enlarged again each time it changes.
+- **The graphics thread no longer reads the clock and does an atomic exchange for every draw** (a check for the debug
+  window that is nearly always off): it was about 3% of its samples before.
+
 ### Fixed
 
 - **On screens wider than 16:9 the menus, the race's texts and the loading screens keep the shape they have in
