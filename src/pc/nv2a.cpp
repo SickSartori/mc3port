@@ -889,6 +889,18 @@ void gpu_thread() {
 // Read by the menus' thread (nv2a_full_screen), changed only by the window thread.
 std::atomic<bool> g_full_screen{false};
 
+// The mouse pointer in full screen: hidden after 2 s without a move or a click, back with the next one. Window thread.
+constexpr UINT_PTR kPointerTimer = 1;
+constexpr ULONGLONG kPointerIdleMs = 2000;
+ULONGLONG g_pointer_moved = 0;
+bool g_pointer_hidden = false;
+
+void show_pointer() {
+    if (!g_pointer_hidden) return;
+    g_pointer_hidden = false;
+    SetCursor(LoadCursorW(nullptr, IDC_ARROW));
+}
+
 void toggle_full_screen(HWND window) {
     const bool full_screen = g_full_screen;
     static WINDOWPLACEMENT placement{sizeof(WINDOWPLACEMENT)};
@@ -898,10 +910,12 @@ void toggle_full_screen(HWND window) {
             !GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY), &monitor)) {
             return;
         }
+        // Back to a normal window, even if this one was not shown yet (at start) or was minimized.
+        if (placement.showCmd != SW_SHOWMAXIMIZED) placement.showCmd = SW_SHOWNORMAL;
         SetWindowLongW(window, GWL_STYLE, WS_POPUP | WS_VISIBLE);
         const RECT& area = monitor.rcMonitor;
         SetWindowPos(window, HWND_TOP, area.left, area.top, area.right - area.left, area.bottom - area.top,
-                     SWP_FRAMECHANGED | SWP_NOOWNERZORDER);
+                     SWP_FRAMECHANGED | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
     } else {
         SetWindowLongW(window, GWL_STYLE, WS_OVERLAPPEDWINDOW | WS_VISIBLE);
         SetWindowPlacement(window, &placement);
@@ -909,6 +923,20 @@ void toggle_full_screen(HWND window) {
                      SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER);
     }
     g_full_screen = !full_screen;
+    show_pointer();
+    // The mode is the player's choice for the next start too, however it was changed (the menu already saves it).
+    if ((setting("fullscreen") != 0) != g_full_screen) setting_save("fullscreen", g_full_screen ? 1.0f : 0.0f);
+}
+
+// The monitor's resolution or arrangement changed while in full screen: cover the window's monitor as it is now.
+void cover_monitor(HWND window) {
+    MONITORINFO monitor{sizeof(MONITORINFO)};
+    RECT now{};
+    if (!GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY), &monitor) || !GetWindowRect(window, &now)) return;
+    const RECT& area = monitor.rcMonitor;
+    if (!EqualRect(&area, &now)) {
+        SetWindowPos(window, HWND_TOP, area.left, area.top, area.right - area.left, area.bottom - area.top, SWP_NOOWNERZORDER);
+    }
 }
 
 std::atomic<WindowHook> g_window_hook{nullptr};  // nv2a_set_window_hook
@@ -923,6 +951,22 @@ LRESULT CALLBACK window_procedure(HWND window, UINT message, WPARAM wparam, LPAR
     if (message == kSetFullScreenMessage) {
         if ((wparam != 0) != g_full_screen) toggle_full_screen(window);
         return 0;
+    }
+    if (message >= WM_MOUSEFIRST && message <= WM_MOUSELAST) {  // before the hook too: the menu takes the mouse
+        g_pointer_moved = GetTickCount64();
+        show_pointer();
+    } else if (message == WM_TIMER && wparam == kPointerTimer) {
+        if (g_full_screen && !g_pointer_hidden && GetForegroundWindow() == window &&
+            GetTickCount64() - g_pointer_moved > kPointerIdleMs) {
+            g_pointer_hidden = true;
+            SetCursor(nullptr);
+        }
+        return 0;
+    } else if (message == WM_SETCURSOR && g_pointer_hidden && LOWORD(lparam) == HTCLIENT) {
+        SetCursor(nullptr);
+        return TRUE;
+    } else if (message == WM_DISPLAYCHANGE && g_full_screen) {
+        cover_monitor(window);
     }
     if (const WindowHook hook = g_window_hook.load()) {
         LRESULT result = 0;
@@ -983,8 +1027,11 @@ void window_thread(HANDLE ready) {
     DwmSetWindowAttribute(g_window, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark));
     const COLORREF black = RGB(0, 0, 0);
     DwmSetWindowAttribute(g_window, DWMWA_CAPTION_COLOR, &black, sizeof(black));
-    ShowWindow(g_window, SW_SHOW);
+    // Straight to full screen when the setting says so, without the framed window showing first.
     if (setting("fullscreen") != 0) toggle_full_screen(g_window);
+    if (!g_full_screen) ShowWindow(g_window, SW_SHOW);
+    g_pointer_moved = GetTickCount64();
+    SetTimer(g_window, kPointerTimer, 500, nullptr);
     SetEvent(ready);
     MSG message;
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {

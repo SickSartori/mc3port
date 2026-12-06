@@ -4,6 +4,11 @@
 
 ### Changed
 
+- **Full screen without a border, better kept**: F11 and Alt+Enter now remember the mode for the next start (they did
+  not; only the launcher did). Started in full screen, the framed window no longer shows for an instant first. In
+  full screen the mouse pointer hides after two seconds without moving and comes back with the mouse. If the
+  resolution or the monitors change while in full screen, the window covers its monitor again. Back to the window, it
+  returns as it was, also if it had been minimized.
 - **Updating from the launcher without the browser**: in a copy installed with the setup, Update downloads the new
   installer, keeps it only if its SHA-256 is the release's and it is signed by the same publisher as the running
   program, and starts it when you press Install. If that cannot be done, your browser downloads it as before. The
