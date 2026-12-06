@@ -37,6 +37,11 @@
   low on the right and the OK button stayed narrowed for 30 frames (a second at 30 fps). With any HUD, those on the
   left were split for more frames the higher the frame rate. Both now end a frame or two after the map opens.
   The same happened as a tournament's standings opened: a few digits showed aside for a moment (issue 45).
+- **Crashes no longer make the music jump and the volume pump**: in a pile-up dozens of effect voices add up to four
+  to six times full scale, and the one limiter on the whole mix took the music down with them, by up to 14 dB,
+  bringing it back over a fifth of a second. The effects now have a limiter of their own, and the songs, the voices'
+  lines and the videos' sound do not go through it: in a scripted race the music goes down by 2 dB at most, briefly.
+  A crash's loudest peaks are a little softer than before, to leave it room.
 - **The nitrous no longer shows full after a pause**: the gauge of mc3port's HUD took what was left when the game
   came back for a full one.
 - **mc3port's HUD goes away with the game's** when the pause menu or another screen opens, not half a second (a

@@ -163,7 +163,26 @@ void test_stream_without_mix_bins() {
     CHECK(near(gains[0][0], 1.0f) && near(gains[0][1], 1.0f));
 }
 
+void test_effects_voices() {
+    Voice xact;  // an engine, an impact: XACT's buffers
+    xact.create_flags = 0x00400000;
+    CHECK(is_effects_voice(xact));
+    Voice positioned;  // 3D, and the mix-in voices they play through
+    positioned.create_flags = 0x00000010;
+    CHECK(is_effects_voice(positioned));
+    positioned.create_flags = 0x00002000;
+    CHECK(is_effects_voice(positioned));
+    Voice bink;  // Bink's sound of a video: a looping buffer with frequency and volume control
+    bink.create_flags = 0x000000A0;
+    CHECK(!is_effects_voice(bink));
+    Voice song;  // the music and the voices' lines
+    song.is_stream = true;
+    song.create_flags = 0x20400000;
+    CHECK(!is_effects_voice(song));
+}
+
 int main() {
+    test_effects_voices();
     test_headroom_defaults();
     test_direct_voice();
     test_through_mix_in();

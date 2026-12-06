@@ -29,6 +29,17 @@ inline int32_t default_headroom(uint32_t create_flags, bool is_stream) {
     return create_flags & (is_stream ? kNoHeadroomStreamFlags : kNoHeadroomBufferFlags) ? 0 : kDefaultHeadroom;
 }
 
+// XACT creates its buffers with this flag (the game's effects: engines, impacts, tyres, wind, traffic).
+constexpr uint32_t kXactBufferFlag = 0x00400000;
+
+// Whether a voice is one of the game's effects, which the effects' limiter looks after (LimitedBuses). The songs and the
+// voices' lines are streams, and Bink's video sound is a plain looping buffer (flags 0xA0, found by listing the voices
+// while a video played): they stay with the music, which a crash must not turn down. A voice of unknown kind stays
+// there too, as it was before the effects had a limiter of their own.
+inline bool is_effects_voice(const Voice& voice) {
+    return !voice.is_stream && (voice.create_flags & (kXactBufferFlag | kNoHeadroomBufferFlags)) != 0;
+}
+
 inline float decibels_to_gain(int32_t hundredths) {
     if (hundredths <= kSilentVolume) return 0;
     return std::pow(10.0f, static_cast<float>(hundredths) / 2000.0f);

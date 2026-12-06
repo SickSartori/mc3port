@@ -145,7 +145,9 @@ XPP vengono rediretti a funzioni con lo stesso prototipo. XACT e Bink restano qu
   FL, FR, BL, BR), 10 mandata al riverbero I3DL2, 11-30 mandate agli effetti, 31 submix. XACT instrada ogni voce
   nuova a XTLK + centro + LFE + I3DL2 e poi la reinstrada a 0-5; in città nessuna voce resta su 6 e oltre.
 - **Uscita**: i mixbin ridotti a stereo (anteriori 1, centrale e posteriori 0,5, XTLK come i loro altoparlanti;
-  LFE, riverbero e mandate esclusi), volume generale 0,9 e limitatore con 2 ms di anticipo e 150 ms di rilascio;
+  LFE, riverbero e mandate esclusi), volume generale 0,9 e due limitatori con 2 ms di anticipo e 150 ms di rilascio
+  (`audio_limiter.h`: uno sui soli effetti, tetto 0,6, poi la somma con la musica e uno finale, tetto 0,9; effetti =
+  buffer di XACT; canzoni, battute e il suono dei video restano sulla musica);
   interpolazione Catmull-Rom nel ricampionamento e rampa del volume in ogni blocco da 10 ms (niente click quando il
   gioco cambia volume e tono del motore). Una voce senza mixbin prende quelli del suo primo `SetMixBinVolumes`.
   Il gioco mette a 0 l'headroom dei mixbin; le voci partono da 6 dB (0 per 3D, mix-in ed effect-in) e XACT ne azzera
@@ -166,8 +168,8 @@ XPP vengono rediretti a funzioni con lo stesso prototipo. XACT e Bink restano qu
   asincrono; `FlushEx` con ENVELOPE sfuma lo stream. Prima la musica del menu continuava sotto quella della città.
   Dettagli in [ANALISI_XBE.md](ANALISI_XBE.md).
 - **Diagnostica**: la riga `audio: last 10 s` del log riporta audio prodotto, picco, campioni abbassati dal
-  limitatore, voci, pacchetti, buchi di XAudio2 e attesa massima sul lock del mixer (in città: zero buchi, al
-  massimo 0,2 ms). `MC3_AUDIO_DUMP`, `MC3_AUDIO_VOICES` e `MC3_AUDIO_TRACE` con gli script `tools/audio_*.py`
+  limitatore finale (e, tra parentesi, dal limitatore dei soli effetti), voci, pacchetti, buchi di XAudio2 e attesa
+  massima sul lock del mixer (in città: zero buchi, al massimo 0,2 ms). `MC3_AUDIO_DUMP`, `MC3_AUDIO_VOICES` e `MC3_AUDIO_TRACE` con gli script `tools/audio_*.py`
   (vedi [DEVELOPMENT.md](DEVELOPMENT.md)). Misurato così: ADPCM decodificato come vgmstream (64 campioni per
   blocco, ultimo nibble scartato), spettro pulito (la musica cala di 41 dB sopra i 20 kHz), nessun taglio brusco.
 - **Audio 3D**: non serve, MC3 non lo usa (vedi ANALISI_XBE.md). Alcuni suoni del motore
