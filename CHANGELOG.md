@@ -59,7 +59,9 @@
   language. The game's own, without it, is a choice in the launcher (Legal screen) or `legal_screen = 0`, and is what
   shows with the USA disc or a mod's legal screen. The still one of 0.4.3 is gone.
 - **The logo on the legal and title screens** is mc3port's, with PC Port under, by default; the game's own (issue 40)
-  is a choice in the launcher (Logo) or `port_logo = 0`, after a restart. mc3port's is redrawn too: "PC Port" is now a
+  is a choice in the launcher (Logo) or `port_logo = 0`, after a restart. Updating from 0.4.2 or 0.4.3, whose
+  settings file held the game's logo for every player, switches it to mc3port's once; choose it again in the launcher
+  to keep the game's. mc3port's is redrawn too: "PC Port" is now a
   small tag under "REMIX", in the same style.
 
 ### Improved
