@@ -2,6 +2,19 @@
 
 ## 0.4.4
 
+### Added
+
+- **System Link, experimental and off by default** (setting `system_link = 1`): the game's own network driver now has a
+  network card to talk to, so Networking > System Link can find, host and join a match between two copies of mc3port.
+  The frames travel as UDP broadcasts on your local network (port 9376), or, with `system_link_transport = 1`, as an
+  "UDP Tunnel" like xemu's, one Ethernet frame per datagram, to the address in `system_link_remote` (by default
+  `127.0.0.1:34523`, where XLink Kai listens). With `system_link = 0` nothing is opened on the network and the game
+  behaves as before. Tried so far only with two copies on one PC: a match is listed, joined, both see the waiting
+  room, the host starts a free-roam session and each sees the other's car in the city (on the local network; through
+  the tunnel, with a small relay standing in for XLink Kai, as far as the waiting room). Not tried between
+  two PCs, through XLink Kai itself, against xemu, or in a race to the finish. The kernel's modular exponentiation (`XcModExp`, used by
+  the network stack's key exchange) is implemented too: without it, hosting a match closed the game.
+
 ### Changed
 
 - **The window remembers where it was and how big**, and whether it was maximized: at the next start it opens there
