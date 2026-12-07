@@ -49,7 +49,7 @@ inline float decibels_to_gain(int32_t hundredths) {
 // not emulated, left out). Bink and XACT send each channel to all six speaker bins at full level; the plain sum was 2.7
 // times too loud. The crosstalk bins 6-9 (XTLK front left/right, back left/right) are where XACT routes its positioned
 // voices; the DSP's crosstalk effect would put them out on the matching speakers, so they fold like those. Bin 10 is
-// the I3DL2 reverb send (no reverb here), 11-30 the effect sends, 31 the submix.
+// the I3DL2 reverb send (reverb_sends below), 11-30 the effect sends, 31 the submix.
 inline void add_mix_bin(uint32_t bin, float gain, float out[2]) {
     switch (bin) {
         case 0: case 6: out[0] += gain; break;                               // front left, XTLK
@@ -57,7 +57,7 @@ inline void add_mix_bin(uint32_t bin, float gain, float out[2]) {
         case 2: out[0] += gain * 0.5f; out[1] += gain * 0.5f; break;         // centre
         case 4: case 8: out[0] += gain * 0.5f; break;                        // back left, XTLK
         case 5: case 9: out[1] += gain * 0.5f; break;                        // back right, XTLK
-        default: break;                                                      // 3 LFE, 10 reverb send, 11+ effect sends and submix
+        default: break;                                                      // 3 LFE, 10 reverb send (reverb_sends), 11+ effect sends and submix
     }
 }
 
@@ -118,6 +118,37 @@ inline void channel_gains(const Voice& voice, float gains[2][2]) {
         const uint32_t bin = voice.mix_bins[i];
         const uint32_t channel = static_cast<uint32_t>(i) % channels;
         add_mix_bin(bin, decibels_to_gain(volume + (bin < 32 ? voice.mix_bin_volumes[bin] : 0)), gains[channel]);
+    }
+}
+
+// What each source channel sends to the I3DL2 reverb (mix bin 10), as a gain. XACT gives its mix-in voices that bin at
+// 0 dB: the positioned sounds (engines, traffic, wind) reach the reverb through them, at their level after the mix-in's
+// volume. The listener's Room level and the preset then decide how much is heard (audio_reverb.cpp).
+constexpr uint32_t kI3dl2MixBin = 10;
+
+inline float mix_in_reverb_send(const Voice& mix_in) {
+    const int32_t volume = mix_in.volume - mix_in.headroom;
+    if (mix_in.output) return mix_in_reverb_send(*mix_in.output) * decibels_to_gain(volume);
+    float send = 0;
+    for (int32_t i = 0; i < mix_in.mix_bin_count; ++i) {
+        if (mix_in.mix_bins[i] == kI3dl2MixBin) send += decibels_to_gain(volume + mix_in.mix_bin_volumes[kI3dl2MixBin]);
+    }
+    return send;
+}
+
+inline void reverb_sends(const Voice& voice, float sends[2]) {
+    sends[0] = sends[1] = 0;
+    const uint32_t channels = std::clamp<uint32_t>(voice.format.channels, 1, 2);
+    const int32_t volume = voice.volume - voice.headroom;
+    if (voice.output) {
+        // As in channel_gains: through the mix-in alone, with the same level it is heard at.
+        sends[0] = sends[1] =
+            kMixInGain * decibels_to_gain(volume + (channels == 2 ? kStereoToMono : 0)) * mix_in_reverb_send(*voice.output);
+        return;
+    }
+    for (int32_t i = 0; i < voice.mix_bin_count; ++i) {
+        if (voice.mix_bins[i] != kI3dl2MixBin) continue;
+        sends[static_cast<uint32_t>(i) % channels] += decibels_to_gain(volume + voice.mix_bin_volumes[kI3dl2MixBin]);
     }
 }
 

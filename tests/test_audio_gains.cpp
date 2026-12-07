@@ -181,6 +181,37 @@ void test_effects_voices() {
     CHECK(!is_effects_voice(song));
 }
 
+// The I3DL2 reverb's send: mix bin 10 of a direct voice, or of the mix-in a voice plays through (XACT gives its mix-ins
+// bin 10 at 0 dB).
+void test_reverb_sends() {
+    float sends[2];
+    Voice dry = mono(0);
+    route(dry, 0, 0);
+    reverb_sends(dry, sends);
+    CHECK(sends[0] == 0 && sends[1] == 0);
+
+    Voice direct = mono(-600);
+    route(direct, 0, 0);
+    route(direct, 10, -2000);
+    reverb_sends(direct, sends);
+    CHECK(near(sends[0], decibels_to_gain(-2600)) && sends[1] == 0);
+
+    Voice mix_in = mono(-1000);
+    route(mix_in, 6, -2116);
+    route(mix_in, 10, 0);
+    Voice engine = mono(-300);
+    engine.output = &mix_in;
+    reverb_sends(engine, sends);
+    const float expected = kMixInGain * decibels_to_gain(-300) * decibels_to_gain(-1000);
+    CHECK(near(sends[0], expected) && near(sends[1], expected));
+
+    Voice no_send = mono(0);
+    route(no_send, 6, 0);
+    engine.output = &no_send;
+    reverb_sends(engine, sends);
+    CHECK(sends[0] == 0 && sends[1] == 0);
+}
+
 int main() {
     test_effects_voices();
     test_headroom_defaults();
@@ -192,5 +223,6 @@ int main() {
     test_no_output_loops();
     test_discontinuity();
     test_stream_without_mix_bins();
+    test_reverb_sends();
     return test_result();
 }

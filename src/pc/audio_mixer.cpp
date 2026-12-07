@@ -18,6 +18,7 @@
 
 #include "pc/audio_gains.h"
 #include "pc/audio_limiter.h"
+#include "pc/audio_reverb.h"
 #include "pc/game_pause.h"
 #include "pc/handles.h"
 #include "pc/kernel_internal.h"
@@ -55,11 +56,13 @@ struct MixStatistics {
     uint32_t limited_effects = 0;  // frames the effects' own limiter turned down
     uint32_t underruns = 0;        // times XAudio2 ran out of chunks: a gap in the sound
     float longest_lock_wait = 0;   // ms mix() waited for the voices' lock held by game code
+    float effects_peak = 0;        // the effects alone, before the volume and without the reverb (to compare with it)
 };
 MixStatistics g_statistics;
 
 LimitedBuses g_buses;
 std::array<float, kFramesPerChunk * 2> g_effects;  // the effects bus of the chunk being mixed
+std::array<float, kFramesPerChunk * 2> g_reverb_in;  // what the voices send to the I3DL2 reverb (mix bin 10)
 
 // --- Xbox ADPCM (IMA ADPCM, 36-byte blocks per channel, 64 samples per block) ---
 
@@ -212,22 +215,36 @@ void finish_release(Voice& voice) {
 // Per-chunk gain ramp: from the previous chunk's gains to the new ones.
 struct GainRamp {
     float start[2][2], delta[2][2];
+    float send_start[2], send_delta[2];  // each channel's send to the reverb
     GainRamp(Voice& voice, uint32_t frames) {
-        float target[2][2];
+        float target[2][2], sends[2];
         channel_gains(voice, target);
+        reverb_sends(voice, sends);
         const float level = advance_envelope(voice, frames);
-        for (int c = 0; c < 2; ++c) target[c][0] *= level, target[c][1] *= level;
-        if (!voice.has_last_gains) std::memcpy(voice.last_gains, target, sizeof(target));
+        for (int c = 0; c < 2; ++c) target[c][0] *= level, target[c][1] *= level, sends[c] *= level;
+        if (!voice.has_last_gains) {
+            std::memcpy(voice.last_gains, target, sizeof(target));
+            std::memcpy(voice.last_reverb_sends, sends, sizeof(sends));
+        }
         for (int c = 0; c < 2; ++c) {
             for (int s = 0; s < 2; ++s) {
                 start[c][s] = voice.last_gains[c][s];
                 delta[c][s] = (target[c][s] - start[c][s]) / static_cast<float>(frames);
             }
+            send_start[c] = voice.last_reverb_sends[c];
+            send_delta[c] = (sends[c] - send_start[c]) / static_cast<float>(frames);
         }
         std::memcpy(voice.last_gains, target, sizeof(target));
+        std::memcpy(voice.last_reverb_sends, sends, sizeof(sends));
         voice.has_last_gains = true;
     }
     float at(uint32_t channel, uint32_t side, uint32_t n) const { return start[channel][side] + delta[channel][side] * n; }
+    // Adds a channel's sample to the reverb's input, on both sides: the reverb is diffuse.
+    void send(uint32_t channel, uint32_t n, float sample) const {
+        const float value = sample * (send_start[channel] + send_delta[channel] * n);
+        g_reverb_in[n * 2] += value;
+        g_reverb_in[n * 2 + 1] += value;
+    }
 };
 
 // --- mixing ---
@@ -275,6 +292,7 @@ void mix_buffer_voice(Voice& voice, float* out, uint32_t frames) {
             const float sample = filtered(voice, channel, value);
             out[n * 2] += sample * gains.at(channel, 0, n);
             out[n * 2 + 1] += sample * gains.at(channel, 1, n);
+            gains.send(channel, n, sample);
         }
         voice.position += step;
         if (voice.position >= end) {
@@ -326,6 +344,7 @@ void mix_stream_voice(Voice& voice, float* out, uint32_t frames) {
                 const float sample = filtered(voice, channel, value);
                 out[n * 2] += sample * gains.at(channel, 0, n);
                 out[n * 2 + 1] += sample * gains.at(channel, 1, n);
+                gains.send(channel, n, sample);
             }
             if (voice.stream_fraction + step >= 1) {
                 for (uint32_t channel = 0; channel < channels; ++channel) {
@@ -354,6 +373,7 @@ void mix(float* out, uint32_t frames) {
     std::memset(out, 0, frames * 2 * sizeof(float));
     float* const effects = g_effects.data();
     std::memset(effects, 0, frames * 2 * sizeof(float));
+    std::memset(g_reverb_in.data(), 0, frames * 2 * sizeof(float));
     const auto before_lock = std::chrono::steady_clock::now();
     std::lock_guard<std::mutex> lock(g_mutex);
     g_statistics.longest_lock_wait = std::max(
@@ -379,6 +399,9 @@ void mix(float* out, uint32_t frames) {
         }
         if (voice->envelope_stage == EnvelopeStage::kDone) finish_release(*voice);
     }
+    // The reverb's output joins the effects it comes from (only they send to it), before the volume and the limiters.
+    for (uint32_t i = 0; i < frames * 2; ++i) g_statistics.effects_peak = std::max(g_statistics.effects_peak, std::abs(effects[i]));
+    reverb_process(g_reverb_in.data(), effects, frames);
     loading_music_mix(out, frames, kOutputRate);
     // Master level, then the effects' limiter on their own, then both added and the last limiter (LimitedBuses) for
     // the moments when a loud effect and a loud music peak fall together. With headroom and mix-in voices applied the
@@ -400,10 +423,10 @@ void mix(float* out, uint32_t frames) {
     statistics.most_voices = std::max(statistics.most_voices, active);
     if (statistics.chunks == 1000) {  // every 10 s
         log_line("audio: last 10 s: %u%% audible, peak %.2f, %u frames turned down (%u of the effects alone), up to %u "
-                 "voices, %u stream packets completed, %zu voices, %u gaps, lock waited up to %.1f ms",
+                 "voices, %u stream packets completed, %zu voices, %u gaps, lock waited up to %.1f ms, effects peak %.3f, reverb peak %.3f",
                  statistics.audible_chunks / 10, statistics.peak, statistics.limited_samples, statistics.limited_effects,
                  statistics.most_voices, statistics.completed_packets, g_voices.size(), statistics.underruns,
-                 statistics.longest_lock_wait);
+                 statistics.longest_lock_wait, statistics.effects_peak, take_reverb_peak());
         statistics = MixStatistics{};
         // MC3_AUDIO_VOICES=1: which voices are playing and how loud (for overlaps).
         static const bool list_voices = GetEnvironmentVariableA("MC3_AUDIO_VOICES", nullptr, 0) != 0;

@@ -17,12 +17,15 @@
 #include <cstring>
 #include <string>
 #include <mutex>
+#include <vector>
 
 #include "pc/audio_gains.h"
 #include "pc/audio_mixer.h"
+#include "pc/audio_reverb.h"
 #include "pc/exec_memory.h"
 #include "pc/hle_patches.h"
 #include "pc/log.h"
+#include "pc/paths.h"
 #include "pc/profile.h"
 #include "pc/xbox_thread.h"
 #include "pc/xbox_types.h"
@@ -119,6 +122,13 @@ void apply_format(Voice& voice, uint32_t format_address) {
     }
 }
 
+// MC3_AUDIO_FX=1: what the game asks of the DSP effects (image, parameters, I3DL2 listener) goes to the log, and the
+// image to effects-image.bin beside the log, to work out which effects the game uses before emulating them.
+bool trace_effects() {
+    static const bool enabled = GetEnvironmentVariableA("MC3_AUDIO_FX", nullptr, 0) != 0;
+    return enabled;
+}
+
 void apply_mix_bins(Voice& voice, uint32_t mix_bins_address, bool routing) {
     if (!mix_bins_address) return;
     // A voice created without mix bins gets them from its first SetMixBinVolumes: XACT pans its voices that way,
@@ -133,6 +143,18 @@ void apply_mix_bins(Voice& voice, uint32_t mix_bins_address, bool routing) {
         if (bin < 32) voice.mix_bin_volumes[bin] = volume;
     }
     if (routing) voice.mix_bin_count = static_cast<int32_t>(count);
+    if (trace_effects()) {
+        // Sends to the I3DL2 reverb (bin 10) and to the other effects (11-30) loud enough to hear.
+        static uint32_t sends_logged = 0;
+        for (uint32_t i = 0; i < count; ++i) {
+            const uint32_t bin = guest<uint32_t>(bins.pairs)[i * 2];
+            const int32_t volume = static_cast<int32_t>(guest<uint32_t>(bins.pairs)[i * 2 + 1]);
+            if (bin >= 10 && volume > -6000 && sends_logged++ < 200) {
+                log_line("dsound: voice %p flags %08X %s sends bin %u at %d", static_cast<void*>(&voice),
+                         voice.create_flags, voice.is_stream ? "stream" : "buffer", bin, volume);
+            }
+        }
+    }
     static uint32_t logged = 0;
     if (logged++ < 40) {
         std::string list;
@@ -362,7 +384,8 @@ HRESULT32 __stdcall DsGetCaps(uint32_t, uint32_t* caps) {
 
 // The effects image (dsstdfx.bin) would be loaded into the audio DSPs. Effects are not emulated: the game gets a
 // description with zeroed state blocks it may write parameters into.
-HRESULT32 __stdcall DsDownloadEffectsImage(uint32_t, uint32_t, uint32_t size, uint32_t, uint32_t* image_desc) {
+HRESULT32 __stdcall DsDownloadEffectsImage(uint32_t, uint32_t image, uint32_t size, uint32_t location,
+                                           uint32_t* image_desc) {
     constexpr uint32_t kEffects = 32;
     constexpr uint32_t kStateBytes = 0x1000;
     if (image_desc) {
@@ -376,19 +399,85 @@ HRESULT32 __stdcall DsDownloadEffectsImage(uint32_t, uint32_t, uint32_t size, ui
         }
         *image_desc = address_of(desc.data());
     }
-    log_line("dsound: effects image of %u bytes accepted (effects are not emulated)", size);
+    log_line("dsound: effects image of %u bytes at %08X, location %08X accepted (effects are not emulated)", size, image,
+             location);
+    if (trace_effects() && image && size) {
+        const auto* bytes = guest<const uint8_t>(image);
+        if (std::FILE* file = _wfopen((log_directory() / "effects-image.bin").c_str(), L"wb")) {
+            std::fwrite(bytes, 1, size, file);
+            std::fclose(file);
+        }
+        for (uint32_t offset = 0; offset < std::min<uint32_t>(size, 0x40); offset += 16) {
+            const auto* d = reinterpret_cast<const uint32_t*>(bytes + offset);
+            log_line("dsound: fx image +%03X: %08X %08X %08X %08X", offset, d[0], d[1], d[2], d[3]);
+        }
+        for (uint32_t offset = 0x800; offset + 16 <= std::min<uint32_t>(size, 0x840); offset += 16) {
+            const auto* d = reinterpret_cast<const uint32_t*>(bytes + offset);
+            log_line("dsound: fx image +%03X: %08X %08X %08X %08X", offset, d[0], d[1], d[2], d[3]);
+        }
+        if (location) {
+            const auto* d = guest<const uint32_t>(location);
+            log_line("dsound: fx location: %08X %08X %08X %08X", d[0], d[1], d[2], d[3]);
+        }
+    }
     return kOk;
 }
 
-HRESULT32 __stdcall DsSetEffectData(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) { return kOk; }
+HRESULT32 __stdcall DsSetEffectData(uint32_t, uint32_t effect, uint32_t offset, uint32_t data, uint32_t bytes,
+                                    uint32_t apply) {
+    if (trace_effects()) {
+        // Logged when the value changes: the game writes the same parameter every frame.
+        static uint32_t last_effect = ~0u, last_offset = ~0u, last_value = ~0u, logged = 0;
+        const uint32_t value = data && bytes >= 4 ? *guest<const uint32_t>(data) : 0;
+        if ((effect != last_effect || offset != last_offset || value != last_value) && logged++ < 400) {
+            float as_float;
+            std::memcpy(&as_float, &value, 4);
+            log_line("dsound: SetEffectData effect %u offset %X bytes %u value %08X (%d, %g) apply %u", effect, offset,
+                     bytes, value, static_cast<int32_t>(value), as_float, apply);
+        }
+        last_effect = effect, last_offset = offset, last_value = value;
+    }
+    return kOk;
+}
 HRESULT32 __stdcall DsEnableHeadphones(uint32_t, uint32_t) { return kOk; }
 HRESULT32 __stdcall DsSetMixBinHeadroom(uint32_t, uint32_t bin, uint32_t headroom) {
     static uint32_t logged = 0;
     if (logged++ < 40) log_line("dsound: mix bin %u headroom %u", bin, headroom);
     return kOk;
 }
-HRESULT32 __stdcall DsCommitDeferredSettings(uint32_t) { return kOk; }
-HRESULT32 __stdcall DsSetI3DL2Listener(uint32_t, uint32_t, uint32_t) { return kOk; }
+HRESULT32 __stdcall DsCommitDeferredSettings(uint32_t) {
+    {
+        GameLock lock(audio_lock());
+        commit_deferred_audio();
+    }
+    if (trace_effects()) {
+        // Settings passed with DS3D_DEFERRED (the I3DL2 listener's presets among them) take effect only here.
+        static uint32_t calls = 0;
+        ++calls;
+        if (calls <= 10 || (calls & (calls - 1)) == 0) log_line("dsound: CommitDeferredSettings call %u", calls);
+    }
+    return kOk;
+}
+// The game's reverb preset (audio_reverb.cpp). apply 1 is DS3D_DEFERRED: it takes effect at CommitDeferredSettings,
+// which the game calls every frame.
+HRESULT32 __stdcall DsSetI3DL2Listener(uint32_t, uint32_t listener, uint32_t apply) {
+    if (!listener) return kOk;
+    GameLock lock(audio_lock());
+    set_i3dl2_listener(*guest<const I3dl2Listener>(listener), (apply & 1) != 0);
+    if (trace_effects()) {
+        static I3dl2Listener last{};
+        static uint32_t logged = 0;
+        const I3dl2Listener& l = *guest<const I3dl2Listener>(listener);
+        if (std::memcmp(&l, &last, sizeof(l)) != 0 && logged++ < 200) {
+            log_line("dsound: I3DL2 listener: room %d hf %d rolloff %.2f decay %.2f s hf ratio %.2f reflections %d "
+                     "delay %.3f reverb %d delay %.3f diffusion %.0f density %.0f hf ref %.0f (apply %u)",
+                     l.room, l.room_hf, l.room_rolloff_factor, l.decay_time, l.decay_hf_ratio, l.reflections,
+                     l.reflections_delay, l.reverb, l.reverb_delay, l.diffusion, l.density, l.hf_reference, apply);
+        }
+        last = l;
+    }
+    return kOk;
+}
 
 HRESULT32 __stdcall DsGetOutputLevels(uint32_t, uint32_t* levels, uint32_t) {
     if (levels) std::memset(levels, 0, 16 * sizeof(uint32_t));

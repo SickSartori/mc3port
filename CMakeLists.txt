@@ -60,6 +60,7 @@ if(WIN32)
         ${XPORT_RUNTIME_SOURCES}
         src/pc/archive_mods.cpp
         src/pc/audio_mixer.cpp
+        src/pc/audio_reverb.cpp
         src/pc/decal_pages.cpp
         src/pc/dsound_hle.cpp
         src/pc/game_disc.cpp

@@ -42,6 +42,7 @@ const Setting kSettings[] = {
     {"window_height", 0, "The window's height at the last use."},
     {"window_maximized", 0, "1 = the window was maximized at the last use."},
     {"volume", 100, "Overall volume, 0 to 100."},
+    {"reverb", 1, "The game's reverb, in the places where the game turns it on, as the Xbox's audio chip plays it: 1 = on, 0 = off (the sound is drier)."},
     {"launcher_music", 70, "Volume of the launcher's background music, 0 to 100 (0 = off)."},
     {"launcher_mute", 0, "1 = the launcher's background music is off (the speaker button in its bottom bar)."},
     {"fps_counter", 0, "Frames per second shown in a corner while playing: 1 = yes, 0 = no."},
