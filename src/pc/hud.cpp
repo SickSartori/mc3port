@@ -301,7 +301,10 @@ bool hud_aspect_on() {
     return g_live_hud_aspect;
 }
 
-bool hud_reading() { return hud_enabled() || (setting_at_start("widescreen") != 0 && hud_aspect_on()); }
+bool hud_reading() {
+    static const bool widescreen = setting_at_start("widescreen") != 0;  // asked on every draw: no lookup by name
+    return hud_enabled() || (widescreen && hud_aspect_on());
+}
 
 // None once the game has stopped drawing its dials: kept until the reading was forgotten, they narrowed what the map
 // or a menu drew in their place for 30 frames (issue 36: the OK button and the words low on the right).

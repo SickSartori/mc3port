@@ -152,11 +152,14 @@ double timeline_us() {
 }
 struct FrameTimes {
     double start = 0, idle = 0, stall = 0, flush = 0, flip = 0;
+    double present = 0;              // in renderer_present (us)
+    RendererThreadTimes begun, done;  // the renderer's running totals at the start and at the flip
 };
 FrameTimes g_frame_now, g_frame_done;
 struct FrameSums {
     uint32_t frames = 0, late = 0;
     double window = 0, idle = 0, stall = 0, flush = 0, to_shown = 0;
+    double vertices = 0, hashes = 0, uploads = 0, handing = 0, present = 0, draws = 0;  // ms and draws, frames on time
 } g_normal_sums;
 uint32_t g_late_frame_lines = 0;
 ULONGLONG g_late_frame_lines_since = 0;
@@ -415,6 +418,13 @@ void service_present() {
                 const FrameTimes& f = g_frame_done;
                 const double window = f.flip - f.start, to_shown = timeline_us() - f.flip;
                 const double decode = window - f.idle - f.stall - f.flush;
+                // Parts of the decoding, for what fills a late frame (the first frame has no totals to start from).
+                const bool parts = f.begun.draws || f.begun.vertices_ms > 0;
+                const double vertices = parts ? f.done.vertices_ms - f.begun.vertices_ms : 0;
+                const double hashes = parts ? f.done.hash_ms - f.begun.hash_ms : 0;
+                const double uploads = parts ? f.done.upload_ms - f.begun.upload_ms : 0;
+                const double handing = parts ? f.done.handing_ms - f.begun.handing_ms : 0;
+                const double draws = parts ? static_cast<double>(f.done.draws - f.begun.draws) : 0;
                 FrameSums& s = g_normal_sums;
                 if (blanks >= 3 && f.start) {
                     ++s.late;
@@ -425,19 +435,26 @@ void service_present() {
                     if (g_late_frame_lines < kLateFrameLines) {
                         ++g_late_frame_lines;
                         log_line("frames: one shown after %u blanks; its %.1f ms on the GPU thread: game's commands awaited "
-                                 "%.1f, screen awaited %.1f, drawing awaited %.1f, decoding %.1f; shown %.1f ms after",
+                                 "%.1f, screen awaited %.1f, drawing awaited %.1f, decoding %.1f (vertices %.1f, handing draws "
+                                 "over %.1f, present %.1f; %.0f draws; texture hashes %.1f and uploads %.1f, on the render "
+                                 "thread if it is on); shown %.1f ms after",
                                  blanks, window / 1000, f.idle / 1000, f.stall / 1000, f.flush / 1000, decode / 1000,
-                                 to_shown / 1000);
+                                 vertices, handing, f.present / 1000, draws, hashes, uploads, to_shown / 1000);
                     }
                 } else if (blanks == 2 && f.start) {
                     ++s.frames, s.window += window, s.idle += f.idle, s.stall += f.stall, s.flush += f.flush;
                     s.to_shown += to_shown;
+                    s.vertices += vertices, s.hashes += hashes, s.uploads += uploads, s.present += f.present / 1000;
+                    s.handing += handing;
+                    s.draws += draws;
                     if (s.frames == 600) {
                         log_line("frames: 600 on time (and %u late meanwhile), on average %.1f ms on the GPU thread: game's "
-                                 "commands awaited %.1f, screen awaited %.1f, drawing awaited %.1f, decoding %.1f; shown "
-                                 "%.1f ms after",
+                                 "commands awaited %.1f, screen awaited %.1f, drawing awaited %.1f, decoding %.1f "
+                                 "(vertices %.1f, handing draws over %.1f, present %.1f; %.0f draws; texture hashes %.1f "
+                                 "and uploads %.1f, on the render thread if it is on); shown %.1f ms after",
                                  s.late, s.window / 600000, s.idle / 600000, s.stall / 600000, s.flush / 600000,
-                                 (s.window - s.idle - s.stall - s.flush) / 600000, s.to_shown / 600000);
+                                 (s.window - s.idle - s.stall - s.flush) / 600000, s.vertices / 600, s.handing / 600,
+                                 s.present / 600, s.draws / 600, s.hashes / 600, s.uploads / 600, s.to_shown / 600000);
                         s = FrameSums{};
                     }
                 }
@@ -463,7 +480,9 @@ void service_present() {
     const uint32_t drawn = kelvin_drawn_width(front & 0x0FFFFFFF);
     const uint32_t width = drawn && drawn < display.pitch / 4 ? drawn : display.pitch / 4;
     ProfileScope scope(ProfileTime::present);
+    const double before = timeline_us();
     renderer_present(front & 0x0FFFFFFF, width, 480, display.pitch);
+    g_frame_now.present += timeline_us() - before;
 }
 
 // --- traps and flips: the GPU waits for the CPU ---
@@ -753,9 +772,11 @@ void execute_method(uint32_t subchannel, uint32_t method, uint32_t argument) {
                 const double after = timeline_us();
                 g_frame_now.flush += after - before;
                 g_frame_now.flip = after;
+                g_frame_now.done = renderer_thread_times();
                 g_frame_done = g_frame_now;
                 g_frame_now = FrameTimes{};
                 g_frame_now.start = after;
+                g_frame_now.begun = g_frame_done.done;
             }
             std::lock_guard<std::mutex> lock(g_register_mutex);
             const uint32_t surface = reg(kPgraphSurface);
