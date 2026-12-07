@@ -245,6 +245,15 @@ int main() {
             if (x > 400) CHECK(std::fabs(shown(s, x) - last_shown - 2 * shrink) < 0.05f);
             last_shown = shown(s, x + 10);
         }
+
+        // A checkered pattern the game leaves out for a frame is still one on the next.
+        MenuPieces squares;
+        for (int i = 0; i < 30; ++i) squares.add(20.0f * i, 20.0f * i + 19, 0, 19, width, 40);
+        squares.next_frame();
+        squares.note(300, 310, width, 200, 210);
+        squares.next_frame();
+        CHECK(squares.alike(19, 19) >= kPatternAlike);
+        CHECK(garage_piece_shape(100, 119, 0, 19, width, shrink, false, squares).factor == 1);
     }
     return test_result();
 }

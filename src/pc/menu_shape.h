@@ -60,6 +60,7 @@ public:
             return;
         }
         earlier_lines_ = std::move(last_.lines);
+        earlier_sizes_ = std::move(last_.sizes);
         std::swap(now_, last_);
         now_ = {};
         drawn_ = false, since_ = 0;
@@ -77,15 +78,21 @@ public:
     bool on_the_right_so_far(float width) const { return now_.off_right && now_.leftmost >= width / 5; }
     // How many of the last frame's were this size, a quarter of a pixel either way: the squares of a pattern differ by
     // no more, and the pause menu's drawn curve has pieces half a pixel off its header's squares.
+    // Of the frame before too, the larger: the garage now and then draws a frame without its grey squares, and the
+    // next one's would be narrowed as letters for a frame.
     int alike(float width, float height) const {
-        int count = 0;
-        for (long dx = -1; dx <= 1; ++dx) {
-            for (long dy = -1; dy <= 1; ++dy) {
-                const auto found = last_.sizes.find(key(quarters(width) + dx, quarters(height) + dy));
-                if (found != last_.sizes.end()) count += found->second;
+        int most = 0;
+        for (const auto* sizes : {&last_.sizes, &earlier_sizes_}) {
+            int count = 0;
+            for (long dx = -1; dx <= 1; ++dx) {
+                for (long dy = -1; dy <= 1; ++dy) {
+                    const auto found = sizes->find(key(quarters(width) + dx, quarters(height) + dy));
+                    if (found != sizes->end()) count += found->second;
+                }
             }
+            most = std::max(most, count);
         }
-        return count;
+        return most;
     }
     // Whether a line left the picture by that side about this high (side 0: left, 1: right).
     bool by_a_line(int side, float top, float bottom) const {
@@ -180,7 +187,8 @@ private:
         return static_cast<uint64_t>(static_cast<uint32_t>(width)) << 32 | static_cast<uint32_t>(height);
     }
     Frame now_, last_;
-    std::vector<Box> earlier_lines_;  // the lines of the frame before last_
+    std::vector<Box> earlier_lines_;  // the lines and sizes of the frame before last_
+    decltype(Frame::sizes) earlier_sizes_;
     bool drawn_ = false;
     int since_ = 1000;  // frames shown since the one last_ is of
 };

@@ -102,6 +102,10 @@
   menu. It now keeps the line it had the frame before, or the one its letters make so far. Seen in dumps of a
   scripted garage run at 21:9 and 16:9; one frame is still off at 21:9, as a panel opens under the title.
 
+- **The garage's grey squares flashing on a wide screen**: the game now and then draws a frame without them, and on
+  the next one they were taken for letters and narrowed, for a frame. They are now told by the frame before too. In a
+  scripted garage run at 21:9, the squares narrowed by mistake went from about 1900 to 124.
+
 - **Smoke at 60 and 120 fps**: the game's smoke faded and changed its pictures by whole steps a frame, written for the
   Xbox's frame rate. At 120 fps (and at times at 60) the fading step rounded to nothing, so the smoke of the tyres,
   the burnouts and the surfaces could stay solid and vanish at once at the end of its life (read in the game's code),
