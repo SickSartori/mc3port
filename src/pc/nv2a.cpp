@@ -535,6 +535,8 @@ void log_push_words(const char* label, uint32_t first, uint32_t count) {
 // A NOP whose argument has a kind the game's handler has no code for: Direct3D never sends one, so the stream was read
 // out of step (a stale word of the ring, a header taken for data). The game would answer "GPU generated an error!" and
 // stop at an int3 (issue 47); here the word is skipped, and the log tells where the GPU was. The first two in full.
+void log_push_context(uint32_t at);
+
 void log_unknown_software_method(uint32_t subchannel, uint32_t argument) {
     static uint32_t skipped = 0;
     ++skipped;
@@ -547,6 +549,11 @@ void log_unknown_software_method(uint32_t subchannel, uint32_t argument) {
              "code for (it would stop with 'GPU generated an error'): skipped (%u)",
              argument, subchannel, at, argument & 0x1F, skipped);
     if (skipped > 2) return;
+    log_push_context(at);
+}
+
+// Where the GPU thread was reading, for a word read out of step: the state, the last headers and the words round `at`.
+void log_push_context(uint32_t at) {
     log_line("nv2a:   GPU thread read up to %08X, GET shown to the game %08X, PUT %08X; command in progress: method "
              "%04X, %u words left",
              g_push.decoded, g_push.get.load(), reg(kUserDmaPut), g_push.method, g_push.method_count);
@@ -788,6 +795,14 @@ void execute_method(uint32_t subchannel, uint32_t method, uint32_t argument) {
     }
 }
 
+// The push buffer read out of step (a nested call, an unknown command, GET outside RAM; issue 47, and a freeze seen in
+// a test drive at 21:9): what the GPU thread had read before, for the first few, to find what put it out of step.
+void log_push_desync(uint32_t at) {
+    static uint32_t logged = 0;
+    if (++logged > 3) return;
+    log_push_context(at);
+}
+
 // Runs the push buffer from GET to PUT. The channel's push buffer DMA object starts at physical 0, so GET and
 // PUT are physical addresses; the driver leaves a jump to the real buffer at address 0.
 void run_push_buffer(uint32_t put) {
@@ -801,6 +816,7 @@ void run_push_buffer(uint32_t put) {
         const uint8_t* pointer = physical_pointer(get);
         if (!pointer) {
             log_line("nv2a: push buffer GET %08X outside RAM, skipping to PUT %08X", get, put);
+            log_push_desync(g_control_count ? g_control_words[(g_control_count - 1) % kControlWords].address : get);
             get = put;
             break;
         }
@@ -865,7 +881,10 @@ void run_push_buffer(uint32_t put) {
         } else if ((word & 3) == 1) {  // jump
             get = word & 0xFFFFFFFC;
         } else if ((word & 3) == 2) {  // call
-            if (s.subroutine_active) log_line("nv2a: nested push buffer call at %08X", get - 4);
+            if (s.subroutine_active) {
+                log_line("nv2a: nested push buffer call at %08X (the first returns to %08X)", get - 4, s.subroutine_return);
+                log_push_desync(get - 4);
+            }
             s.subroutine_return = get;
             s.subroutine_active = true;
             get = word & 0xFFFFFFFC;
@@ -879,6 +898,7 @@ void run_push_buffer(uint32_t put) {
             s.non_increasing = (word & 0x40000000) != 0;
         } else {
             log_line("nv2a: unknown push buffer command %08X at %08X", word, get - 4);
+            log_push_desync(get - 4);
         }
         s.decoded = get;
         renderer_progress(get);

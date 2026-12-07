@@ -73,7 +73,9 @@
   port's reading of the commands was probably out of step. Such a method is now skipped, and `mc3port.log` says where
   the GPU was reading and the words around it. This is a safeguard, not a fix: the cause of the stream going out of
   step is not found yet (not reproduced in 40 test starts, nor with a slowed-down drawing thread), so if the game
-  still misbehaves after one of those log lines, send the log.
+  still misbehaves after one of those log lines, send the log. The same words are now written when the commands are
+  read out of step in another way (a call inside a call, a command the GPU does not know, a jump outside the memory):
+  once in a test drive at 21:9 that made the game freeze, with lines like these in the log since November.
 - **On screens wider than 16:9 the menus, the race's texts and the loading screens keep the shape they have in
   16:9** (21:9 setting): their letters and icons were as much wider as the screen. The map and the garage are laid
   as in 16:9 in the middle of the picture, the pause and options menus stay at the right side, the race's prompts,
