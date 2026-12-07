@@ -97,6 +97,11 @@
 - **The installer now installs mc3port's logo** (the folder `textures_port`): from 0.4.2 it was only in the zip, so
   an installed mc3port showed the game's own logo whatever the Logo setting said.
 
+- **Garage letters on a wide screen**: a line of text the game had left out for a frame (the title as the vehicle
+  changes) or that was new on screen was narrowed letter by letter, so for a frame its letters spread across the
+  menu. It now keeps the line it had the frame before, or the one its letters make so far. Seen in dumps of a
+  scripted garage run at 21:9 and 16:9; one frame is still off at 21:9, as a panel opens under the title.
+
 - **Smoke at 60 and 120 fps**: the game's smoke faded and changed its pictures by whole steps a frame, written for the
   Xbox's frame rate. At 120 fps (and at times at 60) the fading step rounded to nothing, so the smoke of the tyres,
   the burnouts and the surfaces could stay solid and vanish at once at the end of its life (read in the game's code),

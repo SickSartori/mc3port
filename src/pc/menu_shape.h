@@ -59,6 +59,7 @@ public:
             if (since_ < 1000) ++since_;
             return;
         }
+        earlier_lines_ = std::move(last_.lines);
         std::swap(now_, last_);
         now_ = {};
         drawn_ = false, since_ = 0;
@@ -97,13 +98,31 @@ public:
     struct Box {
         float left, right, top, bottom;
     };
-    // The line of the last frame's that holds the point, if any.
+    // The line of the last frame's that holds the point, if any; else of the frame before (a text the game left out for
+    // a frame, as the garage's title when it changes vehicle).
     const Box* line_at(float x, float y) const {
         if (!known()) return nullptr;
-        for (const Box& line : last_.lines) {
-            if (x >= line.left && x <= line.right && y >= line.top && y <= line.bottom) return &line;
+        for (const std::vector<Box>* lines : {&last_.lines, &earlier_lines_}) {
+            for (const Box& line : *lines) {
+                if (x >= line.left && x <= line.right && y >= line.top && y <= line.bottom) return &line;
+            }
         }
         return nullptr;
+    }
+    // A text new on this frame, or moving (in neither frame's lines): the line the last piece noted makes with those
+    // noted just before it, so far. Its letters then move as one, as the line the next frame knows.
+    Box line_so_far() const {
+        const std::vector<Box>& boxes = now_.boxes;
+        if (boxes.empty()) return {};
+        Box line = boxes.back();
+        for (size_t i = boxes.size() - 1, looked = 0; i-- > 0 && looked < 64; ++looked) {
+            const Box& b = boxes[i];
+            if (std::min(b.bottom, line.bottom) < std::max(b.top, line.top)) break;
+            if (std::max(b.left, line.left) - std::min(b.right, line.right) >= kGap * now_.width) break;
+            line = {std::min(line.left, b.left), std::max(line.right, b.right), std::min(line.top, b.top),
+                    std::max(line.bottom, b.bottom)};
+        }
+        return line;
     }
 
 private:
@@ -161,6 +180,7 @@ private:
         return static_cast<uint64_t>(static_cast<uint32_t>(width)) << 32 | static_cast<uint32_t>(height);
     }
     Frame now_, last_;
+    std::vector<Box> earlier_lines_;  // the lines of the frame before last_
     bool drawn_ = false;
     int since_ = 1000;  // frames shown since the one last_ is of
 };
@@ -233,8 +253,15 @@ inline PieceShape garage_piece_shape(float left, float right, float top, float b
                                      bool textured, const MenuPieces& seen) {
     if (!seen.known() || std::min(right, width) - std::max(left, 0.0f) >= 0.9f * width) return {};
     if (!textured && (right - left >= width / 4 || seen.alike(right - left, bottom - top) >= kPatternAlike)) return {};
-    const MenuPieces::Box* line = seen.line_at((left + right) / 2, (top + bottom) / 2);
-    const float from = line ? line->left : left, to = line ? line->right : right;
+    const float x = (left + right) / 2, y = (top + bottom) / 2;
+    const MenuPieces::Box* line = seen.line_at(x, y);
+    MenuPieces::Box so_far{left, right, top, bottom};
+    if (!line && textured) {
+        // Narrowed towards where the line starts: its end is not drawn yet.
+        const MenuPieces::Box drawn = seen.line_so_far();
+        if (x >= drawn.left && x <= drawn.right && y >= drawn.top && y <= drawn.bottom) so_far = {drawn.left, drawn.left, top, bottom};
+    }
+    const float from = line ? line->left : so_far.left, to = line ? line->right : so_far.right;
     if (to - from >= 0.9f * width) return {};
     const float middle = (from + to) / 2;
     return {shrink, middle < 0.4f * width ? from : middle > 0.6f * width ? to : middle};

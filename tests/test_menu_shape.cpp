@@ -226,6 +226,25 @@ int main() {
         MenuPieces first;
         first.note(20, 30, width, 100, 110);
         CHECK(garage_piece_shape(20, 30, 100, 110, width, shrink, true, first).factor == 1);
+
+        // A line left out for a frame (the title as the garage changes vehicle) keeps the frame before's line.
+        letters(20, 140);
+        garage.note(300, 310, width, 200, 210);  // something else, so the frame counts
+        garage.next_frame();
+        CHECK(std::fabs(shown(garage_shape(44, 54, true), 44) - shown(garage_shape(32, 42, true), 42) - 2 * shrink) < 0.05f);
+
+        // A line new on this frame (or moving): its letters, noted one by one as drawn, move as one from its start.
+        MenuPieces fresh;
+        fresh.note(300, 310, width, 200, 210);
+        fresh.next_frame();
+        float last_shown = 0;
+        for (float x = 400; x < 460; x += 12) {
+            fresh.note(x, x + 10, width, 300, 310);
+            const PieceShape s = garage_piece_shape(x, x + 10, 300, 310, width, shrink, true, fresh);
+            CHECK(std::fabs(s.factor - shrink) < 0.01f);
+            if (x > 400) CHECK(std::fabs(shown(s, x) - last_shown - 2 * shrink) < 0.05f);
+            last_shown = shown(s, x + 10);
+        }
     }
     return test_result();
 }
