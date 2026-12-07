@@ -112,6 +112,11 @@
   than 16:9 the garage's first frame was laid as the loading screen before it. Both are now told by the frame being
   drawn. Seen in dumps of scripted runs at 16:9 and 21:9.
 
+- **The iris out of a menu keeps the screen's shape** (screens wider than 16:9): on the way to a loading screen the
+  game stops drawing the city and closes an iris over the last picture; that picture was squeezed into a 16:9 box in
+  the middle for those frames. It now stays as wide as the screen until the iris has closed to black, and the
+  loading screen after it opens at 16:9 as before. Seen in dumps of a scripted run at 21:9.
+
 - **Smoke at 60 and 120 fps**: the game's smoke faded and changed its pictures by whole steps a frame, written for the
   Xbox's frame rate. At 120 fps (and at times at 60) the fading step rounded to nothing, so the smoke of the tyres,
   the burnouts and the surfaces could stay solid and vanish at once at the end of its life (read in the game's code),

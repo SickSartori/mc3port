@@ -110,6 +110,8 @@ enum : int { kLightAmbient = 0, kLightDiffuse = 3, kLightSpecular = 6, kLightRan
 Kelvin g_k;
 std::set<uint32_t> g_logged;
 uint64_t g_draws = 0;
+// Surfaces whose picture holds a 3D scene not cleared since: what is drawn over it without a clear still shows it.
+std::set<uint32_t> g_scene_kept;
 int g_debug_draws = -1;  // MC3_DEBUG_DRAWS=<n>: describe the first n draws in the log
 bool g_debug_window_open = false;  // inside the MC3_DEBUG_FRAME_AT window (as of the previous draw)
 ULONGLONG g_window_start = 0, g_window_end = 0;
@@ -882,7 +884,33 @@ void draw(uint32_t count, const VertexSource& source, Fetch fetch) {
         Vec4 outputs[kVshOutputs];
         if (!fixed_function) g_k.vertex_program.execute(inputs, g_k.constants, outputs);
         const Vec4 first = fixed_function ? fixed_function_position(inputs[kInPosition]) : outputs[kOutPosition];
-        if (first[3] != 1) renderer_note_scene(target.color_address);
+        const ShownPicture shown = renderer_shown_picture();
+        if (first[3] != 1) {
+            renderer_note_scene(target.color_address);
+            g_scene_kept.insert(target.color_address);
+        } else if (g_scene_kept.count(target.color_address) &&
+                   shown.window_width > shown.window_height * (16.0f / 9.0f + 0.01f)) {
+            // A transition out of a scene (the iris to a loading screen) draws over the last picture left in the buffer,
+            // without clearing it and without 3D: shown 16:9 that picture was squeezed into the middle as the iris
+            // closed. Taken for a scene while the frame before was shown wide, so it keeps that shape, until the iris
+            // has closed and the picture is black (read here, before this frame's first draw): the loading screen after
+            // it does not clear either, and the still picture before the iris lasts as long as the loading takes.
+            bool black = true;
+            static constexpr uint32_t kPoints[][2] = {{2, 2}, {1, 1}, {3, 1}, {1, 3}, {3, 3}};  // quarters across and down
+            for (const auto& point : kPoints) {
+                uint8_t pixel[4];
+                if (!renderer_probe(target.color_address, target.width * point[0] / 4, target.height * point[1] / 4, pixel) ||
+                    pixel[0] + pixel[1] + pixel[2] > 12) {
+                    black = false;
+                    break;
+                }
+            }
+            if (black) {
+                g_scene_kept.clear();
+            } else {
+                renderer_note_scene(target.color_address);
+            }
+        }
     }
 
     // Setting hud_aspect: where a flat draw over the 3D scene falls on the screen. Flat: w 1 on every vertex and one
@@ -1583,6 +1611,7 @@ __declspec(noinline) static bool kelvin_other_method(uint32_t method, uint32_t a
                          g_k.clear_vertical & 0xFFFF, g_k.clear_horizontal >> 16, g_k.clear_vertical >> 16,
                          surface().color_address);
             }
+            if (argument & 0xF0) g_scene_kept.erase(surface().color_address);
             renderer_clear(surface(), argument, g_k.color_clear, g_k.zstencil_clear, g_k.clear_horizontal & 0xFFFF,
                            g_k.clear_vertical & 0xFFFF, g_k.clear_horizontal >> 16, g_k.clear_vertical >> 16);
             return true;
