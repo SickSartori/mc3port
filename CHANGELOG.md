@@ -94,6 +94,9 @@
 
 ### Fixed
 
+- **The installer now installs mc3port's logo** (the folder `textures_port`): from 0.4.2 it was only in the zip, so
+  an installed mc3port showed the game's own logo whatever the Logo setting said.
+
 - **Smoke at 60 and 120 fps**: the game's smoke faded and changed its pictures by whole steps a frame, written for the
   Xbox's frame rate. At 120 fps (and at times at 60) the fading step rounded to nothing, so the smoke of the tyres,
   the burnouts and the surfaces could stay solid and vanish at once at the end of its life (read in the game's code),
