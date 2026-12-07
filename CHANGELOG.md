@@ -62,6 +62,8 @@
   values, where a calculation fell exactly between two. The picture is still enlarged again each time it changes.
 - **The graphics thread no longer reads the clock and does an atomic exchange for every draw** (a check for the debug
   window that is nearly always off): it was about 3% of its samples before.
+- **The shader constants are queued for the drawing thread only when the game changed them** (xport 0.2.25): each draw
+  copied 2.4 to 3.6 KB of them, almost always the same as the draw before.
 
 ### Fixed
 
