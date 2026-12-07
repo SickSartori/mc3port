@@ -238,10 +238,9 @@ void apply_script(XboxGamepad& pad, uint32_t port) {
     }
 }
 
-// Controller 1 without a pad: the keyboard (only while the game window is in front) and the test script.
-bool virtual_pad(XboxGamepad& pad) {
-    pad = {};
-    apply_script(pad, 0);
+// The keyboard on controller 1, only while the game window is in front: added to a pad's state when one is connected
+// (issue 48: a connected pad, even one not used, made the keyboard do nothing).
+void add_keyboard(XboxGamepad& pad) {
     if (game_has_focus()) {
         const auto down = [](PadInput input) { return key(bound_key(input)); };
         if (down(PadInput::kDpadUp)) pad.buttons |= kDpadUp;
@@ -268,6 +267,13 @@ bool virtual_pad(XboxGamepad& pad) {
         if (down(PadInput::kLookUp)) pad.thumb_ry = 32767;
         if (down(PadInput::kLookDown)) pad.thumb_ry = -32768;
     }
+}
+
+// Controller 1 without a pad: the keyboard and the test script.
+bool virtual_pad(XboxGamepad& pad) {
+    pad = {};
+    apply_script(pad, 0);
+    add_keyboard(pad);
     return true;  // controller 1 is always there
 }
 
@@ -323,6 +329,7 @@ bool read_host(uint32_t index, XboxGamepad& pad) {
         if (g_host_connected[index]) {
             pad = from_xinput(state.Gamepad);
             apply_script(pad, index);
+            if (index == 0) add_keyboard(pad);
             return true;
         }
     }

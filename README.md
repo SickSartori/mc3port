@@ -185,8 +185,8 @@ installer and the update check. If something goes wrong, please
 
 Xbox controllers (360, One and Series) work as on the console, on ports 1 to 4. PlayStation (DualShock 4, DualSense),
 Switch and most other USB or Bluetooth pads work too, with the buttons in the Xbox positions (the bottom face button
-is A): no Steam Input or DS4Windows needed. Without a controller, the keyboard is controller 1, and every key can be
-changed in the launcher's **Controls** page.
+is A): no Steam Input or DS4Windows needed. The keyboard is controller 1 too, with or without a controller, and every
+key can be changed in the launcher's **Controls** page.
 
 | Key | Xbox controller |
 |---|---|

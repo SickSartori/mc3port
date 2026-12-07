@@ -113,6 +113,9 @@
   longer than the moment mc3port waits to tell it from Back+Start reached the game for a few milliseconds only, and
   one let go while the game was busy could be over before it looked. The press now waits for the game to read
   it, for up to a second.
+- **The keyboard works with a controller connected** (issue 48): it was controller 1 only while no controller was
+  there, so a pad left plugged in, a wheel or a virtual pad from Steam Input made the keyboard do nothing. Keys and
+  controller 1 now work together.
 
 ## 0.4.3 (2026-12-02)
 
