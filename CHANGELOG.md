@@ -43,7 +43,7 @@
 - **The log records each press of the D-pad's left and right in the city and races** (they change the song), to look
   into songs that change by themselves (issue 43).
 - **The map, the pause menu, the garage and the loading screens keep their shape in 16:9** (issue 36): their letters
-  and icons are as wide as in 4:3, no longer a third wider, nor are the replay's controls. The pause and replay menus,
+  and icons are as wide as in 4:3, no longer a third wider, nor are the replay's controls or the "To Skip" hint in the camera before a race (issue 34). The pause and replay menus,
   their confirmation boxes and a tournament's standings keep to the right side, a little narrower. With `hud_aspect = 0`
   they stay as before. The garage is laid over the whole screen as the game lays it in 4:3: its frame reaches both sides
   (it left a black band on the left and ran off the right), what is on the left stays on the left, the money and the
