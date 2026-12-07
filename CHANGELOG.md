@@ -34,6 +34,12 @@
   copied only when they changed. Measured on a laptop (i7-1360P) driving through the city at 120 fps: 3 to 5% less
   time on the GPU thread for each draw, a few tenths of a millisecond a frame at most. On a PC that drops frames in the
   city at 120 fps, 60 fps is still the setting that holds.
+- **The drawing thread no longer keeps a processor core busy while it waits for work** (xport 0.2.34): it spun for a
+  while each time it ran out of draws, which in the city was a good part of its time. It now sleeps sooner and is woken
+  in batches, when it has a processor core of its own (from three cores up). Measured alternating both in one drive
+  on a laptop (i7-1360P): a quarter to a third fewer processor cycles on that thread, and the graphics thread waits
+  about as long as before when it needs the frame finished. With two cores and four threads it shares a core with the
+  graphics thread and waits as before: asleep there it fell behind and more frames were late.
 - **The window remembers where it was and how big**, and whether it was maximized: at the next start it opens there
   (settings `window_left`, `window_top`, `window_width`, `window_height`, `window_maximized`). If that place is on a
   monitor no longer connected, it opens centred as before; if it is larger than the monitor's usable area, it is
