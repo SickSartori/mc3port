@@ -25,6 +25,10 @@
 
 ### Changed
 
+- **Compiled shaders come with mc3port again** (the `shader_cache` folder next to `mc3.exe`, 1.7 MB): the first drive
+  through a city no longer compiles them while you play. In a test drive from a clean install, the city's first
+  seconds compiled 105 shaders and about 5,500 draws waited for them or were left out for a frame; with the shipped
+  ones, none. A shader not among them is still compiled in the background and kept in your own `shader_cache`.
 - **A little less work for each thing the game draws**: its vertices go from the game's memory straight into the
   queue for the thread that draws (one copy instead of two), and its matrices, lights and vertex-program values are
   copied only when they changed. Measured on a laptop (i7-1360P) driving through the city at 120 fps: 3 to 5% less

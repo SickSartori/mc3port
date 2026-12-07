@@ -1,9 +1,10 @@
 # Builds the Release configuration and packages it for a GitHub release:
 #   dist/mc3port-<version>-windows-setup.exe     (installer, with Inno Setup 6.6+; skipped if it is missing. Older
 #                                                 launchers find their update by the "-setup.exe" ending)
-#   dist/mc3port-<version>-windows-portable.zip  (a folder "mc3port" with mc3.exe, mc3runtime.dll, README.txt, and the
-#                                                 other documents in docs; the same folder name in every version, so a
-#                                                 new zip extracted in the same place updates the old one)
+#   dist/mc3port-<version>-windows-portable.zip  (a folder "mc3port" with mc3.exe, mc3runtime.dll, README.txt, the
+#                                                 compiled shaders in shader_cache, and the other documents in docs; the
+#                                                 same folder name in every version, so a new zip extracted in the same
+#                                                 place updates the old one)
 #   dist/mc3port-<version>-linux-wine.tar.gz          (the portable folder plus install.sh for Wine, and the menu icon)
 #   dist/SHA256SUMS
 # The version comes from project(... VERSION ...) in CMakeLists.txt. No game file can end up in the package.
@@ -73,6 +74,10 @@ if ($From) {
     # Pictures for every HUD: mc3port's logo (textures_port/README.md)
     New-Item -ItemType Directory -Force "$stage\textures_port" | Out-Null
     Copy-Item textures_port/*.png, textures_port/README.md "$stage\textures_port"
+    # Compiled shaders, so that the first drive through a place compiles nothing while playing (renderer_d3d11.cpp,
+    # shipped_shader_file). Made again from play before a release: files of shaders no longer used are only space.
+    New-Item -ItemType Directory -Force "$stage\shader_cache" | Out-Null
+    Copy-Item shader_cache/*.cso "$stage\shader_cache"
     # mc3port's HUD: the radar the game draws, in its style (hud_mc3port/README.md)
     New-Item -ItemType Directory -Force "$stage\hud_mc3port" | Out-Null
     Copy-Item hud_mc3port/*.png, hud_mc3port/README.md "$stage\hud_mc3port"

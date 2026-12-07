@@ -34,9 +34,11 @@ cmake --build --preset pc-x86-debug
 
 Pacchetto della release (zip e SHA256SUMS in `dist/`): `pwsh -File tools/package.ps1`.
 
-Il pacchetto non contiene shader compilati: sono derivati da quelli del gioco e non nascono dalla build (SignPath firma
-solo ciò che la build produce dal sorgente). Ogni PC li compila la prima volta e li tiene in `Documenti\mc3port\shader_cache`.
-Il renderer di xport legge ancora anche `shader_cache` accanto a `mc3.exe`, se esiste.
+Il pacchetto contiene gli shader compilati della cartella `shader_cache` del repository (dalla 0.4.4; dalla 0.3.9 alla
+0.4.3 no, per la richiesta a SignPath, poi respinta): il renderer di xport li legge accanto a `mc3.exe`, così il primo
+giro in un posto non compila niente mentre si gioca. Ogni PC tiene quelli che compila in `Documenti\mc3port\shader_cache`.
+Prima di una release si rifanno: si gioca la build della release (le tre città, garage, gare, menu) e si uniscono i
+`.cso` della cartella dei dati a quelli del repository; i file di shader non più usati occupano solo spazio.
 
 ## Branch e rilasci
 

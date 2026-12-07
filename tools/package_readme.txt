@@ -54,9 +54,10 @@ FIRST START
    Next time the launcher opens on its main page: PLAY, Enter or A starts
    the game.
 
-The first time each graphics shader is needed it is compiled in the
-background, so the first minutes can hitch; the results are kept in the
-shader_cache folder and later runs are smooth from the start.
+The graphics shaders seen while mc3port was tested come compiled with it
+(the shader_cache folder next to mc3.exe). One it has not seen is compiled
+in the background the first time it is needed, which can hitch for a moment,
+and kept in your own shader_cache folder for the next runs.
 
 
 WHERE YOUR FILES ARE

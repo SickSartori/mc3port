@@ -297,8 +297,9 @@ processor does mostly on one thread. **One fast processor core matters more than
 game is not smooth on your PC, choose 30 fps, a lower internal resolution or the **Original** style, and please tell
 us how it runs.
 
-The first time each graphics shader is needed it is compiled, which can cause a short pause, for example on entering
-a city. The results are kept in the `shader_cache` folder, so later runs do not pause for them.
+The graphics shaders seen while mc3port was tested come compiled with it (`shader_cache` next to `mc3.exe`). One it
+has not seen is compiled the first time it is needed, which can cause a short pause, and kept in your own
+`shader_cache` folder, so later runs do not pause for it.
 
 ## Known issues
 
