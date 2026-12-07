@@ -15,6 +15,14 @@
   two PCs, through XLink Kai itself, against xemu, or in a race to the finish. The kernel's modular exponentiation (`XcModExp`, used by
   the network stack's key exchange) is implemented too: without it, hosting a match closed the game.
 
+- **The game's reverb** (setting `reverb`, on by default; a row in the launcher's Audio page): the game picks one of
+  ten kinds of room for its echo (concert hall, alley, stone corridor and others) and turns it on and off as you drive
+  through the city, which the Xbox's sound chip played and mc3port ignored. Now Windows' own I3DL2 reverb plays that
+  part, inside mc3port's mixer, on the sounds the game sends to it (the cars' engines, the traffic, the wind), with the
+  game's own values. Heard against a console or xemu: not yet. The log says every 10 seconds how loud the reverb was
+  next to the effects (`reverb peak`, `effects peak`); `MC3_AUDIO_FX=1` logs what the game asks of the sound chip's
+  effects and saves the effects program it loads (`logs/effects-image.bin`).
+
 ### Changed
 
 - **The window remembers where it was and how big**, and whether it was maximized: at the next start it opens there

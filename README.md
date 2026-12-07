@@ -248,6 +248,7 @@ The quickest choice is the **style**, above the tabs:
 | Modern effects | glow, sharpening, colour, vignette and ambient occlusion, on or off (F10 while playing); under them every value by itself, speed blur and light streaks too |
 | Gamma and brightness | the 3D scene's, with the modern effects on or off (the HUD, menus and films stay as they are): gamma 0.8 to 1.4 (1, the default, is the game's), brightness 80 to 120% (more lifts the dark parts) |
 | Volume | the game's sound, 0 to 100; even at 100 there is room for many sounds at once without distortion |
+| Reverb | the game's echo, in the places of the city where the game sets one (it picks a kind of room, from a concert hall to an alley, and turns it on and off as you drive), as the Xbox's sound chip plays it; on by default, off for the drier sound of earlier versions |
 | Frame counter | frames per second in a corner while playing; off by default |
 | HUD | the game's; HD, the game's redrawn (its pictures drawn again sharp, in the folder `hud_redrawn` beside mc3port; some dials and the fonts stay the game's); or mc3port's: speedometer, rev counter, gear, nitrous, slipstream, special ability, damage and the radar's ring drawn again, sharp at any resolution, in mph or km/h (the radar's map stays the game's) |
 | Sharp pictures | the radar's map, the icons, the letters and the cars' stickers enlarged with clean edges; on by default |
@@ -304,7 +305,7 @@ a city. The results are kept in the `shader_cache` folder, so later runs do not 
 - Only the European and USA releases of the Remix are supported.
 - Online play (Xbox Live) is not available. Split screen works.
 - On screens wider than 16:9, choose 21:9 in the settings: the menus keep their 16:9 shape and the race's texts come in towards the middle, and films and loading screens keep bars at the sides.
-- The Xbox sound chip's own effects, such as reverb, are not reproduced: the sound can be drier than on the console.
+- Of the Xbox sound chip's own effects only the reverb is reproduced (since 0.4.4, with Windows' own reverb taking the chip's place): the others the game loads with it are not, and the sound is in stereo only.
 - Linux (Wine, Proton) is experimental and only partly tested: see [Linux](#linux-experimental).
 
 See the [open issues](https://github.com/SickSartori/mc3port/issues) for anything reported since.
