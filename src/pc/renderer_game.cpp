@@ -40,6 +40,8 @@ ULONGLONG g_radar_seen[2]{};
 unsigned g_frame = 0, g_radar_frame[2]{~0u / 2, ~0u / 2};
 bool radar_shown(size_t i) { return g_frame - g_radar_frame[i] <= 1; }
 MenuPieces g_menu_pieces;  // what the menus drawn over the scene showed last (menu_shape.h)
+uint32_t g_menu_surface = 0;    // the buffer the menu's frame now being drawn goes into
+int g_presents_since_menu = 0;  // frames shown since a menu piece was drawn
 // The game's song title a little smaller than the game drew it, alike across and down (asked 3 Dec 2026).
 constexpr float kTitleSize = 0.9f;
 std::unordered_map<uint32_t, ULONGLONG> g_title_pages;  // font pages of the song's title, by address: last used then
@@ -237,6 +239,16 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     const float menu_narrow = width / height / std::min(shown, 16.0f / 9.0f);
     if (menu && over_shown_scene && !radar_up && hud_boxes().empty() && !song_title && menu_narrow < 0.99f &&
         menu_narrow > 0.8f) {
+        // A menu's frame ends where the next one starts, in the other buffer: the game starts it before the last one is
+        // shown, so a frame told by the presents held now and then only part of the menu, and the pause menu's panel
+        // was taken for something else for a frame (it jumped left and wider at 21:9). Shown frames count only for how
+        // long no menu was drawn. shortcut: two frames drawn into one buffer in a row count as one; MC3 alternates two.
+        if (surface.color_address != g_menu_surface) {
+            g_menu_pieces.next_frame();
+            if (g_presents_since_menu > 2) g_menu_pieces.forget();
+            g_menu_surface = surface.color_address;
+        }
+        g_presents_since_menu = 0;
         if (texture) {
             g_menu_pieces.note(menu->screen_left, menu->screen_right, width, menu->screen_top, menu->screen_bottom);
         } else {
@@ -493,7 +505,7 @@ void renderer_game_draw(const SurfaceState& surface, const DrawState& state, flo
 
 void renderer_game_frame_shown() {
     ++g_frame;
-    g_menu_pieces.next_frame();
+    ++g_presents_since_menu;
     hud_frame_shown();
 }
 

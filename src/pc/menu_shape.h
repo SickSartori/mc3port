@@ -66,6 +66,8 @@ public:
         drawn_ = false, since_ = 0;
         join(last_.width);
     }
+    // No menu for a while: the next frame's is a first one again.
+    void forget() { since_ = 1000; }
     // Whether a menu was on the picture just before. Its first frame tells nothing yet, and is left as drawn: narrowed
     // blind, its background's squares and the curve by the side moved for a frame (as the map opens).
     bool known() const { return since_ <= 2; }

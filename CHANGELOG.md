@@ -117,6 +117,12 @@
   the middle for those frames. It now stays as wide as the screen until the iris has closed to black, and the
   loading screen after it opens at 16:9 as before. Seen in dumps of a scripted run at 21:9.
 
+- **The pause menu no longer jumps** (seen on screens wider than 16:9): now and then, for a frame,
+  its panel was drawn further left and wider, as the game lays it. A menu's frames were told apart by the frames
+  shown, but the game starts the next frame before the last one is shown, so a frame could hold only part of the
+  menu. They are now told apart by the buffer each is drawn into. Seen in dumps of a scripted run at 21:9: a jump every
+  4 to 8 frames before, none in about 1000 frames after.
+
 - **Smoke at 60 and 120 fps**: the game's smoke faded and changed its pictures by whole steps a frame, written for the
   Xbox's frame rate. At 120 fps (and at times at 60) the fading step rounded to nothing, so the smoke of the tyres,
   the burnouts and the surfaces could stay solid and vanish at once at the end of its life (read in the game's code),
