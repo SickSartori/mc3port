@@ -95,7 +95,7 @@ const Setting kSettings[] = {
     {"ambient_occlusion", 0.6f, "Ambient occlusion (darker corners and contact areas): 0 = off, 1 = strong."},
     {"ambient_occlusion_radius", 1, "Ambient occlusion size: 0.5 = tight, 2 = wide."},
     {"system_link", 0, "System Link (Networking > System Link in the game), experimental: 1 = on, the game sends the Xbox network traffic of its System Link menus (matches of other copies of this port) over your local network or a tunnel program; 0 = off, nothing is opened on the network. Tried so far only with two copies on one PC. Windows may ask to allow the game on the private network."},
-    {"system_link_transport", 0, "How System Link's traffic travels when it is on: 0 = on your local network (UDP broadcast on port 9376), 1 = to a tunnel program such as XLink Kai at system_link_remote (UDP Tunnel, as in xemu)."},
+    {"system_link_transport", 0, "How System Link's traffic travels when it is on: 0 = on your local network (UDP broadcast on port 9376), 1 = to a tunnel program such as XLink Kai at system_link_remote (UDP Tunnel, as in xemu). On the local network the game takes frames only from private addresses, through a tunnel only from the tunnel program's address."},
 };
 
 struct TextSetting {
