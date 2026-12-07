@@ -255,10 +255,10 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
         const bool covers = std::min(menu->screen_right, width) - std::max(menu->screen_left, 0.0f) >= 0.9f * width;
         PieceShape shape;
         if (garage && wider < 0.99f && !covers) {
-            // The game's frame starts 36 of 720 in; left of it a black panel (solid from about -8) and grey squares, out of
+            // The game's frame starts 36 of 720 in; left of it a black panel (solid from about -4) and grey squares, out of
             // sight on 16:9. That band is widened to the screen's left side, so the frame meets the side there as on
             // 16:9 and the scene does not show past it. The frame runs off the right side as the game lays it.
-            const float middle = width / 2, frame = 36.0f / 720 * width, panel = -10.0f / 720 * width;
+            const float middle = width / 2, frame = 36.0f / 720 * width, panel = -2.0f / 720 * width;
             const auto shown = [&](float x) {
                 const float boxed = middle + (x - middle) * wider;
                 if (texture || x >= frame) return boxed;
