@@ -236,14 +236,19 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     if (menu && over_shown_scene && !radar_up && hud_boxes().empty() && !song_title && menu_narrow < 0.99f &&
         menu_narrow > 0.8f) {
         if (texture) {
-            g_menu_pieces.note(menu->screen_left, menu->screen_right, width);
+            g_menu_pieces.note(menu->screen_left, menu->screen_right, width, menu->screen_top, menu->screen_bottom);
         } else {
             g_menu_pieces.add(menu->screen_left, menu->screen_right, menu->screen_top, menu->screen_bottom, width,
                               width * (1 - menu_narrow) / 2);
         }
+        // The garage is laid over the whole picture as the game lays it, its letters and icons as in 4:3 (asked 7 Dec
+        // 2026): narrowed towards the middle, its frame left a band on the left and ran off the right side.
         const PieceShape shape =
-            menu_piece_shape(menu->screen_left, menu->screen_right, menu->screen_top, menu->screen_bottom, width,
-                             menu_narrow, texture != 0, g_menu_pieces, wider);
+            input_in_garage() && !g_menu_pieces.on_the_right(width)
+                ? garage_piece_shape(menu->screen_left, menu->screen_right, menu->screen_top, menu->screen_bottom, width,
+                                     menu_narrow * kSpread * wider, texture != 0, g_menu_pieces)
+                : menu_piece_shape(menu->screen_left, menu->screen_right, menu->screen_top, menu->screen_bottom, width,
+                                   menu_narrow, texture != 0, g_menu_pieces, wider);
         if (shape.factor != 1) n.factor = shape.factor, n.anchor = shape.anchor;
     }
     // Over the HUD on a screen wider than 16:9, the race's texts (its prompts, the countdown, the time and the place)

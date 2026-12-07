@@ -37,7 +37,9 @@
 - **The map, the pause menu, the garage and the loading screens keep their shape in 16:9** (issue 36): their letters
   and icons are as wide as in 4:3, no longer a third wider, nor are the replay's controls. The pause and replay menus,
   their confirmation boxes and a tournament's standings keep to the right side, a little narrower. With `hud_aspect = 0`
-  they stay as before.
+  they stay as before. The garage is laid over the whole screen as the game lays it in 4:3: its frame reaches both sides
+  (it left a black band on the left and ran off the right), what is on the left stays on the left, the money and the
+  buttons on the right, the titles in the middle.
 - **The films fill the picture's width in 16:9**: the game draws its films (cutscenes, tutorials and rewards, all 4:3
   pictures) 640 pixels wide on a frame of 720, which left a black bar down each side. They are now enlarged, the shape
   the game gives them kept, until they reach the sides; a little of their top and bottom is cut. The black bands of the

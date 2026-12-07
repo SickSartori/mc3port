@@ -529,6 +529,7 @@ const Redirect kRedirects[] = {
 }  // namespace
 
 bool input_in_world() { return g_in_world; }
+bool input_in_garage() { return g_in_garage; }
 
 void input_note_file_opened(const std::string& path) {
     std::string lower = path;

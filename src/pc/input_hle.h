@@ -8,7 +8,7 @@
 namespace xport::pc {
 
 // Redirects the XPP gamepad functions (XGetDevices, XGetDeviceChanges, XInputOpen/Close/GetState/SetState/
-// GetCapabilities) to the PC's XInput controllers, with the keyboard as controller 1 when no pad is there.
+// GetCapabilities) to the PC's XInput controllers, with the keyboard as controller 1 too.
 // Only for the XBE whose addresses were analysed (MC3 PAL).
 //
 // MC3_INPUT_SCRIPT="<seconds>:<button>,<from>-<to>:<button>,...": taps (200 ms) or holds buttons of a virtual
@@ -21,6 +21,8 @@ void input_note_file_opened(const std::string& path);
 // Past a loading screen and not back in a menu (its background's file): in the city or a race, the camera before a
 // race too, when no HUD is up yet.
 bool input_in_world();
+// In the garage's menus (from its Flash file until the transition out or a loading screen).
+bool input_in_garage();
 
 // Watches the controllers' Back+Start (the in-game menu) from every frame the port shows, so a tap counts whatever
 // the game's own polling pace.
