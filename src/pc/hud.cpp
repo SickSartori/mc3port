@@ -638,6 +638,10 @@ bool hud_song_title_shown() {
     return !g_song_text.empty() && GetTickCount64() - g_song_at < 6000;
 }
 
+// The special ability's arc round the radar, in degrees clockwise from up, and its mark; the nitrous's on the
+// speedometer is its mirror image.
+constexpr float kSpecialTop = 30, kSpecialBottom = 150, kSpecialMark = kSpecialTop - 14;
+
 void hud_draw(ImDrawList* list, const HudFonts& fonts) {
     const ShownPicture pic = renderer_shown_picture();
     if (pic.surface_width <= 0 || pic.window_width <= 0) return;
@@ -694,7 +698,7 @@ void hud_draw(ImDrawList* list, const HudFonts& fonts) {
         // The special ability's charge, a bar of its own beside the radar (asked for 28 Nov 2026): an arc hugging the
         // radar's right side, filling from the bottom up in the HUD's colour as the car goes, on a dark band, SP above
         // its top, lit when a charge is stored; the stored charges are dashes along it, one each.
-        constexpr float kBottom = 150, kTop = 30;  // degrees, clockwise from up
+        constexpr float kBottom = kSpecialBottom, kTop = kSpecialTop;
         const float r = radar_r * 1.16f, width = 0.08f * radar_r;
         arc(list, radar_c, r, kTop - 2, kBottom + 2, colour(11, 11, 13, 0.85f), width + 0.04f * radar_r);
         arc(list, radar_c, r, kTop, kBottom, colour(255, 255, 255, 0.28f), width);
@@ -708,7 +712,7 @@ void hud_draw(ImDrawList* list, const HudFonts& fonts) {
             arc(list, radar_c, stack_r, from, to, accent, stack_w);
         }
         const bool ready = g_special.stacks > 0;
-        const ImVec2 m = polar(radar_c, r, kTop - 14);
+        const ImVec2 m = polar(radar_c, r, kSpecialMark);
         const float mr = 0.11f * radar_r;
         list->AddCircleFilled(ImVec2(m.x, m.y + 0.02f * radar_r), mr + 0.01f * radar_r, colour(0, 0, 0, 0.45f), 32);
         list->AddCircleFilled(m, mr, ready ? accent : colour(43, 44, 49), 32);
@@ -757,7 +761,7 @@ void hud_draw(ImDrawList* list, const HudFonts& fonts) {
             if (!text) std::snprintf(digit, sizeof(digit), "%d", p.gear), text = digit;
             centred_text(list, fonts.numbers, 34 * s, ImVec2(c.x - 1 * s, c.y), colour(17, 17, 17), text);
         }
-        // The outer ring, apart from the face: nitrous lower left, slipstream lower right. Each meter on a dark band of
+        // The outer ring, apart from the face: nitrous on the left, slipstream lower right. Each meter on a dark band of
         // its own (so it stands out from the scene and from the next one), and a mark at its end: N2O, >>.
         const float outer = 142 * s, thick = 8 * s;
         const auto meter = [&](float from, float to, float fill_from, float fill_to, ImU32 fill) {
@@ -771,16 +775,19 @@ void hud_draw(ImDrawList* list, const HudFonts& fonts) {
         };
         if (p.nitro >= 0) {
             // A piece of the arc for each bottle the car holds, filled from the bottom: what is left is seen at a look.
+            // The special ability's arc mirrored (asked for 7 Dec 2026): the same height on the other side, its mark at
+            // the top end as the SP's.
             const ImU32 nitro = colour(channel(p.nitro_colour[0]), channel(p.nitro_colour[1]), channel(p.nitro_colour[2]));
-            const float piece = 90.0f / static_cast<float>(p.bottles);
+            constexpr float kFrom = 360 - kSpecialBottom, kSpan = kSpecialBottom - kSpecialTop;
+            const float piece = kSpan / static_cast<float>(p.bottles);
             constexpr float kGap = 5;  // degrees between two bottles, the dark bands' edges in it
             for (int i = 0; i < p.bottles; ++i) {
-                const float from = 205 + piece * i + (i ? kGap / 2 : 0);
-                const float to = 205 + piece * (i + 1) - (i + 1 < p.bottles ? kGap / 2 : 0);
+                const float from = kFrom + piece * i + (i ? kGap / 2 : 0);
+                const float to = kFrom + piece * (i + 1) - (i + 1 < p.bottles ? kGap / 2 : 0);
                 meter(from, to, from, from + (to - from) * std::clamp(p.nitro - i, 0.0f, 1.0f), nitro);
             }
             // its mark at the top end, in a disc like the gear's, in the nitrous's colour while some is left
-            const ImVec2 m = polar(speed_centre, outer, 305);
+            const ImVec2 m = polar(speed_centre, outer, 360 - kSpecialMark);
             list->AddCircleFilled(ImVec2(m.x, m.y + 2 * s), 17 * s, colour(0, 0, 0, 0.45f), 32);
             list->AddCircleFilled(m, 16 * s, p.nitro > 0.01f ? nitro : colour(43, 44, 49), 32);
             list->AddCircle(m, 16 * s, colour(11, 11, 13), 32, 2 * s);

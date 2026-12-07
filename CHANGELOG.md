@@ -54,7 +54,8 @@
   program, and starts it when you press Install. If that cannot be done, your browser downloads it as before. The
   portable and Linux packages are updated as before. It shows from the update after this one.
 - **The nitrous gauge of mc3port's HUD is cut into the car's bottles**, as many as it holds, so what is left is seen
-  at a look.
+  at a look. It sits on the speedometer's inner side as the special ability's bar on the radar's, at the same height,
+  its N2O mark at the top end as the SP.
 - **The log records each press of the D-pad's left and right in the city and races** (they change the song), to look
   into songs that change by themselves (issue 43).
 - **The map, the pause menu, the garage and the loading screens keep their shape in 16:9** (issue 36): their letters
