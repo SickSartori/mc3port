@@ -16,5 +16,15 @@ int main() {
     CHECK(step_sixtieths(2, 1.35f) == 1);  // clearly back to 60 fps
     CHECK(step_sixtieths(2, 3.0f) == 3);   // much slower: straight to 1/20 s
     CHECK(step_sixtieths(3, 1.0f) == 1);   // back to full speed in one go
+
+    // A clock's whole sixtieths, from steps of 1/30, 1/60 and 1/120 s: 2, 1 and every other frame 1.
+    float clock = 0;
+    uint32_t total = 0;
+    for (int i = 0; i < 120; ++i, clock += 1.0f / 120) total += whole_steps_passed(clock, 1.0f / 120, 60);
+    CHECK(total == 60);
+    CHECK(whole_steps_passed(10.0f, 1.0f / 30, 60) == 2);
+    CHECK(whole_steps_passed(10.0f, 1.0f / 60, 60) == 1);
+    CHECK(whole_steps_passed(10.0f, 1.0f / 30, 30) == 1);
+    CHECK(whole_steps_passed(10.0f, 0, 60) == 0);
     return test_result();
 }

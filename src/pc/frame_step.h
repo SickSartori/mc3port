@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 namespace xport::pc {
 
@@ -16,6 +17,14 @@ inline float step_sixtieths(float current, float measured) {
     if (nearest > current && measured < current + 0.75f) return current;
     if (nearest < current && measured > current - 0.6f) return current;
     return nearest;
+}
+
+// Whole steps of 1/rate s a clock passes going from `before` to `before + step`: the frame's share of something the
+// game did once a frame at 60 or 30 fps. A thousandth of a step more, so that a clock a hair under a whole step
+// still counts it.
+inline uint32_t whole_steps_passed(float before, float step, float rate) {
+    if (step <= 0) return 0;
+    return static_cast<uint32_t>(std::floor((before + step) * rate + 0.001f) - std::floor(before * rate + 0.001f));
 }
 
 }  // namespace xport::pc

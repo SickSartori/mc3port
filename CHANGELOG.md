@@ -79,6 +79,14 @@
 
 ### Fixed
 
+- **Smoke at 60 and 120 fps**: the game's smoke faded and changed its pictures by whole steps a frame, written for the
+  Xbox's frame rate. At 120 fps (and at times at 60) the fading step rounded to nothing, so the smoke of the tyres,
+  the burnouts and the surfaces could stay solid and vanish at once at the end of its life (read in the game's code),
+  and its pictures turned two or four times too fast. One kind of tyre smoke was also emitted once a frame, twice or
+  four times as much as on the Xbox. These now follow the game's time: measured in the log, the smoke systems take the
+  same number of steps a second at 30, 60 and 120 fps. Not yet looked at on screen next to the Xbox; that tyre smoke
+  was not seen in the runs, only its switch. `MC3_TRACE_SMOKE=1` logs the counts every 10 seconds.
+
 - **A stray word in the GPU's commands no longer stops the game** (issue 47, "GPU generated an error", a stop at
   0041B77A; reported on Linux with Wine or Proton, and seen once in 18 starts on Windows): the game's Direct3D stops
   with that error when a software method of a kind it has no code for reaches it, which it never sends itself, so the

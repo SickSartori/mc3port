@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -160,7 +161,14 @@ void use_fixed_step(float step) {
 std::atomic<bool> g_race_starting{false};
 float nominal_step() { return 1.0f / std::clamp(setting_at_start("frame_rate"), 30.0f, 120.0f); }
 
+// The frames a second the game had on the Xbox where it is now (count * rate: 60 in menus, 30 in races), for what it
+// does once a frame (the smoke below).
+float g_xbox_frame_rate = 30;
+
 void __cdecl set_fixed_step(float rate, uint32_t count) {
+    const float xbox_rate = std::clamp(static_cast<float>(count) * rate, 15.0f, 120.0f);
+    if (xbox_rate != g_xbox_frame_rate) log_line("time: %.0f frames a second on the Xbox here", xbox_rate);
+    g_xbox_frame_rate = xbox_rate;
     *g_fixed_rate = rate;
     *g_fixed_count = count;
     *g_fixed_mode = 1;
@@ -617,11 +625,189 @@ __declspec(naked) void unregister_wave_bank() {
     }
 }
 
+// --- smoke at 60 and 120 fps ---
+//
+// The game's particles move and age by the frame's step (0x4B2D48), but three things in its smoke count frames, made
+// for the frame rate the game had on the Xbox (g_xbox_frame_rate: 60 in menus, 30 in races):
+//  - a tyre smoke (0x79BB0, per car, while [[0x4D6308]] is on): each wheel whose flag says it slips emits one particle
+//    a frame (Emit(1), 0x7A160). Now one an Xbox frame at any frame rate,
+//    a count kept per car and wheel in 1/120 s.
+//  - the second kind of particles (update 0x21E380: surface, skid and burnout smoke) fade and turn by whole steps a
+//    frame, written for 1/60 s and scaled by step * 60, then cut to whole numbers (cvttss2si 0x21E586, 0x21E5DD): at
+//    120 fps a -1 a sixtieth became 0 a frame and the smoke never faded, then vanished at the end of its life. The
+//    scale is now the whole sixtieths a clock kept for the system passed this frame: 2 at 30 fps as before, 1 at 60,
+//    0 or 1 at 120. Its size, a float, keeps growing by step * 60 (0x21E5E8).
+//  - the same system turns its pictures one frame a call (0x21E6B0) and counts [this+0x3C] down by one (0x21E728): now
+//    by the Xbox frames that clock passed.
+// Particles do not move cars, but their emitter may draw the game's random numbers: the counts restart with each
+// race and its replay (race_state_changed), and they follow the replay's steps, so both emit alike.
+
+struct WheelSmoke {
+    uint32_t car;
+    uint32_t ticks[4];  // 1/120 s not yet emitted, per wheel
+};
+WheelSmoke g_wheel_smoke[16] = {};
+uint32_t g_wheel_smoke_next = 0;  // slot taken when no slot has the car
+
+// MC3_TRACE_SMOKE=1: the tyre smoke's calls and particles every 10 s (diagnostic).
+const bool g_trace_smoke = GetEnvironmentVariableA("MC3_TRACE_SMOKE", nullptr, 0) != 0;
+uint32_t g_smoke_calls = 0, g_smoke_emitted = 0, g_smoke_updates = 0, g_smoke_sixtieths = 0;
+
+void trace_smoke() {
+    static uint64_t next = 0;
+    const uint64_t now = GetTickCount64();
+    if (next == 0) next = now + 10000;
+    if (now < next) return;
+    next = now + 10000;
+    const auto* flag = *reinterpret_cast<const uint8_t* const*>(0x4D6308);  // the tyre smoke's switch (0x7A002)
+    log_line("smoke: last 10 s, tyre smoke %u calls, %u particles (switch %d); particle updates %u, %u sixtieths",
+             g_smoke_calls, g_smoke_emitted, flag ? *flag : -1, g_smoke_updates, g_smoke_sixtieths);
+    g_smoke_calls = g_smoke_emitted = g_smoke_updates = g_smoke_sixtieths = 0;
+}
+
+// Particles for this car's wheel (0..3) this frame: one an Xbox frame of game time.
+uint32_t __cdecl tyre_smoke_count(uint32_t car, uint32_t wheel) {
+    WheelSmoke* slot = nullptr;
+    for (WheelSmoke& s : g_wheel_smoke) {
+        if (s.car == car) slot = &s;
+    }
+    if (!slot) {
+        slot = &g_wheel_smoke[g_wheel_smoke_next++ % 16];
+        *slot = {car, {}};
+    }
+    uint32_t& ticks = slot->ticks[wheel & 3];
+    ticks += static_cast<uint32_t>(std::lround(std::clamp(*g_step, 0.0f, 1.0f) * 120));
+    const auto per_particle = static_cast<uint32_t>(std::lround(120 / g_xbox_frame_rate));
+    const uint32_t count = ticks / per_particle;
+    ticks %= per_particle;
+    if (g_trace_smoke) {
+        ++g_smoke_calls;
+        g_smoke_emitted += count;
+        trace_smoke();
+    }
+    return count;
+}
+
+// Replaces "mov ecx,[5018E0h]; mov edx,[ecx]; push 1; call [edx+10h]" at 0x7A160 (esi the car, ebp the wheel times
+// 0x14), back at 0x7A16D.
+__declspec(naked) void tyre_smoke_emit() {
+    __asm {
+        mov eax, ebp
+        mov ecx, 0x14
+        xor edx, edx
+        div ecx
+        push eax
+        push esi
+        call tyre_smoke_count
+        add esp, 8
+        test eax, eax
+        jz done
+        push eax
+        mov ecx, 0x005018E0
+        mov ecx, dword ptr [ecx]
+        mov edx, dword ptr [ecx]
+        call dword ptr [edx + 10h]
+    done:
+        push 0x0007A16D
+        ret
+    }
+}
+
+uint32_t g_particle_frames = 0;  // this call's Xbox frames, for the pictures and the countdown
+float g_particle_growth = 0;     // this call's step * 60 as before, for the size, which grows smoothly
+
+// The scale for the whole steps: sixtieths (and Xbox frames) that pass on this system's clock in this step. The
+// clock is the port's: [this+0x40] starts again every update. Kept under a second, a whole number of both.
+std::map<uint32_t, float> g_particle_clocks;
+
+float __cdecl particle_sixtieths(uint32_t system, float step) {
+    if (g_particle_clocks.size() > 256) g_particle_clocks.clear();  // systems come and go with the places
+    float& clock = g_particle_clocks[system];
+    const uint32_t sixtieths = whole_steps_passed(clock, step, 60);
+    g_particle_frames = whole_steps_passed(clock, step, g_xbox_frame_rate);
+    g_particle_growth = step * 60;
+    if (step > 0) clock = std::fmod(clock + step, 1.0f);
+    if (g_trace_smoke) {
+        ++g_smoke_updates;
+        g_smoke_sixtieths += sixtieths;
+        trace_smoke();
+    }
+    return static_cast<float>(sixtieths);
+}
+
+// Replaces "mulss xmm0,[448DF0h]" (step * 60) at 0x21E392 (ebp the system, xmm0 and xmm5 the step), back at 0x21E39A.
+__declspec(naked) void particle_scale() {
+    __asm {
+        sub esp, 8
+        movss dword ptr [esp + 4], xmm5
+        mov dword ptr [esp], ebp
+        call particle_sixtieths
+        fstp dword ptr [esp]
+        movss xmm0, dword ptr [esp]
+        mov eax, 0x004B2D48
+        movss xmm5, dword ptr [eax]  // the step again, as 0x21E383 read it
+        add esp, 8
+        push 0x0021E39A
+        ret
+    }
+}
+
+// Replaces "movss xmm1,[eax+20h]; lea ecx,[ebx+edx+4]; mulss xmm1,xmm0" at 0x21E5E8, back at 0x21E5F5: the size
+// grows by step * 60 as before, not by whole sixtieths.
+__declspec(naked) void particle_growth() {
+    __asm {
+        movss xmm1, dword ptr [eax + 20h]
+        lea ecx, [ebx + edx + 4]
+        mulss xmm1, g_particle_growth
+        push 0x0021E5F5
+        ret
+    }
+}
+
+// Replaces the picture's next frame at 0x21E6A5 (ecx the first, esi the end, eax free), back at 0x21E6BA:
+// first + (frame - first + Xbox frames) % (end - first).
+__declspec(naked) void particle_picture() {
+    __asm {
+        mov eax, dword ptr [ebp + 10h]
+        lea edi, [ebx + eax]
+        movsx eax, byte ptr [edi]
+        sub eax, ecx
+        add eax, g_particle_frames
+        sub esi, ecx
+        cdq
+        idiv esi
+        add dl, cl
+        mov byte ptr [edi], dl
+        push 0x0021E6BA
+        ret
+    }
+}
+
+// Replaces the countdown at 0x21E721 ("if ([ebp+3Ch] > 0) [ebp+3Ch]--"), back at 0x21E72C; not below 0.
+__declspec(naked) void particle_countdown() {
+    __asm {
+        mov eax, dword ptr [ebp + 3Ch]
+        test eax, eax
+        jle done
+        sub eax, g_particle_frames
+        jge store
+        xor eax, eax
+    store:
+        mov dword ptr [ebp + 3Ch], eax
+    done:
+        push 0x0021E72C
+        ret
+    }
+}
+
 // The race's state (0x1C3B70, thiscall (state), ret 4; called with 2 by 0x273537 for a new race and for its replay):
 // from 2 to the next state the fixed step is the frame rate's (g_race_starting).
 void __stdcall race_state_changed(uint32_t state) {
     if (state == 2) {
         g_race_starting = true;
+        std::fill(std::begin(g_wheel_smoke), std::end(g_wheel_smoke), WheelSmoke{});
+        g_particle_clocks.clear();
+        g_wheel_smoke_next = 0;
         g_frame_period = nominal_step();
         use_fixed_step(g_frame_period);
     } else {
@@ -715,6 +901,16 @@ const JumpPatch kJumpPatches[] = {
      reinterpret_cast<const void*>(&register_streamed_wave_bank)},
     {"XACT UnRegisterWaveBank", 0x00407612, {0x56, 0x57, 0xE8, 0x67, 0xE4, 0xFF, 0xFF},
      reinterpret_cast<const void*>(&unregister_wave_bank)},
+    {"tyre smoke, by Xbox frames", 0x0007A160, {0x8B, 0x0D, 0xE0, 0x18, 0x50, 0x00, 0x8B, 0x11, 0x6A, 0x01, 0xFF, 0x52, 0x10},
+     reinterpret_cast<const void*>(&tyre_smoke_emit)},
+    {"particle fade, whole sixtieths", 0x0021E392, {0xF3, 0x0F, 0x59, 0x05, 0xF0, 0x8D, 0x44, 0x00},
+     reinterpret_cast<const void*>(&particle_scale)},
+    {"particle size, by the step", 0x0021E5E8, {0xF3, 0x0F, 0x10, 0x48, 0x20, 0x8D, 0x4C, 0x13, 0x04, 0xF3, 0x0F, 0x59, 0xC8},
+     reinterpret_cast<const void*>(&particle_growth)},
+    {"particle pictures, by Xbox frames", 0x0021E6A5, {0x8B, 0x45, 0x10, 0x8D, 0x3C, 0x03, 0x0F, 0xBE, 0x07},
+     reinterpret_cast<const void*>(&particle_picture)},
+    {"particle countdown, by Xbox frames", 0x0021E721, {0x8B, 0x45, 0x3C, 0x85, 0xC0, 0x7E, 0x04, 0x48, 0x89, 0x45, 0x3C},
+     reinterpret_cast<const void*>(&particle_countdown)},
     {"D3D kick-off", 0x004163E7, {0x8B, 0x88, 0x10, 0x04, 0x10}, reinterpret_cast<const void*>(&kick_off_without_trap)},
     {"D3D read of GET", 0x00416260, {0x8B, 0x81, 0x20, 0x1C, 0x00}, reinterpret_cast<const void*>(&read_get_without_trap)},
 };
