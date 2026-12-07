@@ -9,4 +9,4 @@ Pictures mc3port shows in place of the game's, with every HUD, named after the h
   middle of a picture of the same shape (1536x384) to keep its proportions. `0A8654940F6DD42F.png` is the same
   smeared sideways, the copy the title screen moves across.
 
-Shown only with the setting `port_logo = 1` (the launcher's Logo: mc3port); the launcher's own header uses it always.
+Always shown, as is the launcher's own header.

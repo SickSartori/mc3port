@@ -71,7 +71,6 @@ const Setting kSettings[] = {
     {"loading_screen_seconds", 0, "The game's loading screens stay at least this many seconds, any number; never less than 2 (0 = the shortest)."},
     {"skip_intro", 1, "Skip the films at start (Rockstar logos and the game's intro): 1 = yes, 0 = show them."},
     {"settings_revision", 1, "Which of mc3port's one-time changes to older settings files are done; leave it as it is."},
-    {"port_logo", 1, "The game's logo on its legal and title screens: 1 = mc3port's, with PC Port under it; 0 = the game's own."},
     {"legal_screen", 1, "Legal screen at start: 1 = the game's own drawn by mc3port, with its credit as the last lines (European disc); 0 = the game's own, as on the Xbox."},
     {"rumble", 100, "How strongly the controllers rumble, in percent of what the game asks: 100 = like the Xbox, 0 = never."},
     {"pause_in_background", 1, "Pause the game (in-game menu) when its window goes to the background: 1 = yes, 0 = no."},
@@ -239,15 +238,8 @@ void settings_load(const std::filesystem::path& file) {
         setting_save("motion_blur", 0);
         log_line("settings: motion_blur 0.5 (the old default) is now 0");
     }
-    // Revision 1 (0.4.4): mc3port's logo, with PC Port under, is the default again. Files from before held
-    // port_logo = 0, the default of 0.4.2 and 0.4.3 (issue 40), written for every player whether chosen or not.
-    if (!has_revision) {
-        if (g_values["port_logo"] == 0) {
-            setting_save("port_logo", 1);
-            log_line("settings: port_logo 0 (the default before 0.4.4) is now 1");
-        }
-        setting_save("settings_revision", 1);
-    }
+    // Revision 1 (0.4.4): files from before have none (they held port_logo, a choice gone since: always mc3port's logo).
+    if (!has_revision) setting_save("settings_revision", 1);
     for (auto& [key, value] : g_values) {
         char text[32] = {};
         if (GetEnvironmentVariableA(environment_name(key.c_str()).c_str(), text, sizeof(text))) {

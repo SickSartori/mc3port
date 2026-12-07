@@ -52,14 +52,11 @@ int main() {
     CHECK(same(setting("sharpen"), 0.75f));
     CHECK(same(setting("frame_rate"), 30));
 
-    // A file from before 0.4.4 (no settings_revision): port_logo 0, the old default, becomes 1 once; after that a 0
-    // chosen again stays.
+    // A file from before 0.4.4 (no settings_revision) gets revision 1; its port_logo line, a choice gone since, is
+    // not read.
     write_file(file, std::string("port_logo = 0\n"));
     settings_load(file);
-    CHECK(same(setting("port_logo"), 1));
     CHECK(read_file(file).find("settings_revision = 1") != std::string::npos);
-    setting_save("port_logo", 0);
-    settings_load(file);
     CHECK(same(setting("port_logo"), 0));
 
     return test_result();
