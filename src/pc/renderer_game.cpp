@@ -241,14 +241,18 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
             g_menu_pieces.add(menu->screen_left, menu->screen_right, menu->screen_top, menu->screen_bottom, width,
                               width * (1 - menu_narrow) / 2);
         }
-        // The garage is laid over the whole picture as the game lays it, its letters and icons as in 4:3 (asked 7 Dec
-        // 2026): narrowed towards the middle, its frame left a band on the left and ran off the right side.
+        // In 16:9 the garage is laid over the whole picture as the game lays it, its letters and icons as in 4:3 (asked 7
+        // Dec 2026): narrowed towards the middle, its frame left a band on the left and ran off the right side. Wider
+        // than 16:9 the whole of it is shown as on a 16:9 screen in the middle, but for what covers the picture (asked 7
+        // Dec 2026): its lines, found from the last frame's, jumped for a frame as icons slid and texts came in.
+        const bool garage = input_in_garage() && !g_menu_pieces.on_the_right(width);
+        const bool covers = std::min(menu->screen_right, width) - std::max(menu->screen_left, 0.0f) >= 0.9f * width;
         const PieceShape shape =
-            input_in_garage() && !g_menu_pieces.on_the_right(width)
-                ? garage_piece_shape(menu->screen_left, menu->screen_right, menu->screen_top, menu->screen_bottom, width,
-                                     menu_narrow * kSpread * wider, texture != 0, g_menu_pieces)
-                : menu_piece_shape(menu->screen_left, menu->screen_right, menu->screen_top, menu->screen_bottom, width,
-                                   menu_narrow, texture != 0, g_menu_pieces, wider);
+            garage && wider < 0.99f ? (covers ? PieceShape{} : PieceShape{wider, width / 2})
+            : garage ? garage_piece_shape(menu->screen_left, menu->screen_right, menu->screen_top, menu->screen_bottom,
+                                          width, menu_narrow * kSpread, texture != 0, g_menu_pieces)
+                     : menu_piece_shape(menu->screen_left, menu->screen_right, menu->screen_top, menu->screen_bottom,
+                                        width, menu_narrow, texture != 0, g_menu_pieces, wider);
         if (shape.factor != 1) n.factor = shape.factor, n.anchor = shape.anchor;
     }
     // Over the HUD on a screen wider than 16:9, the race's texts (its prompts, the countdown, the time and the place)

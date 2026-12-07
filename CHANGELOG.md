@@ -60,9 +60,10 @@
 - **The map, the pause menu, the garage and the loading screens keep their shape in 16:9** (issue 36): their letters
   and icons are as wide as in 4:3, no longer a third wider, nor are the replay's controls or the "To Skip" hint in the camera before a race (issue 34). The pause and replay menus,
   their confirmation boxes and a tournament's standings keep to the right side, a little narrower. With `hud_aspect = 0`
-  they stay as before. The garage is laid over the whole screen as the game lays it in 4:3: its frame reaches both sides
-  (it left a black band on the left and ran off the right), what is on the left stays on the left, the money and the
-  buttons on the right, the titles in the middle.
+  they stay as before. In 16:9 the garage is laid over the whole screen as the game lays it in 4:3: its frame reaches
+  both sides (it left a black band on the left and ran off the right), what is on the left stays on the left, the money
+  and the buttons on the right, the titles in the middle. On wider screens it is shown whole as on a 16:9 screen in
+  the middle, the scene behind it over the whole screen; its frame runs off the right of that as the game lays it.
 - **The films fill the picture's width in 16:9**: the game draws its films (cutscenes, tutorials and rewards, all 4:3
   pictures) 640 pixels wide on a frame of 720, which left a black bar down each side. They are now enlarged, the shape
   the game gives them kept, until they reach the sides; a little of their top and bottom is cut. The black bands of the
@@ -100,11 +101,10 @@
 - **Garage letters on a wide screen**: a line of text the game had left out for a frame (the title as the vehicle
   changes) or that was new on screen was narrowed letter by letter, so for a frame its letters spread across the
   menu. It now keeps the line it had the frame before, or the one its letters make so far. Seen in dumps of a
-  scripted garage run at 21:9 and 16:9; one frame is still off at 21:9, as a panel opens under the title.
+  scripted garage run in 16:9 (wider screens now show the garage as 16:9).
 
 - **The garage's grey squares flashing on a wide screen**: the game now and then draws a frame without them, and on
-  the next one they were taken for letters and narrowed, for a frame. They are now told by the frame before too. In a
-  scripted garage run at 21:9, the squares narrowed by mistake went from about 1900 to 124.
+  the next one they were taken for letters and narrowed, for a frame. They are now told by the frame before too.
 
 - **Smoke at 60 and 120 fps**: the game's smoke faded and changed its pictures by whole steps a frame, written for the
   Xbox's frame rate. At 120 fps (and at times at 60) the fading step rounded to nothing, so the smoke of the tyres,
