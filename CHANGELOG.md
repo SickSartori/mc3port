@@ -107,6 +107,11 @@
 - **The garage's grey squares flashing on a wide screen**: the game now and then draws a frame without them, and on
   the next one they were taken for letters and narrowed, for a frame. They are now told by the frame before too.
 
+- **From the loading screen to the garage, no more jumps**: the loading screen's picture narrowed for its last
+  second (the garage's screens load while it is still up and it was taken for the garage), and on screens wider
+  than 16:9 the garage's first frame was laid as the loading screen before it. Both are now told by the frame being
+  drawn. Seen in dumps of scripted runs at 16:9 and 21:9.
+
 - **Smoke at 60 and 120 fps**: the game's smoke faded and changed its pictures by whole steps a frame, written for the
   Xbox's frame rate. At 120 fps (and at times at 60) the fading step rounded to nothing, so the smoke of the tyres,
   the burnouts and the surfaces could stay solid and vanish at once at the end of its life (read in the game's code),

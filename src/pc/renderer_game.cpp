@@ -143,9 +143,11 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     bottom = std::min(bottom, static_cast<float>(surface.clip_y + surface.clip_height));
     if (left > right || top > bottom) return n;
     const float narrow = width / height / renderer_aspect();
-    // By the shape the frames are shown at (a screen with no 3D scene is shown 16:9 at most), and how much of a
-    // narrowing a screen wider than 16:9 adds to 16:9's: 1 up to 16:9.
-    const float shown = picture.window_height > 0 ? picture.window_width / picture.window_height : renderer_aspect();
+    // By the shape this frame will be shown at (a screen with no 3D scene is shown 16:9 at most), and how much of a
+    // narrowing a screen wider than 16:9 adds to 16:9's: 1 up to 16:9. From this frame's scene, drawn before its menus:
+    // the last frame shown was a frame late where a loading screen gave way to the garage (its first frame unnarrowed).
+    const bool scene_now = renderer_scene_noted(surface.color_address);
+    const float shown = scene_now ? renderer_aspect() : std::min(renderer_aspect(), 16.0f / 9.0f);
     const float wider = shown > 1.79f ? 16.0f / 9.0f / shown : 1.0f;
     const bool over_shown_scene = renderer_over_shown_scene(surface);
     // The song's title and artist, shown on a song change between the radar and the dials (y 355 to 395 of 480), letter
@@ -247,7 +249,9 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
         // Dec 2026): its lines, found from the last frame's, jumped for a frame as icons slid and texts came in.
         // Wider than 16:9 not by on_the_right, told by the last frame: a frame of a vehicle change without the left
         // side's pieces sent the whole garage aside for a frame.
-        const bool garage = input_in_garage() && (wider < 0.99f || !g_menu_pieces.on_the_right(width));
+        // Only once the garage's scene is drawn: the loading screen stays up a second after the garage's screens load,
+        // and took the garage's shape then.
+        const bool garage = input_in_garage() && scene_now && (wider < 0.99f || !g_menu_pieces.on_the_right(width));
         const bool covers = std::min(menu->screen_right, width) - std::max(menu->screen_left, 0.0f) >= 0.9f * width;
         PieceShape shape;
         if (garage && wider < 0.99f && !covers) {

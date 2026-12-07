@@ -872,10 +872,10 @@ void draw(uint32_t count, const VertexSource& source, Fetch fetch) {
     const SurfaceState target = surface();
     if (!target.width || !target.height) return;
 
-    // Setting widescreen 2: a frame with a vertex in perspective is a 3D scene, shown as wide as the screen; films and
-    // loading screens are flat (w 1) and stay 16:9. The first vertex of each draw, until one is in perspective.
-    static const bool wider = renderer_aspect() > 16.0f / 9.0f + 0.01f;
-    if (wider && target.width >= 640 && count && !renderer_scene_noted(target.color_address)) {
+    // A frame with a vertex in perspective is a 3D scene: with setting widescreen 2 shown as wide as the screen, films
+    // and loading screens are flat (w 1) and stay 16:9. The first vertex of each draw, until one is in perspective. On
+    // every screen shape: the garage's menus are told from the loading screen before them by it.
+    if (target.width >= 640 && count && !renderer_scene_noted(target.color_address)) {
         Vec4 inputs[kVshAttributes];
         std::copy(std::begin(g_k.attribute), std::end(g_k.attribute), inputs);
         fetch(0, inputs);
