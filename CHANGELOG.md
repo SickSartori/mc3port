@@ -63,7 +63,8 @@
   they stay as before. In 16:9 the garage is laid over the whole screen as the game lays it in 4:3: its frame reaches
   both sides (it left a black band on the left and ran off the right), what is on the left stays on the left, the money
   and the buttons on the right, the titles in the middle. On wider screens it is shown whole as on a 16:9 screen in
-  the middle, the scene behind it over the whole screen; its frame runs off the right of that as the game lays it.
+  the middle, the scene behind it over the whole screen; its frame runs off the right of that as the game lays it, and
+  the black panel and grey squares left of it are widened to the screen's left side.
 - **The films fill the picture's width in 16:9**: the game draws its films (cutscenes, tutorials and rewards, all 4:3
   pictures) 640 pixels wide on a frame of 720, which left a black bar down each side. They are now enlarged, the shape
   the game gives them kept, until they reach the sides; a little of their top and bottom is cut. The black bands of the
