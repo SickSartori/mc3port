@@ -111,6 +111,11 @@
 - **The port's line on the legal screen stands out**: drawn white among the game's grey notices, and the scroll slows
   down at the end so the line stays up, above the dark at the foot, until the fade (in English it went by in half a
   second).
+- **The menus on the city's buildings come a little nearer on a wide screen**: their camera's angle is 87% of the
+  game's, so the main menu, Arcade and the others fill more of the width, with less empty city beside them. The
+  city, races, the garage and 4:3 keep their view.
+- **The pause menu is a little larger on a wide screen**: the panel on the right (pause, options, confirmations) is
+  15% larger, across and down alike, its right side kept.
 
 ### Improved
 

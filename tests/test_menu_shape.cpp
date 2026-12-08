@@ -118,7 +118,7 @@ int main() {
     CHECK(panel.on_the_right(width));
     for (float left : {299.9f, 380.0f, 705.5f}) {
         const PieceShape s = menu_piece_shape(left, left + 15, 100, 113.5f, width, narrow, false, panel);
-        CHECK(s.factor == narrow && s.anchor == width);  // the pause family keeps the 16:9 narrowing: it is exact
+        CHECK(s.factor == narrow * kPanelSize && s.anchor == width && s.grow == kPanelSize);  // shape exact, 15% larger
     }
     CHECK(menu_piece_shape(0, 720, 0, 480, width, narrow, true, panel).factor == 1);
     // A tournament's standings start further left (issue 45): about 218 in a player's picture, where only that left
@@ -170,7 +170,7 @@ int main() {
     CHECK(near_to(letter_169 * spread / letter_43, 1.0f));
 
     // On a 21:9 picture the pieces are chosen as in 16:9, and those that move go as much further as the screen is wider.
-    const float beyond = 16.0f / 9.0f / (21.0f / 9.0f), to = spread * beyond, panel_to = narrow * beyond;
+    const float beyond = 16.0f / 9.0f / (21.0f / 9.0f), to = spread * beyond, panel_to = narrow * beyond * kPanelSize;
     const auto far = [&](float left, float right, float top, float bottom, const MenuPieces& seen) {
         return menu_piece_shape(left, right, top, bottom, width, narrow, false, seen, beyond);
     };

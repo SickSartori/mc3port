@@ -320,6 +320,7 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
                                      width, menu_narrow, texture != 0, g_menu_pieces, wider);
         }
         if (shape.factor != 1) n.factor = shape.factor, n.anchor = shape.anchor;
+        if (shape.grow != 1) n.factor_y = shape.grow, n.anchor_y = kPanelMiddle * height;
     }
     // Over the HUD on a screen wider than 16:9, the race's texts (its prompts, the countdown, the time and the place)
     // keep the shape they have in 16:9: their pieces, textured and the size of a letter (larger ones near the middle: the

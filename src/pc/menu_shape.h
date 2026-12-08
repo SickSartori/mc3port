@@ -198,7 +198,13 @@ private:
 // A piece's x on screen: anchor + (x - anchor) * factor. A factor of 1 keeps it as drawn.
 struct PieceShape {
     float factor = 1, anchor = 0;
+    float grow = 1;  // also made this much taller, about kPanelMiddle (the panel on the right)
 };
+
+// The pause menu's family (the panel on the right) a little larger on a wide screen, as the menus on the buildings come
+// nearer (asked 8 Dec 2026): across and down alike, its right side and its middle kept.
+constexpr float kPanelSize = 1.15f;
+constexpr float kPanelMiddle = 0.41f;  // of the picture's height: the pause panel's middle (from about 0.16 to 0.66)
 
 // How a piece of a picture `width` wide is narrowed by `narrow` towards the middle. Every piece is narrowed alike, so
 // the lines, curves and boxes drawn from several pieces stay joined (narrowing some and not their neighbours tore the
@@ -222,11 +228,12 @@ inline PieceShape menu_piece_shape(float left, float right, float top, float bot
         // that side, anything else towards the middle; backgrounds stay.
         if (wider >= 1 || covers) return {};
         const bool panel = seen.on_the_right_so_far(width);
-        return {narrow * wider * (panel ? 1.0f : kSpread), panel ? width : middle};
+        if (panel) return {narrow * wider * kPanelSize, width, kPanelSize};
+        return {narrow * wider * kSpread, middle};
     }
     // A panel on the right is narrowed whole, towards that side: its texts stay centred in it (towards the middle of the
     // picture they moved left while the panel still reached the side).
-    if (seen.on_the_right(width)) return covers ? PieceShape{} : PieceShape{narrow * wider, width};
+    if (seen.on_the_right(width)) return covers ? PieceShape{} : PieceShape{narrow * wider * kPanelSize, width, kPanelSize};
     // The rest is narrowed by kSpread more.
     const float to = narrow * wider * kSpread;
     const auto narrowed = [&](float x) { return middle + (x - middle) * to; };
