@@ -245,8 +245,10 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     // outer 30% of each side narrowed towards that side, the middle 24% as drawn, the band between stretched to join
     // them. A piece takes the mapping of its two ends, so the letters of a line stay side by side wherever it lies.
     // The camera before a race too, with no HUD up yet: its prompt in the lower part (B To Skip) goes to its corner as the
-    // race's HUD will, not towards the middle as a menu's.
-    const bool intro = !radar_up && dials.empty() && input_in_world() && !input_in_garage() && top >= 0.8f * height;
+    // race's HUD will, not towards the middle as a menu's. Only over this frame's scene: the loading screen before it
+    // (no scene) took the mapping too, and its letters in the band between were stretched.
+    const bool intro =
+        !radar_up && dials.empty() && scene_now && input_in_world() && !input_in_garage() && top >= 0.8f * height;
     if (over_shown_scene && narrow < 0.99f && !hud_enabled() && (radar_up || !dials.empty() || intro) && n.factor == 1 &&
         !radar && !dial && !song_title && right - left > 0.5f) {
         const float outer = 0.30f * width, inner = 0.38f * width;
