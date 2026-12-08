@@ -18,6 +18,7 @@
 #include "pc/exec_memory.h"
 #include "pc/frame_step.h"
 #include "pc/game_pause.h"
+#include "pc/input_hle.h"
 #include "pc/log.h"
 #include "pc/nv2a.h"
 #include "pc/renderer_d3d11.h"
@@ -39,8 +40,14 @@ constexpr uint32_t kHalfDegreeSite = 0x002D4B24;   // fmul dword ptr [0x476EBC]
 constexpr float kHalfDegree = 0.0087266462f;        // pi / 360
 volatile float g_half_degree = kHalfDegree;
 
+// The menus drawn on the city's buildings, on a screen wider than 4:3: the camera a little nearer (the angle 87%, about
+// 15% larger), so the menu fills more of the width and less empty city shows beside it (asked 8 Dec 2026). Not in the
+// city, races or the garage, whose camera keeps field_of_view alone.
+constexpr float kMenuView = 0.87f;
+
 void scale_field_of_view() {
-    g_half_degree = kHalfDegree * std::clamp(setting("field_of_view"), 50.0f, 150.0f) / 100;
+    const bool menus = !input_in_world() && !input_in_garage() && renderer_aspect() > 1.34f;
+    g_half_degree = kHalfDegree * std::clamp(setting("field_of_view"), 50.0f, 150.0f) / 100 * (menus ? kMenuView : 1);
 }
 
 void patch_shape_and_field_of_view() {
