@@ -74,6 +74,9 @@ if ($From) {
     # Pictures for every HUD: mc3port's logo (textures_port/README.md)
     New-Item -ItemType Directory -Force "$stage\textures_port" | Out-Null
     Copy-Item textures_port/*.png, textures_port/README.md "$stage\textures_port"
+    # The launcher's backgrounds (backgrounds_port/README.md)
+    New-Item -ItemType Directory -Force "$stage\backgrounds_port" | Out-Null
+    Copy-Item backgrounds_port/*.jpg, backgrounds_port/README.md "$stage\backgrounds_port"
     # Compiled shaders, so that the first drive through a place compiles nothing while playing (renderer_d3d11.cpp,
     # shipped_shader_file). Made again from play before a release: files of shaders no longer used are only space.
     New-Item -ItemType Directory -Force "$stage\shader_cache" | Out-Null

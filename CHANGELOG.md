@@ -25,6 +25,10 @@
 
 ### Changed
 
+- **New launcher backgrounds**: four night streets of the game's cities (San Diego, Atlanta, Detroit, Tokyo), made
+  for mc3port and sharp at any window size, in place of the disc's small artwork enlarged (the folder
+  `backgrounds_port`). Pictures of your own in `launcher_backgrounds` are still shown instead.
+
 - **Compiled shaders come with mc3port again** (the `shader_cache` folder next to `mc3.exe`, 1.7 MB): the first drive
   through a city no longer compiles them while you play. In a test drive from a clean install, the city's first
   seconds compiled 105 shaders and about 5,500 draws waited for them or were left out for a frame; with the shipped

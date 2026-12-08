@@ -1726,13 +1726,13 @@ ComPtr<ID3D11ShaderResourceView> replaced_logo(ID3D11Device* device, ID3D11Devic
     return view;
 }
 
-// The player's own backgrounds: every picture Windows can read in launcher_backgrounds, in the data folder. Shown
-// instead of the disc's artwork, in a random order.
-std::vector<OwnPicture> load_own_backgrounds() {
+// The player's own backgrounds: every picture Windows can read in launcher_backgrounds, in the data folder; without
+// any, mc3port's own (backgrounds_port, beside mc3.exe). Shown instead of the disc's artwork, in a random order.
+std::vector<OwnPicture> load_backgrounds_from(const std::filesystem::path& folder) {
     constexpr size_t kMost = 30;  // shortcut: all decoded in memory at once, fine for a few dozen screen-sized pictures
     std::vector<OwnPicture> found;
     std::error_code error;
-    for (std::filesystem::directory_iterator it(data_directory() / "launcher_backgrounds", error), end;
+    for (std::filesystem::directory_iterator it(folder, error), end;
          !error && it != end && found.size() < kMost; it.increment(error)) {
         OwnPicture picture;
         if (it->is_regular_file(error) && renderer_load_picture(it->path(), picture.bgra, picture.width, picture.height) &&
@@ -1741,8 +1741,13 @@ std::vector<OwnPicture> load_own_backgrounds() {
         }
     }
     std::shuffle(found.begin(), found.end(), std::mt19937(std::random_device{}()));
-    if (!found.empty()) log_line("launcher: %zu own backgrounds", found.size());
+    if (!found.empty()) log_line("launcher: %zu backgrounds from %s", found.size(), folder.filename().string().c_str());
     return found;
+}
+
+std::vector<OwnPicture> load_own_backgrounds() {
+    std::vector<OwnPicture> own = load_backgrounds_from(data_directory() / "launcher_backgrounds");
+    return own.empty() ? load_backgrounds_from(program_directory() / "backgrounds_port") : own;
 }
 
 void Launcher::start_art_loader(const std::filesystem::path& disc_path) {

@@ -104,6 +104,7 @@ Source: "{#SourceDir}\translations\*"; DestDir: "{app}\translations"; Flags: ign
 Source: "{#SourceDir}\hud_redrawn\*"; DestDir: "{app}\hud_redrawn"; Flags: ignoreversion
 Source: "{#SourceDir}\hud_mc3port\*"; DestDir: "{app}\hud_mc3port"; Flags: ignoreversion
 Source: "{#SourceDir}\textures_port\*"; DestDir: "{app}\textures_port"; Flags: ignoreversion
+Source: "{#SourceDir}\backgrounds_port\*"; DestDir: "{app}\backgrounds_port"; Flags: ignoreversion
 Source: "{#SourceDir}\shader_cache\*"; DestDir: "{app}\shader_cache"; Flags: ignoreversion
 Source: "{#SourceDir}\README.txt"; DestDir: "{app}"; Flags: ignoreversion isreadme
 Source: "{#SourceDir}\docs\README.md"; DestDir: "{app}\docs"; Flags: ignoreversion
