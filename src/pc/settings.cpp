@@ -191,10 +191,15 @@ bool write_weights() {
 
 }  // namespace
 
+static bool g_file_new = false;
+
+bool settings_file_new() { return g_file_new; }
+
 void settings_load(const std::filesystem::path& file) {
     g_file = file;
     for (const Setting& s : kSettings) g_values[s.key] = s.value;
-    if (!std::filesystem::exists(file)) {
+    g_file_new = !std::filesystem::exists(file);
+    if (g_file_new) {
         write_defaults(file);
         log_line("settings: %s written with the defaults", file.string().c_str());
     }

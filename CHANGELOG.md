@@ -23,11 +23,27 @@
   next to the effects (`reverb peak`, `effects peak`); `MC3_AUDIO_FX=1` logs what the game asks of the sound chip's
   effects and saves the effects program it loads (`logs/effects-image.bin`).
 
+- **Automatic setup in the launcher**: at the first start, and with Apply in Settings > Display, the launcher fits the
+  settings to the screen its window is on and to the graphics card the game draws with: the internal resolution of
+  the screen (720p on integrated graphics), its shape when wider than 16:9, 120 fps on a screen of 120 Hz or more with
+  a card of its own, the sharp textures with 4 GB of video memory or more. A line says what it found and what it set;
+  the rest stays as you or the style left it. The first-run guide applies it after a style other than Original.
+
 ### Changed
 
-- **New launcher backgrounds**: four night streets of the game's cities (San Diego, Atlanta, Detroit, Tokyo), made
-  for mc3port and sharp at any window size, in place of the disc's small artwork enlarged (the folder
-  `backgrounds_port`). Pictures of your own in `launcher_backgrounds` are still shown instead.
+- **New launcher backgrounds**: four night streets of the game's cities (San Diego, Atlanta, Detroit, Tokyo), drawn
+  for mc3port in the look of the game's own graphics and sharp at any window size, in place of the disc's small
+  artwork enlarged (the folder `backgrounds_port`). Pictures of your own in `launcher_backgrounds` are still shown
+  instead.
+
+- **The launcher's choices follow your PC**: the internal resolution list goes up to your screen's lines, with one
+  more marked "supersampling" on a card of its own (a 1080p laptop no longer gets 2880p); the third shape is offered
+  only on a screen wider than 16:9, named as that screen is (21:9 or 32:9); the frame rate row says how many Hz your
+  screen runs at and what suits it. A choice made before stays in the list.
+
+- **Smaller touches in the launcher**: a "Your PC" card on the Play page (graphics card, its memory, the screen, with
+  Edit to the automatic setup); the Cheats page lists mc3port's cheats outside the game too, with where to use them;
+  sliders show how far along they are; the mods folder's line fits beside its button; a garbled Spanish word fixed.
 
 - **Compiled shaders come with mc3port again** (the `shader_cache` folder next to `mc3.exe`, 1.7 MB): the first drive
   through a city no longer compiles them while you play. In a test drive from a clean install, the city's first
