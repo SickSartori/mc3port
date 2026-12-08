@@ -229,12 +229,13 @@
 - **No halo round what the headlights light** (issue 32): since 0.4.3 the headlights' light spilled past lit pedestrians,
   lamp posts and railings as a soft white halo. It is now enlarged from the game's own size as on the Xbox, with
   almost no blur: smooth on the road above 1x, and kept on what it lights.
-- **No light band or lines down the right edge of the screen** (issue 32): the game keeps its glow in a half-size copy
+- **Probably no more light band or lines down the right edge of the screen** (issue 32): the game keeps its glow in a half-size copy
   of the picture, 384 pixels across of which it uses 360. Since 0.4.3 mc3port's blur of that copy also took in the
   unused strip on its right, where light gathered from frame to frame, and brought it into the picture's right edge:
-  a glow on walls along that side, and pale lines there at speed. The blurs now stop at the picture the game uses and
-  fill the strip with its edge. Seen in the copy (the strip went from about 160 of 255 to the edge's own dark); the
-  lines at speed themselves not reproduced here, so not seen gone.
+  likely the glow on walls along that side and the pale lines there at speed. The blurs now stop at the picture the
+  game uses and fill the strip with its edge. Seen in the copy (the strip went from about 160 of 255 to the edge's own
+  dark). Not seen on screen: at the speeds reached in testing (under 90 mph) the strip's light did not show in the
+  picture either way, and the lines at speed were not reproduced.
 - **The song's title in the game's own lettering again** (issue 34): with the game's HUD the game writes the title and
   artist itself, as on the Xbox and with its proportions, as in the replays, a little smaller (0.9). A long line no
   longer runs over the radar or the speedometer, nor leaves letters behind there: it is then made a little smaller,
