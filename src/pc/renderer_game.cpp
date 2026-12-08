@@ -251,13 +251,17 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
         !radar_up && dials.empty() && scene_now && input_in_world() && !input_in_garage() && top >= 0.8f * height;
     if (over_shown_scene && narrow < 0.99f && !hud_enabled() && (radar_up || !dials.empty() || intro) && n.factor == 1 &&
         !radar && !dial && !song_title && right - left > 0.5f) {
-        const float outer = 0.30f * width, inner = 0.38f * width;
+        // Wider than 16:9 the middle goes towards the middle by what the screen adds (`wider`), as the race's texts below
+        // did on their own: one mapping for both, or a line across the band (the upper player's song title in split
+        // screen) tore where the two met.
+        const float outer = 0.30f * width, inner = 0.38f * width, middle = width / 2;
         const auto mapped = [&](float x) {
             const float side = x < width / 2 ? x : width - x;  // from the nearer side
             const float edge = outer * narrow - out;  // where the outer part ends, moved as the radar
+            const float joined = middle - (middle - inner) * wider;  // where the middle part starts
             const float to = side <= outer   ? side * narrow - out
-                             : side <= inner ? edge + (side - outer) * (inner - edge) / (inner - outer)
-                                             : side;
+                             : side <= inner ? edge + (side - outer) * (joined - edge) / (inner - outer)
+                                             : middle - (middle - side) * wider;
             return x < width / 2 ? to : width - to;
         };
         const float factor = (mapped(right) - mapped(left)) / (right - left);
