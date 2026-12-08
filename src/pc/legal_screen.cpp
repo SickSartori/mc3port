@@ -26,6 +26,7 @@ constexpr Language kLanguages[] = {
 constexpr float kCentre = 365.2f;    // every line is centred here
 constexpr float kAdvance = 0.952f;   // the file's advances to the 720 wide picture
 constexpr float kScroll = 2.3f;      // the game's own, a frame
+constexpr float kCreditRest = 392;   // where the credit's line stops, of 480 (the dark at the foot starts at 420)
 constexpr float kStarAbove = 13.3f;  // the R* picture's top over its line's baseline
 
 constexpr uint32_t kTextureCommon = 0x00040001;
@@ -299,7 +300,8 @@ bool legal_page_read(std::string_view path, const std::vector<uint8_t>& file, Le
                 const auto w = static_cast<float>(glyph.right - glyph.left), h = static_cast<float>(glyph.bottom - glyph.top);
                 const auto side = static_cast<float>(page.atlases[c.font].side);
                 page.letters.push_back({static_cast<uint32_t>(c.font), pen + (advance - w) / 2, line.y - rise(fonts[0], c.character, glyph),
-                                        w, h, glyph.left / side, glyph.top / side, glyph.right / side, glyph.bottom / side});
+                                        w, h, glyph.left / side, glyph.top / side, glyph.right / side, glyph.bottom / side,
+                                        &line == &lines.back()});
             }
             pen += advance;
         }
@@ -308,8 +310,11 @@ bool legal_page_read(std::string_view path, const std::vector<uint8_t>& file, Le
     page.star_x = language->star_x;
     page.dolby_y = language->dolby_y;
     page.end = language->end;
-    // Faster by what brings the added paragraph, by the end, to where the game's last line ends.
-    page.speed = kScroll + 2 * pitch / language->end;
+    // The credit ends at kCreditRest, above the dark at the foot, after slowing down (legal_travel), so it stays readable
+    // for a moment before the fade (it went by in half a second in the dark, in English the shortest: asked 8 Dec
+    // 2026). At least the game's own speed.
+    const float travel = written.back() + 2 * pitch + kLegalScrollStart - kCreditRest;
+    page.speed = std::max(kScroll, (travel - kLegalSlow * kLegalHold / 2) / (language->end - kLegalHold / 2));
     return true;
 }
 

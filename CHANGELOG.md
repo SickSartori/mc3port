@@ -108,6 +108,9 @@
   puts it. Lines across the middle of the screen keep the game's place.
 - **The HD HUD is out of the choice for now**: the launcher offers the game's HUD and mc3port's. A settings file with
   `hud_style = 2` gets the game's HUD.
+- **The port's line on the legal screen stands out**: drawn white among the game's grey notices, and the scroll slows
+  down at the end so the line stays up, above the dark at the foot, until the fade (in English it went by in half a
+  second).
 
 ### Improved
 

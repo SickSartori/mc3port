@@ -4841,12 +4841,13 @@ void Launcher::draw_legal_screen(const std::shared_ptr<const LegalPage>& page) {
         for (int column = -1; column < 21; ++column) square(column, row);
     }
 
-    const float scrolled = kLegalScrollStart - page->speed * frame;
+    const float scrolled = kLegalScrollStart - legal_travel(*page, frame);
     for (const LegalPage::Letter& letter : page->letters) {
         const float y = letter.y + scrolled;
         if (y > 480 || y + letter.height < 140 || letter.atlas >= legal_atlas_.size() || !legal_atlas_[letter.atlas]) continue;
         list->AddImage(texture(legal_atlas_[letter.atlas]), at(letter.x, y), at(letter.x + letter.width, y + letter.height),
-                       ImVec2(letter.u0, letter.v0), ImVec2(letter.u1, letter.v1), IM_COL32(150, 150, 150, 255));
+                       ImVec2(letter.u0, letter.v0), ImVec2(letter.u1, letter.v1),
+                       letter.credit ? IM_COL32(255, 255, 255, 255) : IM_COL32(150, 150, 150, 255));  // the port's line stands out
     }
     const auto picture = [&](const ComPtr<ID3D11ShaderResourceView>& view, float x, float y, float width, float height) {
         if (view) list->AddImage(texture(view), at(x, y), at(x + width, y + height));

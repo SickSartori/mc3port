@@ -22,6 +22,7 @@ struct LegalPage {
         uint32_t atlas;
         float x, y, width, height;  // before scrolling
         float u0, v0, u1, v1;
+        bool credit = false;  // the port's own line, drawn brighter than the game's
     };
     struct Atlas {
         uint32_t side = 0;
@@ -37,6 +38,17 @@ struct LegalPage {
 
 constexpr float kLegalScrollStart = 276.4f;  // how far down the lines are at the screen's first frame
 constexpr float kLegalFadeFrames = 13;       // in from black, and out to it
+// The last kLegalHold frames the scroll slows down evenly to kLegalSlow a frame, the credit up: it keeps moving, as a
+// screen that stood still looked stuck (8 Dec 2026).
+constexpr float kLegalHold = 50, kLegalSlow = 0.6f;
+
+// How far up the lines have gone at `frame`: `speed` a frame, then slowing down over the last kLegalHold frames.
+inline float legal_travel(const LegalPage& page, float frame) {
+    const float steady = page.end - kLegalHold;
+    if (frame <= steady) return page.speed * frame;
+    const float t = frame - steady > kLegalHold ? kLegalHold : frame - steady;
+    return page.speed * steady + page.speed * t - (page.speed - kLegalSlow) * t * t / (2 * kLegalHold);
+}
 
 // `path` is the file the game opened. False, with `why`, for a file this cannot draw as the game does.
 bool legal_page_read(std::string_view path, const std::vector<uint8_t>& file, LegalPage& page, std::string& why);
