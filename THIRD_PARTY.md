@@ -12,6 +12,7 @@ licences:
 | cJSON, by Dave Gamble and cJSON contributors | `external/xport/third_party/rl_achievements/third_party/cjson` | MIT, see its `LICENSE` |
 | Português (Brasil) translation, version 3, by refresh (https://www.nexusmods.com/midnightclub3dubeditionremix/mods/46) | `translations/pt-br.mc3patch`: differences from the disc's files, his translation carried from the PS2 game to the Xbox's files; credits in `translations/README.md` | used with the author's permission |
 | Republika, by Apostrophic Laboratories | only drawn into the pictures of `hud_redrawn` (the font file is not included) | freeware, usable in any context; not to be modified for re-release or sold |
+| Microsoft D3DCompiler (`d3dcompiler_47.dll`), by Microsoft | copied from the Windows SDK (`Redist\D3D\x86`) into the packages as `d3dcompiler_47_microsoft.dll`, used only under Wine | redistributable under the Windows SDK licence terms |
 | Barlow Semi Condensed, by Jeremy Tribby (The Barlow Project Authors) | `third_party/fonts` | SIL Open Font License 1.1, see `third_party/fonts/OFL.txt` |
 | Launcher music, by SickSartori, generated for mc3port with ElevenLabs Music through Magnific | `res/launcher_music.mp3` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Installer, built with Inno Setup by Jordan Russell and Martijn Laan | `installer/` | Inno Setup licence (free, including commercial use) |

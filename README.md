@@ -178,6 +178,8 @@ installer and the update check. If something goes wrong, please
   asking) or choose it in the launcher, then run `wine mc3.exe` from that folder. Your files are then in
   `~/.wine/drive_c/users/<you>/Documents/mc3port`. With Steam, "Add a non-Steam game" pointing at `mc3.exe` starts
   it through Proton (not tested yet).
+- **Keep `d3dcompiler_47_microsoft.dll` next to `mc3.exe`**: it is Microsoft's shader compiler, which mc3port uses
+  under Wine because Wine's own makes some shaders wrong (black car paint, films and menu text, issue 49).
 
 </details>
 

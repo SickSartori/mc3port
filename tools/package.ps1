@@ -77,6 +77,11 @@ if ($From) {
     # The launcher's backgrounds (backgrounds_port/README.md)
     New-Item -ItemType Directory -Force "$stage\backgrounds_port" | Out-Null
     Copy-Item backgrounds_port/*.jpg, backgrounds_port/README.md "$stage\backgrounds_port"
+    # Microsoft's shader compiler (Windows SDK, Redist\D3D, redistributable), under another name: mc3.exe uses it only
+    # under Wine, whose own compiler makes some shaders wrong (xport's renderer, choose_compiler; mc3port issue 49).
+    $compiler = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\Redist\D3D\x86\d3dcompiler_47.dll"
+    if (-not (Test-Path $compiler)) { throw "not found: $compiler (Windows SDK)" }
+    Copy-Item $compiler "$stage\d3dcompiler_47_microsoft.dll"
     # Compiled shaders, so that the first drive through a place compiles nothing while playing (renderer_d3d11.cpp,
     # shipped_shader_file). Made again from play before a release: files of shaders no longer used are only space.
     New-Item -ItemType Directory -Force "$stage\shader_cache" | Out-Null

@@ -14,7 +14,7 @@ command -v wine >/dev/null 2>&1 || { echo "wine not found: install Wine first (R
 echo "Using $(wine --version 2>/dev/null || echo 'a Wine that does not say its version')."
 
 mkdir -p "$dest" "$bin" "$apps"
-cp -f "$here/mc3.exe" "$here/mc3runtime.dll" "$here/mc3port.png" "$here/README.txt" "$dest/"
+cp -f "$here/mc3.exe" "$here/mc3runtime.dll" "$here/d3dcompiler_47_microsoft.dll" "$here/mc3port.png" "$here/README.txt" "$dest/"
 # Up to 0.3.0 the documents were next to mc3.exe; they are in docs now.
 rm -rf "$dest/licenses" "$dest/docs" "$dest"/*.md "$dest/LICENSE" && cp -r "$here/docs" "$dest/"
 # Settings, saves, log and shader cache next to mc3.exe (README.md, "Portable"): everything in one folder.

@@ -99,6 +99,7 @@ Type: filesandordirs; Name: "{app}\shader_cache"
 [Files]
 Source: "{#SourceDir}\mc3.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\mc3runtime.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\d3dcompiler_47_microsoft.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\recomplauncher.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\translations\*"; DestDir: "{app}\translations"; Flags: ignoreversion
 Source: "{#SourceDir}\hud_redrawn\*"; DestDir: "{app}\hud_redrawn"; Flags: ignoreversion

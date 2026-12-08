@@ -132,6 +132,11 @@
 
 ### Fixed
 
+- **Black car paint, films and menu text on Linux (Wine, Proton)** (issue 49): Wine's own shader compiler makes some of
+  the shaders mc3port writes for the game wrong. The packages now hold Microsoft's compiler, from the Windows SDK, as
+  `d3dcompiler_47_microsoft.dll`; mc3port uses it only under Wine (the log says which compiler it uses) and, the first
+  time, removes the shaders cached with the other one. On Windows nothing changes. Not tried under Wine yet.
+
 - **The launcher opens about 1.7 seconds sooner on laptops with a dedicated graphics card asleep**: for the log,
   mc3port asked Windows how much of the card's memory programs may use, and that question woke the card first (1.7 s
   on an RTX A500). It is now asked aside and written to the log when the answer comes.
