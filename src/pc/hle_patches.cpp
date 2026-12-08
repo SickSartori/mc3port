@@ -812,6 +812,81 @@ __declspec(naked) void particle_countdown() {
     }
 }
 
+// --- camera shake at 60 and 120 fps (issue 41) ---
+//
+// The camera's shakes (tune/camera/default.camfx: Shake, Rumble and DrivingRumble, the last one on while driving
+// fast) add per axis amp * sin(phase), the phase moving by freq * the frame's time, and a random offset within
+// +-random (0x2C4DB0, called three times a frame by 0x2C4F50). The sine follows time, but the random offset was drawn
+// anew every frame: 30 times a second in a race on the Xbox, 120 here at 120 fps, so the camera shook four times as
+// fast. It now changes once an Xbox frame of the frame's time (g_xbox_frame_rate) and is held in between. The game's
+// random numbers are still drawn on every call, as before, so nothing else that draws them sees a different sequence.
+
+float* const g_frame_time = reinterpret_cast<float*>(0x4B2D70);  // the frame's time, set by the time manager
+uint32_t* const g_random_state = reinterpret_cast<uint32_t*>(0x4B2D04);
+
+struct ShakeHold {
+    float clock = 0;  // under a second, a whole number of Xbox frames
+    float offset[3] = {};
+    bool drawn = false;
+};
+std::map<const float*, ShakeHold> g_shake_holds;  // by the wave's phase, three a shake
+
+// MC3_TRACE_SHAKE=1: the waves computed and the random offsets taken every 10 s (diagnostic).
+const bool g_trace_shake = GetEnvironmentVariableA("MC3_TRACE_SHAKE", nullptr, 0) != 0;
+uint32_t g_shake_calls = 0, g_shake_taken = 0;
+
+void __cdecl camera_shake_wave(float* phase, const float* random, float* out, const float* frequency,
+                               const float* amplitude, float rate, float scale) {
+    const float time = *g_frame_time;
+    if (g_shake_holds.size() > 256) g_shake_holds.clear();  // cameras come and go
+    ShakeHold& hold = g_shake_holds[phase];
+    const bool take = !hold.drawn || whole_steps_passed(hold.clock, time, g_xbox_frame_rate) > 0;
+    for (int i = 0; i < 3; ++i) {
+        phase[i] += frequency[i] * (time * rate);
+        *g_random_state = *g_random_state * 214013 + 2531011;
+        const float drawn = static_cast<float>((*g_random_state >> 16) & 0x7FFF);
+        const float low = 0 - random[i];
+        if (take) hold.offset[i] = (random[i] - low) * drawn * (1.0f / 32768) + low;
+        out[i] = (hold.offset[i] + amplitude[i] * static_cast<float>(std::sin(phase[i]))) * scale;
+    }
+    hold.drawn = true;
+    if (time > 0) hold.clock = std::fmod(hold.clock + time, 1.0f);
+    if (g_trace_shake) {
+        ++g_shake_calls;
+        g_shake_taken += take;
+        static uint64_t next = 0;
+        const uint64_t now = GetTickCount64();
+        if (next == 0) log_line("camera shake: the first wave");
+        if (next == 0) next = now + 10000;
+        if (now >= next) {
+            next = now + 10000;
+            log_line("camera shake: last 10 s, %u waves, %u random offsets taken (%.0f Xbox frames a second)",
+                     g_shake_calls, g_shake_taken, g_xbox_frame_rate);
+            g_shake_calls = g_shake_taken = 0;
+        }
+    }
+}
+
+// Replaces the wave at 0x2C4DB0: ecx the phase, edx the random range, eax the result (returned in eax), then on the
+// stack the frequency, the amplitude, the rate and the scale (the caller removes them). After "push eax" each
+// argument in turn is 0x14 above esp.
+__declspec(naked) void camera_shake_wave_hook() {
+    __asm {
+        push eax
+        push dword ptr [esp + 14h]  // scale
+        push dword ptr [esp + 14h]  // rate
+        push dword ptr [esp + 14h]  // amplitude
+        push dword ptr [esp + 14h]  // frequency
+        push eax
+        push edx
+        push ecx
+        call camera_shake_wave
+        add esp, 28
+        pop eax
+        ret
+    }
+}
+
 // The race's state (0x1C3B70, thiscall (state), ret 4; called with 2 by 0x273537 for a new race and for its replay):
 // from 2 to the next state the fixed step is the frame rate's (g_race_starting).
 void __stdcall race_state_changed(uint32_t state) {
@@ -921,6 +996,8 @@ const JumpPatch kJumpPatches[] = {
      reinterpret_cast<const void*>(&particle_growth)},
     {"particle pictures, by Xbox frames", 0x0021E6A5, {0x8B, 0x45, 0x10, 0x8D, 0x3C, 0x03, 0x0F, 0xBE, 0x07},
      reinterpret_cast<const void*>(&particle_picture)},
+    {"camera shake, random by Xbox frames", 0x002C4DB0, {0x83, 0xEC, 0x0C, 0xF3, 0x0F, 0x10, 0x05, 0x70, 0x2D, 0x4B, 0x00},
+     reinterpret_cast<const void*>(&camera_shake_wave_hook)},
     {"particle countdown, by Xbox frames", 0x0021E721, {0x8B, 0x45, 0x3C, 0x85, 0xC0, 0x7E, 0x04, 0x48, 0x89, 0x45, 0x3C},
      reinterpret_cast<const void*>(&particle_countdown)},
     {"D3D kick-off", 0x004163E7, {0x8B, 0x88, 0x10, 0x04, 0x10}, reinterpret_cast<const void*>(&kick_off_without_trap)},

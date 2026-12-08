@@ -132,6 +132,13 @@
 
 ### Fixed
 
+- **The camera shake no longer jitters several times too fast above 30 fps** (issue 41): with the game's camera shake
+  on, driving near top speed (from 75% of the car's) shakes the camera, part of it with a random offset that the game
+  drew anew every frame: 30 times a second in a race on the Xbox, 120 at 120 fps. It now changes once every Xbox
+  frame of time, at any frame rate; the steady part of the shake already followed time. Tried with the shake forced on
+  at 120 fps (30 changes a second, as on the Xbox); not compared by eye with the Xbox, and not tried in the player's
+  own setup.
+
 - **The launcher's problem report opens GitHub's form again** (discussion 44): it filled in the system from the log,
   where Windows' own version texts ("Microsoft® Windows®") are not written as UTF-8, and GitHub answered that address
   with HTTP ERROR 400 on every Windows PC. They are made UTF-8 first.
