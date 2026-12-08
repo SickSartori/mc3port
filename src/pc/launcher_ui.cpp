@@ -3234,8 +3234,18 @@ void report_problem() {
             line[std::strcspn(line, "\r\n")] = 0;
             const char* text = without_stamp(line);
             if (std::strncmp(text, "host: ", 6) != 0 || std::strstr(text, "(software)")) continue;
+            std::string host = text + 6;
+            // Windows' version texts reach the log in the ANSI code page ("Microsoft® Windows®"), and GitHub answers an
+            // address that is not UTF-8 with HTTP 400 (mc3port discussion 44): such a line is made UTF-8 here.
+            if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, host.c_str(), -1, nullptr, 0)) {
+                wchar_t wide[512] = {};
+                char converted[1536] = {};
+                MultiByteToWideChar(CP_ACP, 0, host.c_str(), -1, wide, 512);
+                WideCharToMultiByte(CP_UTF8, 0, wide, -1, converted, sizeof(converted), nullptr, nullptr);
+                host = converted;
+            }
             if (!system.empty()) system += "; ";
-            system += text + 6;
+            system += host;
         }
         std::fclose(file);
     }
