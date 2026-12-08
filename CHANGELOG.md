@@ -100,6 +100,10 @@
 
 ### Fixed
 
+- **The launcher opens about 1.7 seconds sooner on laptops with a dedicated graphics card asleep**: for the log,
+  mc3port asked Windows how much of the card's memory programs may use, and that question woke the card first (1.7 s
+  on an RTX A500). It is now asked aside and written to the log when the answer comes.
+
 - **Garbled or missing drawing after a load, and the log's "unknown push buffer command"**: when Direct3D waited for
   the GPU to free room in its command buffer, the wait could end on a wake-up meant for an earlier wait, before the
   GPU had read the commands there, and the game wrote new ones over them. The wait now also waits for its own

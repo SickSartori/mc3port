@@ -23,6 +23,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "core/xbe.h"
@@ -519,22 +520,25 @@ void log_host() {
         adapter->GetDesc1(&desc);
         LARGE_INTEGER driver{};
         adapter->CheckInterfaceSupport(__uuidof(IDXGIDevice), &driver);  // the user-mode driver's version
-        // The description's memory sizes are SIZE_T, so a 32-bit process sees large ones cut short (an 8 GB card
-        // showed 3072 MB). Such a card gets the budget of its own memory instead, which is 64-bit: what Windows lets
-        // a program use of it. Integrated graphics keep their dedicated size, since for them "their own memory" is
-        // the system memory they share.
-        uint64_t video_memory = desc.DedicatedVideoMemory;
-        Microsoft::WRL::ComPtr<IDXGIAdapter3> adapter3;
-        DXGI_QUERY_VIDEO_MEMORY_INFO budget{};
-        if (video_memory >= (2ull << 30) && SUCCEEDED(adapter.As(&adapter3)) &&
-            SUCCEEDED(adapter3->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &budget)) &&
-            budget.Budget > video_memory) {
-            video_memory = budget.Budget;
-        }
+        const uint64_t video_memory = desc.DedicatedVideoMemory;
         log_line("host: adapter %u: %ls, %llu MB video memory, driver %u.%u.%u.%u%s", i, desc.Description,
                  static_cast<unsigned long long>(video_memory >> 20), HIWORD(driver.HighPart), LOWORD(driver.HighPart),
                  HIWORD(driver.LowPart), LOWORD(driver.LowPart),
                  (desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) ? " (software)" : "");
+        // The description's memory sizes are SIZE_T, so a 32-bit process sees large ones cut short (an 8 GB card
+        // showed 3072 MB). Such a card also gets the budget of its own memory, which is 64-bit: what Windows lets a
+        // program use of it. Asked aside, since the question wakes a sleeping laptop GPU (1.7 s on an RTX A500).
+        Microsoft::WRL::ComPtr<IDXGIAdapter3> adapter3;
+        if (video_memory >= (2ull << 30) && SUCCEEDED(adapter.As(&adapter3))) {
+            std::thread([adapter3, i, video_memory] {
+                DXGI_QUERY_VIDEO_MEMORY_INFO budget{};
+                if (SUCCEEDED(adapter3->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &budget)) &&
+                    budget.Budget > video_memory) {
+                    log_line("host: adapter %u: %llu MB of its own memory for programs", i,
+                             static_cast<unsigned long long>(budget.Budget >> 20));
+                }
+            }).detach();
+        }
     }
 }
 
