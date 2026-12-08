@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "pc/exec_memory.h"
+#include "pc/flash_narrow.h"
 #include "pc/frame_step.h"
 #include "pc/game_pause.h"
 #include "pc/input_hle.h"
@@ -956,7 +957,152 @@ __declspec(naked) void song_title_hook() {
     }
 }
 
+// The garage's menus on a screen wider than 4:3 and up to 16:9, narrowed in the game's SWF player (flash_narrow.h).
+// A movie is drawn by 0x64A20: it builds an identity state for the root and calls the root's Render (0x659D0,
+// thiscall, the parent's state on the stack, ret 4). Render writes an instance's world matrix (0x65ABC: esi the
+// instance, nothing drawn yet) and then draws its character, a leaf (0x65B98: "mov ecx,[esi+4]; mov edx,[ecx];
+// push eax; push ebp; call [edx+4]"), or its children. The garage's movies are drawn twice: once to measure, the
+// leaves' draws skipped, then for real, each group's world narrowed. The same bytes in the European and USA executables.
+// Wider than 16:9 the renderer lays the garage as on a 16:9 screen in the middle (renderer_game.cpp).
+struct FlashWorld {
+    float m[6];
+};
+struct FlashFrame {
+    FlashExtents counted;
+    std::map<const uint8_t*, FlashWorld> wide;
+    std::map<const uint8_t*, bool> unseen;
+    FlashAnchors anchors;
+    float factor = 1;
+    bool measuring = false, narrowing = false;
+};
+FlashFrame g_flash;
+
+// Measuring: the leaf's extent, its draw skipped. Drawing: a wide piece as laid, an unseen one skipped.
+bool __stdcall flash_leaf_drawn(uint8_t* instance) {
+    float* w = reinterpret_cast<float*>(instance + kFlashWorld);
+    if (!g_flash.measuring) {
+        if (!g_flash.narrowing) return false;
+        if (const auto wide = g_flash.wide.find(instance); wide != g_flash.wide.end()) {
+            std::memcpy(w, wide->second.m, sizeof(wide->second.m));
+        }
+        return g_flash.unseen.count(instance) != 0;
+    }
+    const uint8_t* character = flash_at<const uint8_t*>(instance, kFlashCharacter);
+    FlashExtent e;
+    if (character && character[4] == kFlashShape) {
+        e = flash_shape_extent(character, w);
+    } else if (character && character[4] == kFlashEditText) {
+        const float point = flash_text_point(character, w);
+        e.take(point, point);
+    } else {
+        e.take(w[4], w[4]);  // a static text or a button: where it is placed
+    }
+    if (!e.any()) return true;
+    switch (flash_piece(e)) {
+    case FlashPiece::unseen:
+        g_flash.unseen[instance] = true;
+        break;
+    case FlashPiece::wide:
+        std::memcpy(g_flash.wide[instance].m, w, sizeof(FlashWorld::m));
+        break;
+    case FlashPiece::counted:
+        g_flash.counted[instance] = e;
+        break;
+    }
+    return true;
+}
+__declspec(naked) void flash_leaf_hook() {
+    __asm {
+        pushad
+        push esi
+        call flash_leaf_drawn
+        test al, al
+        popad
+        jnz skip
+        mov ecx, dword ptr [esi + 4]  // the 5 bytes the jump covers
+        mov edx, dword ptr [ecx]
+        push 0x00065B9D
+        ret
+    skip:
+        push 0x00065BA2  // past "push eax; push ebp; call [edx+4]"
+        ret
+    }
+}
+
+// Drawing: a group's world narrowed, before its children take it.
+void __stdcall flash_instance_placed(uint8_t* instance) {
+    if (!g_flash.narrowing) return;
+    const auto found = g_flash.anchors.find(instance);
+    if (found != g_flash.anchors.end()) {
+        flash_narrow_world(reinterpret_cast<float*>(instance + kFlashWorld), g_flash.factor, found->second);
+    }
+}
+__declspec(naked) void flash_instance_hook() {
+    __asm {
+        pushad
+        push esi
+        call flash_instance_placed
+        popad
+        lea eax, [edi + 38h]  // the 7 bytes the jump covers
+        push eax
+        lea ecx, [esi + 38h]
+        push 0x00065AC3
+        ret
+    }
+}
+
+// The garage's two movies: one holds the clip "garage" (its menus), the other "bot2" (its frame, prompts and help).
+bool flash_is_garage(const uint8_t* root) {
+    for (const uint8_t* c = flash_at<const uint8_t*>(root, kFlashChild); c; c = flash_at<const uint8_t*>(c, kFlashNext)) {
+        const char* name = flash_at<const char*>(c, 0x7C);
+        if (name && (!std::strcmp(name, "garage") || !std::strcmp(name, "bot2"))) return true;
+    }
+    return false;
+}
+__declspec(naked) void __stdcall flash_render(const uint8_t* /*root*/, const void* /*state*/) {
+    __asm {
+        mov ecx, dword ptr [esp + 4]
+        push dword ptr [esp + 8]
+        mov eax, 0x000659D0
+        call eax
+        ret 8
+    }
+}
+void __stdcall flash_movie_drawn(const void* state, const uint8_t* root) {
+    g_flash.narrowing = false;
+    // The game's 4:3 stage over the picture: narrowed by 4:3 over the picture's shape (16:9: 0.75).
+    const float aspect = renderer_aspect();
+    if (!hud_aspect_on() || aspect < 1.34f || aspect > 16.0f / 9.0f + 0.01f) return;
+    if (!root || !input_in_garage() || !flash_is_garage(root)) return;
+    g_flash.counted.clear(), g_flash.wide.clear(), g_flash.unseen.clear();
+    g_flash.measuring = true;
+    flash_render(root, state);
+    g_flash.measuring = false;
+    g_flash.anchors = flash_groups(root, g_flash.counted);
+    g_flash.factor = 4.0f / 3.0f / aspect;
+    g_flash.narrowing = true;
+}
+__declspec(naked) void flash_movie_hook() {
+    __asm {
+        pushad
+        push dword ptr [esp + 84h]  // the root: [esp+64h] here, read as [esp+68h] after the push below
+        lea eax, [esp + 28h]        // the root's state: [esp+4] here
+        push eax
+        call flash_movie_drawn
+        popad
+        lea ecx, [esp + 4]  // the 5 bytes the jump covers
+        push ecx
+        push 0x00064A86
+        ret
+    }
+}
+
 const JumpPatch kJumpPatches[] = {
+    {"garage menus, the movie drawn", 0x00064A81, {0x8D, 0x4C, 0x24, 0x04, 0x51},
+     reinterpret_cast<const void*>(&flash_movie_hook)},
+    {"garage menus, an object placed", 0x00065ABC, {0x8D, 0x47, 0x38, 0x50, 0x8D, 0x4E, 0x38},
+     reinterpret_cast<const void*>(&flash_instance_hook)},
+    {"garage menus, a piece drawn", 0x00065B98, {0x8B, 0x4E, 0x04, 0x8B, 0x11}, reinterpret_cast<const void*>(&flash_leaf_hook)},
     {"Song title drawn by mc3port",0x0001BEDC, {0xE8, 0x2F, 0x8C, 0x09, 0x00},
      reinterpret_cast<const void*>(&song_title_hook)},
     {"D3D fence wait, near: sleeps", 0x004166CD, {0x8B, 0x56, 0x30, 0x8B, 0x76, 0x2C},

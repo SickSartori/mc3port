@@ -286,15 +286,16 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
         }
         g_presents_since_menu = 0;
         if (texture) {
-            g_menu_pieces.note(menu->screen_left, menu->screen_right, width, menu->screen_top, menu->screen_bottom);
+            g_menu_pieces.note(menu->screen_left, menu->screen_right, width);
         } else {
             g_menu_pieces.add(menu->screen_left, menu->screen_right, menu->screen_top, menu->screen_bottom, width,
                               width * (1 - menu_narrow) / 2);
         }
         // In 16:9 the garage is laid over the whole picture as the game lays it, its letters and icons as in 4:3 (asked 7
-        // Dec 2026): narrowed towards the middle, its frame left a band on the left and ran off the right side. Wider
-        // than 16:9 the whole of it is shown as on a 16:9 screen in the middle, but for what covers the picture (asked 7
-        // Dec 2026): its lines, found from the last frame's, jumped for a frame as icons slid and texts came in.
+        // Dec 2026): narrowed towards the middle, its frame left a band on the left and ran off the right side. That is
+        // done where the game draws it, in its SWF player (hle_patches.cpp, flash_narrow.h): found here from the drawn
+        // pieces, its lines jumped for a frame as it opened, icons slid and texts came in (8 Dec 2026). Wider than 16:9
+        // the whole of it is shown as on a 16:9 screen in the middle, but for what covers the picture (asked 7 Dec 2026).
         // Wider than 16:9 not by on_the_right, told by the last frame: a frame of a vehicle change without the left
         // side's pieces sent the whole garage aside for a frame.
         // Only once the garage's scene is drawn: the loading screen stays up a second after the garage's screens load,
@@ -316,9 +317,6 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
             const float factor = r > l ? (shown(r) - shown(l)) / (r - l) : wider;
             shape = std::fabs(factor - 1) > 0.001f ? PieceShape{factor, (shown(l) - l * factor) / (1 - factor)}
                                                    : PieceShape{};
-        } else if (garage && wider >= 0.99f) {
-            shape = garage_piece_shape(menu->screen_left, menu->screen_right, menu->screen_top, menu->screen_bottom,
-                                       width, menu_narrow * kSpread, texture != 0, g_menu_pieces);
         } else if (!garage) {
             shape = menu_piece_shape(menu->screen_left, menu->screen_right, menu->screen_top, menu->screen_bottom,
                                      width, menu_narrow, texture != 0, g_menu_pieces, wider);

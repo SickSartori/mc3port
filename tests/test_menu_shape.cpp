@@ -195,65 +195,14 @@ int main() {
     CHECK(panel_first.factor == panel_to && panel_first.anchor == width);
     CHECK(menu_piece_shape(380, 395, 100, 113.5f, width, narrow, false, first_panel).factor == 1);  // in 16:9: as drawn
 
-    // The garage over the whole picture: letters on the left, a title in the middle, the money on the right, a frame
-    // across. Each line keeps 4:3's shape and its own side.
+    // A checkered pattern the game leaves out for a frame is still one on the next.
     {
-        MenuPieces garage;
-        const auto letters = [&](float from, float to) {
-            for (float x = from; x < to; x += 12) garage.note(x, x + 10, width, 100, 110);
-        };
-        letters(20, 140);   // "CLASS A / EXOTICS" by the left side
-        letters(300, 420);  // the car's name in the middle
-        letters(560, 700);  // the money by the right side
-        garage.note(0, 720, width, 0, 480);  // the scene under it: no line
-        garage.next_frame();
-        const float shrink = spread;  // as in 4:3
-        const auto garage_shape = [&](float left, float right, bool textured) {
-            return garage_piece_shape(left, right, 100, 110, width, shrink, textured, garage);
-        };
-        const PieceShape letter = garage_shape(32, 42, true);
-        CHECK(std::fabs(letter.factor - shrink) < 0.01f);
-        CHECK(std::fabs(shown(garage_shape(20, 30, true), 20) - 20) < 0.01f);     // the left line keeps its left end
-        CHECK(std::fabs(shown(garage_shape(692, 702, true), 702) - 702) < 0.01f); // the right one its right end
-        const PieceShape first_of_middle = garage_shape(300, 310, true), last_of_middle = garage_shape(408, 418, true);
-        CHECK(std::fabs((shown(first_of_middle, 300) + shown(last_of_middle, 418)) / 2 - 359) < 0.01f);  // centred
-        // Two letters of a word keep their gap as narrowed: 2 pixels between them, 2 * shrink after.
-        const PieceShape next = garage_shape(44, 54, true);
-        CHECK(std::fabs(shown(next, 44) - shown(letter, 42) - 2 * shrink) < 0.05f);
-        // The frame's long lines and a background stay; so does everything on the first frame.
-        CHECK(garage_shape(5, 715, false).factor == 1);
-        CHECK(garage_shape(0, 720, true).factor == 1);
-        MenuPieces first;
-        first.note(20, 30, width, 100, 110);
-        CHECK(garage_piece_shape(20, 30, 100, 110, width, shrink, true, first).factor == 1);
-
-        // A line left out for a frame (the title as the garage changes vehicle) keeps the frame before's line.
-        letters(20, 140);
-        garage.note(300, 310, width, 200, 210);  // something else, so the frame counts
-        garage.next_frame();
-        CHECK(std::fabs(shown(garage_shape(44, 54, true), 44) - shown(garage_shape(32, 42, true), 42) - 2 * shrink) < 0.05f);
-
-        // A line new on this frame (or moving): its letters, noted one by one as drawn, move as one from its start.
-        MenuPieces fresh;
-        fresh.note(300, 310, width, 200, 210);
-        fresh.next_frame();
-        float last_shown = 0;
-        for (float x = 400; x < 460; x += 12) {
-            fresh.note(x, x + 10, width, 300, 310);
-            const PieceShape s = garage_piece_shape(x, x + 10, 300, 310, width, shrink, true, fresh);
-            CHECK(std::fabs(s.factor - shrink) < 0.01f);
-            if (x > 400) CHECK(std::fabs(shown(s, x) - last_shown - 2 * shrink) < 0.05f);
-            last_shown = shown(s, x + 10);
-        }
-
-        // A checkered pattern the game leaves out for a frame is still one on the next.
         MenuPieces squares;
         for (int i = 0; i < 30; ++i) squares.add(20.0f * i, 20.0f * i + 19, 0, 19, width, 40);
         squares.next_frame();
-        squares.note(300, 310, width, 200, 210);
+        squares.note(300, 310, width);
         squares.next_frame();
         CHECK(squares.alike(19, 19) >= kPatternAlike);
-        CHECK(garage_piece_shape(100, 119, 0, 19, width, shrink, false, squares).factor == 1);
     }
     return test_result();
 }

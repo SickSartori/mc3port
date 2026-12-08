@@ -160,10 +160,13 @@
 - **The installer now installs mc3port's logo** (the folder `textures_port`): from 0.4.2 it was only in the zip, so
   an installed mc3port showed the game's own logo whatever the Logo setting said.
 
-- **Garage letters on a wide screen**: a line of text the game had left out for a frame (the title as the vehicle
-  changes) or that was new on screen was narrowed letter by letter, so for a frame its letters spread across the
-  menu. It now keeps the line it had the frame before, or the one its letters make so far. Seen in dumps of a
-  scripted garage run in 16:9 (wider screens now show the garage as 16:9).
+- **The garage in 16:9, laid where the game draws it**: its menus were narrowed from the pieces seen on screen, so
+  the first frames in the garage, a text coming in, an icon sliding or the help panel opening showed pieces out of
+  place for a frame. The narrowing is now done in the game's own menu player, from the menu's objects themselves
+  before they are drawn: each group (a title, a list, an icon with its label) keeps its size and place as in 4:3
+  from the first frame, the frame and the panels still reach both sides. Seen in scripted garage runs in 16:9 (entry,
+  vehicle options, help, the exit dialog, customize vehicle); 16:10, the song change and leaving the garage not yet
+  looked at frame by frame.
 
 - **The garage's grey squares flashing on a wide screen**: the game now and then draws a frame without them, and on
   the next one they were taken for letters and narrowed, for a frame. They are now told by the frame before too.

@@ -16,7 +16,6 @@
 #include <cstdint>
 #include <unordered_map>
 #include <utility>
-#include <vector>
 
 namespace xport::pc {
 
@@ -32,13 +31,9 @@ constexpr float kSpread = 640.0f / 720.0f;
 class MenuPieces {
 public:
     // A menu's textured piece, of a picture `width` wide: only that the frame had one, and where.
-    void note(float left, float right, float width, float top = 0, float bottom = 0) {
+    void note(float left, float right, float width) {
         drawn_ = true;
         place(left, right, width);
-        if (right > 0 && left < width && right - left < 0.9f * width && now_.boxes.size() < kBoxes) {
-            now_.boxes.push_back({left, right, top, bottom});
-            now_.width = width;
-        }
     }
     // An untextured one, of a picture `width` wide whose outer `strip` pixels on each side the narrowing empties.
     void add(float left, float right, float top, float bottom, float width, float strip) {
@@ -59,12 +54,10 @@ public:
             if (since_ < 1000) ++since_;
             return;
         }
-        earlier_lines_ = std::move(last_.lines);
         earlier_sizes_ = std::move(last_.sizes);
         std::swap(now_, last_);
         now_ = {};
         drawn_ = false, since_ = 0;
-        join(last_.width);
     }
     // No menu for a while: the next frame's is a first one again.
     void forget() { since_ = 1000; }
@@ -102,70 +95,7 @@ public:
         return band.top <= band.bottom && top >= band.top - 20 && bottom <= band.bottom + 20;
     }
 
-    // A line of the last frame's textured pieces (letters, icons, the pictures under them): those that share some height
-    // and lie less than kGap of the picture's width apart, as one box.
-    struct Box {
-        float left, right, top, bottom;
-    };
-    // The line of the last frame's that holds the point, if any; else of the frame before (a text the game left out for
-    // a frame, as the garage's title when it changes vehicle).
-    const Box* line_at(float x, float y) const {
-        if (!known()) return nullptr;
-        for (const std::vector<Box>* lines : {&last_.lines, &earlier_lines_}) {
-            for (const Box& line : *lines) {
-                if (x >= line.left && x <= line.right && y >= line.top && y <= line.bottom) return &line;
-            }
-        }
-        return nullptr;
-    }
-    // A text new on this frame, or moving (in neither frame's lines): the line the last piece noted makes with those
-    // noted just before it, so far. Its letters then move as one, as the line the next frame knows.
-    Box line_so_far() const {
-        const std::vector<Box>& boxes = now_.boxes;
-        if (boxes.empty()) return {};
-        Box line = boxes.back();
-        for (size_t i = boxes.size() - 1, looked = 0; i-- > 0 && looked < 64; ++looked) {
-            const Box& b = boxes[i];
-            if (std::min(b.bottom, line.bottom) < std::max(b.top, line.top)) break;
-            if (std::max(b.left, line.left) - std::min(b.right, line.right) >= kGap * now_.width) break;
-            line = {std::min(line.left, b.left), std::max(line.right, b.right), std::min(line.top, b.top),
-                    std::max(line.bottom, b.bottom)};
-        }
-        return line;
-    }
-
 private:
-    static constexpr size_t kBoxes = 2000;
-    static constexpr float kGap = 0.025f;  // of the width: wider than the space between words, as narrow as a column's
-    void join(float width) {
-        const std::vector<Box>& boxes = last_.boxes;
-        std::vector<size_t> root(boxes.size());
-        for (size_t i = 0; i < root.size(); ++i) root[i] = i;
-        const auto find = [&](size_t i) {
-            while (root[i] != i) i = root[i] = root[root[i]];
-            return i;
-        };
-        for (size_t i = 0; i < boxes.size(); ++i) {
-            for (size_t j = i + 1; j < boxes.size(); ++j) {
-                const Box &a = boxes[i], &b = boxes[j];
-                if (std::min(a.bottom, b.bottom) < std::max(a.top, b.top)) continue;
-                if (std::max(a.left, b.left) - std::min(a.right, b.right) >= kGap * width) continue;
-                root[find(i)] = find(j);
-            }
-        }
-        std::vector<int> line(boxes.size(), -1);
-        for (size_t i = 0; i < boxes.size(); ++i) {
-            const size_t r = find(i);
-            const Box& b = boxes[i];
-            if (line[r] < 0) {
-                line[r] = static_cast<int>(last_.lines.size());
-                last_.lines.push_back(b);
-                continue;
-            }
-            Box& l = last_.lines[line[r]];
-            l = {std::min(l.left, b.left), std::max(l.right, b.right), std::min(l.top, b.top), std::max(l.bottom, b.bottom)};
-        }
-    }
     struct Band {
         float top = 1e9f, bottom = -1e9f;
         void take(float from, float to) { top = std::min(top, from), bottom = std::max(bottom, to); }
@@ -175,8 +105,6 @@ private:
         Band bands[2];
         float leftmost = 1e9f;
         bool off_right = false;
-        float width = 0;
-        std::vector<Box> boxes, lines;
     };
     // Of what shows on the picture without covering it (a cover tells nothing of where the menu is).
     void place(float left, float right, float width) {
@@ -189,8 +117,7 @@ private:
         return static_cast<uint64_t>(static_cast<uint32_t>(width)) << 32 | static_cast<uint32_t>(height);
     }
     Frame now_, last_;
-    std::vector<Box> earlier_lines_;  // the lines and sizes of the frame before last_
-    decltype(Frame::sizes) earlier_sizes_;
+    decltype(Frame::sizes) earlier_sizes_;  // the sizes of the frame before last_
     bool drawn_ = false;
     int since_ = 1000;  // frames shown since the one last_ is of
 };
@@ -259,29 +186,6 @@ inline PieceShape menu_piece_shape(float left, float right, float top, float bot
         return {narrowed(right) / right, 0};
     }
     return {to, middle};
-}
-
-// The garage over the whole picture, as the game lays it (asked 7 Dec 2026). Its lines of letters and icons keep the
-// shape of 4:3, each narrowed whole by `shrink` towards its own side: a line on the left keeps its left end, one on the
-// right its right end, one in the middle its middle. So what the game aligns on a side or centres stays so, and the
-// frame's corners stay in the corners. Kept: what covers the picture, the long untextured pieces (the frame's lines and
-// boxes, which reach as far as they did), the checkered patterns, and everything on a menu's first frame.
-inline PieceShape garage_piece_shape(float left, float right, float top, float bottom, float width, float shrink,
-                                     bool textured, const MenuPieces& seen) {
-    if (!seen.known() || std::min(right, width) - std::max(left, 0.0f) >= 0.9f * width) return {};
-    if (!textured && (right - left >= width / 4 || seen.alike(right - left, bottom - top) >= kPatternAlike)) return {};
-    const float x = (left + right) / 2, y = (top + bottom) / 2;
-    const MenuPieces::Box* line = seen.line_at(x, y);
-    MenuPieces::Box so_far{left, right, top, bottom};
-    if (!line && textured) {
-        // Narrowed towards where the line starts: its end is not drawn yet.
-        const MenuPieces::Box drawn = seen.line_so_far();
-        if (x >= drawn.left && x <= drawn.right && y >= drawn.top && y <= drawn.bottom) so_far = {drawn.left, drawn.left, top, bottom};
-    }
-    const float from = line ? line->left : so_far.left, to = line ? line->right : so_far.right;
-    if (to - from >= 0.9f * width) return {};
-    const float middle = (from + to) / 2;
-    return {shrink, middle < 0.4f * width ? from : middle > 0.6f * width ? to : middle};
 }
 
 }  // namespace xport::pc
