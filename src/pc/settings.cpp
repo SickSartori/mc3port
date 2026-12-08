@@ -33,7 +33,7 @@ const Setting kSettings[] = {
     {"film_fill", 1, "In 16:9 and wider, the films (cutscenes, tutorials, rewards) are enlarged a little to fill the picture's width, with no black bars at their sides: 1 = yes (a little of their top and bottom is cut), 0 = as the Xbox shows them."},
     {"sharp_2d", 1,"The HUD's pictures (radar map, icons, letters) and the cars' stickers enlarged with their edges kept: 1 = sharper at high resolutions, 0 = as the game's."},
     {"sharp_textures", 0, "The textures of the 3D scene (roads, buildings, cars) enlarged two times with their edges kept, as sharp_2d does for the HUD: 1 = sharper from close, 0 = as the game's. Needs more graphics memory; they sharpen a few seconds after a place loads."},
-    {"hud_style", 1, "HUD: 0 = the game's, 1 = mc3port's (a new HUD, sharp at any resolution), 2 = the game's with its pictures redrawn sharp (the folder hud_redrawn)."},
+    {"hud_style", 1, "HUD: 0 = the game's, 1 = mc3port's (a new HUD, sharp at any resolution)."},
     {"hud_units", 0, "Speed in mc3port's HUD: 0 = mph, 1 = km/h."},
     {"fullscreen", 0, "Start in full screen, without a border (Alt+Tab is instant): 1 = yes, 0 = in a window (Alt+Enter or F11 switches while playing)."},
     {"window_left", 0, "The window's left edge at the last use, in screen pixels (kept by the game, with the next four)."},
@@ -242,6 +242,12 @@ void settings_load(const std::filesystem::path& file) {
     if (g_values["motion_blur"] == 0.5f) {
         setting_save("motion_blur", 0);
         log_line("settings: motion_blur 0.5 (the old default) is now 0");
+    }
+    // The HD HUD (hud_style 2, the game's with its pictures redrawn) is out of the choice for now (8 Dec 2026): who had it
+    // gets the game's own.
+    if (g_values["hud_style"] == 2) {
+        setting_save("hud_style", 0);
+        log_line("settings: hud_style 2 (HD, set aside for now) is now 0");
     }
     // Revision 1 (0.4.4): files from before have none (they held port_logo, a choice gone since: always mc3port's logo).
     if (!has_revision) setting_save("settings_revision", 1);

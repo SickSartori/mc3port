@@ -44,6 +44,9 @@ uint32_t g_menu_surface = 0;    // the buffer the menu's frame now being drawn g
 int g_presents_since_menu = 0;  // frames shown since a menu piece was drawn
 // The game's song title a little smaller than the game drew it, alike across and down (asked 3 Dec 2026).
 constexpr float kTitleSize = 0.9f;
+// Setting hud_aspect in 16:9 and wider: the race's HUD this much of the width nearer its side than the game lays it, as
+// close to the corners as on the Xbox in 4:3 (asked 8 Dec 2026, from a picture of it).
+constexpr float kHudOut = 0.028f;
 std::unordered_map<uint32_t, ULONGLONG> g_title_pages;  // font pages of the song's title, by address: last used then
 struct TitleRow {
     float bottom = 0, left = 0;  // the row's letters' bottom, and where its first letter starts
@@ -210,6 +213,9 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
         }
     }
     const float hud_narrow = narrow < 0.99f ? narrow : 1.0f;
+    // What the race's HUD moves towards its side: the game's HUD only (mc3port's lays its own dials), up to 16:9 (wider,
+    // the narrowing alone puts it at the corners: moved too, the radar and the gear ran off the sides).
+    const float out = narrow < 0.99f && wider >= 0.99f && !hud_enabled() ? kHudOut * width : 0;
     // The title keeps the game's width, as in the replays (narrowed, its letters looked squashed: asked 3 Dec 2026).
     // The longest lines run over the radar's ring and the speedometer, on the Xbox too (4:3): the whole title is then
     // made a little smaller, alike across and down so its letters keep their shape, to fit between them.
@@ -219,10 +225,10 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
         for (const TitleRow& r : g_title_rows)
             if (now - r.seen < 200) half = std::max(half, width / 2 - r.left);
         float room = width / 2;  // from the middle to the nearest of the radar and the speedometer, as shown
-        if (now - g_radar_seen[1] < 1000) room = std::min(room, width / 2 - g_radar_box[1].right * hud_narrow);
+        if (now - g_radar_seen[1] < 1000) room = std::min(room, width / 2 - (g_radar_box[1].right * hud_narrow - out));
         for (const HudBox& box : dials)
             if (box.left > width / 2 && box.top < 0.835f * height && box.bottom > 0.72f * height)
-                room = std::min(room, width - (width - box.left) * hud_narrow - width / 2);
+                room = std::min(room, width - (width - box.left) * hud_narrow + out - width / 2);
         room -= 0.01f * width;  // a small gap
         fit = kTitleSize;
         if (half * wider * fit > room && room > 0) fit = std::max(0.75f, room / (half * wider));
@@ -230,14 +236,38 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     if (over_shown_scene && (narrow < 0.99f && (radar || dial) || fit < 1)) {
         n.anchor = radar ? 0 : dial ? width : width / 2;
         n.factor = song_title ? fit * wider : narrow;
+        // Moved by `out` too: the anchor that also takes x to x * narrow - out (and its mirror on the right).
+        if (!song_title && out > 0) n.anchor += (radar ? -out : out) / (1 - narrow);
         if (fit < 1) n.factor_y = fit, n.anchor_y = 0.78f * height;  // the title's middle (y 355 to 395)
+    }
+    // The race's other pieces (the times, the lap and the place, the arrow, the side arcs) keep their shape too, towards
+    // their side as the radar and the dials, with the game's HUD (asked 8 Dec 2026). By one mapping of the whole width with no jumps: the
+    // outer 30% of each side narrowed towards that side, the middle 24% as drawn, the band between stretched to join
+    // them. A piece takes the mapping of its two ends, so the letters of a line stay side by side wherever it lies.
+    // The camera before a race too, with no HUD up yet: its prompt in the lower part (B To Skip) goes to its corner as the
+    // race's HUD will, not towards the middle as a menu's.
+    const bool intro = !radar_up && dials.empty() && input_in_world() && !input_in_garage() && top >= 0.8f * height;
+    if (over_shown_scene && narrow < 0.99f && !hud_enabled() && (radar_up || !dials.empty() || intro) && n.factor == 1 &&
+        !radar && !dial && !song_title && right - left > 0.5f) {
+        const float outer = 0.30f * width, inner = 0.38f * width;
+        const auto mapped = [&](float x) {
+            const float side = x < width / 2 ? x : width - x;  // from the nearer side
+            const float edge = outer * narrow - out;  // where the outer part ends, moved as the radar
+            const float to = side <= outer   ? side * narrow - out
+                             : side <= inner ? edge + (side - outer) * (inner - edge) / (inner - outer)
+                                             : side;
+            return x < width / 2 ? to : width - to;
+        };
+        const float factor = (mapped(right) - mapped(left)) / (right - left);
+        // shortcut: a piece mapped to its own width but moved (none seen) stays in place.
+        if (std::fabs(factor - 1) > 0.001f) n.factor = factor, n.anchor = (mapped(left) - left * factor) / (1 - factor);
     }
     // Off the HUD (no radar and no dials: the map, the pause menu, the garage), the menus keep their shape too, narrowed
     // towards the middle (menu_shape.h). By the shape the frames are shown at, not renderer_aspect: on a screen wider
     // than 16:9 (widescreen 2) loading and legal screens have no 3D scene and are shown 16:9, so they are narrowed as
     // in 16:9. The menus over a scene shown wider than that are laid as in 16:9, in the middle of the picture.
     const float menu_narrow = width / height / std::min(shown, 16.0f / 9.0f);
-    if (menu && over_shown_scene && !radar_up && hud_boxes().empty() && !song_title && menu_narrow < 0.99f &&
+    if (menu && over_shown_scene && !radar_up && hud_boxes().empty() && !song_title && n.factor == 1 && menu_narrow < 0.99f &&
         menu_narrow > 0.8f) {
         // A menu's frame ends where the next one starts, in the other buffer: the game starts it before the last one is
         // shown, so a frame told by the presents held now and then only part of the menu, and the pause menu's panel
@@ -295,7 +325,7 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     // middle is off the picture: what is parked there, out of sight, came in with them. One across the side does come
     // ("Prepare to Race" ends over it).
     if (wider < 1 && menu && over_shown_scene && (radar_up || !hud_boxes().empty()) && texture != 0 && !radar && !dial &&
-        !song_title) {
+        !song_title && n.factor == 1) {  // not one gone towards its side above
         const float across = (menu->screen_left + menu->screen_right) / 2;
         const bool lettered = bottom - top <= 0.15f * height && right - left < width / 4;
         const bool figure = std::fabs(across - width / 2) < width / 10 && bottom - top <= 0.4f * height &&
@@ -333,6 +363,7 @@ constexpr float kSideArcScale = 0.7f;
 // With the game's own HUD, the side arcs a little higher, of the picture's height: the nitrous's ended against the
 // gear's dial and the special ability's inside the radar's ring (asked on 5 Dec 2026).
 constexpr float kSideArcRaise = 12.0f / 480;
+constexpr float kSideArcOut = 0.006f;  // of the width, past the rest of the HUD's move to the sides (kHudOut)
 
 // Setting film_fill. The game's films (cutscenes, tutorials, rewards) are Bink pictures of 640 by 480, one texture
 // (linear X8R8G8B8, 640x480, a new one for each film) on a quad from 40 to 680 across the 720-pixel frame, whatever the
@@ -421,6 +452,13 @@ RendererNarrowing renderer_game_narrowing(const SurfaceState& surface, const Dra
             // A narrowing moves by a factor about an anchor: all but 1, about a far one, is a shift up.
             constexpr float factor = 0.999f;
             n.factor_y = factor, n.anchor_y = -kSideArcRaise * height / (1 - factor);
+            // In 16:9 with hud_aspect, the right ones nearer the side again, so the nitrous's ends beside the rev counter,
+            // not behind it, as on the Xbox in 4:3, and as far from the side as the special ability's on the left (asked
+            // 8 Dec 2026). The same anchor trick across: x moves by `out`.
+            if (n.factor < 0.99f && renderer_aspect() <= 1.79f) {
+                const float out = side.right < width / 2 ? 0 : kSideArcOut * width;
+                n.anchor += out / (1 - n.factor);
+            }
         }
         return n;
     }
@@ -444,7 +482,10 @@ void renderer_game_clear(const SurfaceState& surface, uint32_t channels, int& x0
         x1 <= static_cast<int>(picture.width / 2) && (y0 >= static_cast<int>(picture.height / 2) || upper_radar) &&
         renderer_over_shown_scene(surface)) {
         const float narrow = static_cast<float>(picture.width) / static_cast<float>(picture.height) / renderer_aspect();
-        if (narrow < 0.99f) x0 = static_cast<int>(static_cast<float>(x0) * narrow);
+        if (narrow < 0.99f) {  // where the radar's box goes (aspect_narrowing)
+            const float out = hud_enabled() || renderer_aspect() > 1.79f ? 0 : kHudOut * static_cast<float>(picture.width);
+            x0 = std::max(0, static_cast<int>(static_cast<float>(x0) * narrow - out));
+        }
     }
 }
 

@@ -100,6 +100,14 @@
   (the launcher's Logo, `port_logo`) is gone, and a `port_logo = 0` left in the settings file is not read. A logo of
   your own in `textures_replace` still wins. mc3port's is redrawn too: "PC Port" is now a
   small tag under "REMIX", in the same style.
+- **The game's HUD keeps its shape in 16:9 and sits in the corners** (with `hud_aspect`, on by default): the times, the
+  lap and the place, the arrow and the side arcs are no longer stretched, each goes towards its side as the radar
+  and the dials already did, and the whole HUD sits a little nearer the screen's sides, as on the Xbox in 4:3. The
+  nitrous arc now ends beside the rev counter instead of behind it, the two side arcs are as far from their sides,
+  and the "To Skip" prompt before a race goes to its corner too. Wider than 16:9 the HUD stays where the narrowing
+  puts it. Lines across the middle of the screen keep the game's place.
+- **The HD HUD is out of the choice for now**: the launcher offers the game's HUD and mc3port's. A settings file with
+  `hud_style = 2` gets the game's HUD.
 
 ### Improved
 

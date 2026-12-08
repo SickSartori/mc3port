@@ -2785,12 +2785,11 @@ void Launcher::page_settings() {
         }
         if (combo("##language", names, 7, &index)) set_setting("game_language", static_cast<float>(kLanguages[index]));
         row(t.hud, t.hud_sub, (setting("hud_style") == 2) != (setting_at_start("hud_style") == 2));
-        // Shown in this order; the setting: 0 the game's, 2 the game's with its pictures redrawn, 1 mc3port's.
-        const char* huds[] = {t.hud_game, t.hud_redrawn, "mc3port"};
-        static const int kHudStyles[] = {0, 2, 1};
-        int hud = setting("hud_style") == 1 ? 2 : setting("hud_style") == 2 ? 1 : 0;
-        if (segmented("##hud", huds, 3, &hud)) set_setting("hud_style", static_cast<float>(kHudStyles[hud]));
-        if (hud == 2) {
+        // The game's (0) and mc3port's (1); the HD one (2, its pictures redrawn) is set aside for now (settings.cpp).
+        const char* huds[] = {t.hud_game, "mc3port"};
+        int hud = setting("hud_style") == 1 ? 1 : 0;
+        if (segmented("##hud", huds, 2, &hud)) set_setting("hud_style", static_cast<float>(hud));
+        if (hud == 1) {
             row(t.speed_unit, nullptr);
             const char* units[] = {"mph", "km/h"};
             int unit = setting("hud_units") != 0 ? 1 : 0;
