@@ -96,6 +96,11 @@
 
 ### Fixed
 
+- **Garbled or missing drawing after a load, and the log's "unknown push buffer command"**: when Direct3D waited for
+  the GPU to free room in its command buffer, the wait could end on a wake-up meant for an earlier wait, before the
+  GPU had read the commands there, and the game wrote new ones over them. The wait now also waits for its own
+  marker. In a test leaving the garage for the city, 5 runs in 12 showed the error before, none in 7 after.
+
 - **The installer now installs mc3port's logo** (the folder `textures_port`): from 0.4.2 it was only in the zip, so
   an installed mc3port showed the game's own logo whatever the Logo setting said.
 

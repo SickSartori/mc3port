@@ -320,6 +320,7 @@ __declspec(naked) void read_get_without_trap() {
 // like the patched loop at 0x4166DD).
 // The game's own KeWaitForSingleObject (in edi at the hook) waits on the event as before, so its set wakes the game
 // at once; a timeout of 1 ms looks at the fence. (Polling with Sleep(1) cost frames: up to 15 ms a wait.)
+void __stdcall wait_near_fence(uint32_t device, uint32_t fence);
 using KeWaitForSingleObjectFunction = int32_t(__stdcall*)(uint32_t object, uint32_t reason, uint32_t mode,
                                                           uint32_t alertable, int64_t* timeout);
 void __cdecl wait_fence_or_event(uint32_t device, uint32_t fence, uint32_t wait_function) {
@@ -336,7 +337,11 @@ void __cdecl wait_fence_or_event(uint32_t device, uint32_t fence, uint32_t wait_
     for (;;) {
         int64_t timeout = -10000;  // 1 ms, relative, in 100 ns
         if (wait(device + 0x1DCC, 6, 1, 0, &timeout) == 0) {  // Executive, UserMode, as the game's own call
+            // The event can be one left set by an earlier wait that ended on its fence, and it comes when the GPU
+            // thread reads the method, before that fence is drawn: either way the fence may not be passed yet, and
+            // the caller (0x416710) then hands out the space behind it without reading GET again.
             ++by_event;
+            wait_near_fence(device, fence);
             break;
         }
         // Most waits outlast 1 ms with the event still to come (the GPU is simply far from the fence): sleep on it
