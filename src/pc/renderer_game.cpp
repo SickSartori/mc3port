@@ -411,6 +411,9 @@ RendererNarrowing film_narrowing(const DrawState& state) {
 RendererNarrowing renderer_game_narrowing(const SurfaceState& surface, const DrawState& state) {
     const float left = state.screen_left, right = state.screen_right, top = state.screen_top, bottom = state.screen_bottom;
     const uint32_t texture = state.textures[0].enabled ? state.textures[0].descriptor.address : 0;
+    // The picture the game reads in it: its surface can be wider (the half-size copy: 384 across, 360 used), and the
+    // blurs must not bring in what lies beyond (issue 32: a light band and lines down the right edge).
+    const uint32_t rect = state.textures[0].enabled ? state.textures[0].descriptor.rect : 0;
     if (const RendererNarrowing film = film_narrowing(state); film.factor != 1) return film;
     // The headlights' light is counted in shells, a step of light each (issue 31): drawn at the internal resolution
     // their edges are sharp rings on the road. Blurred here, just before the pass that adds the count to the frame
@@ -418,7 +421,7 @@ RendererNarrowing renderer_game_narrowing(const SurfaceState& surface, const Dra
     // state is bound, which the blur needs.
     if (texture && g_light_surfaces.count(texture) && state.blend_enable && state.blend_source == 0x302 &&
         state.blend_destination == 1 && renderer_surface_shown(surface.color_address)) {
-        renderer_soften_target(texture, kHeadlightSoften);
+        renderer_soften_target(texture, kHeadlightSoften, rect >> 16, rect & 0xFFFF);
     }
     // The glow of lamps, signs and headlights (issue 32): the game blurs a half-size copy of the bright parts with
     // taps one of its texels apart and adds it to the frame (ONE, ONE), a few times. Above 1x those taps leave a comb
@@ -426,7 +429,7 @@ RendererNarrowing renderer_game_narrowing(const SurfaceState& surface, const Dra
     if (texture && state.blend_enable && state.blend_source == 1 && state.blend_destination == 1 &&
         g_frame_copies.count(texture) && renderer_surface_shown(surface.color_address) &&
         g_glow_softened.insert(texture).second) {
-        renderer_soften_target(texture, kGlowSoften);
+        renderer_soften_target(texture, kGlowSoften, rect >> 16, rect & 0xFFFF);
     }
     const bool small_arcs = hud_redrawn();
     const ShownPicture picture = renderer_shown_picture();
