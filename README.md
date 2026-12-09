@@ -159,8 +159,9 @@ mc3port is a Windows program that also runs on Linux through **Wine**. There is 
 package, `-linux-wine.tar.gz`, holds the same Windows build as the zip, with a script that installs and starts it
 under Wine; RecompLauncher runs the Windows zip through Proton instead. It has been tested on one machine with Wine 11
 under WSL2, where the whole game worked, sound included, and a player has reported it working well through
-RecompLauncher. **Not tested yet**: real Linux graphics drivers, Proton and DXVK, controllers, the Steam Deck, the
-installer and the update check. If something goes wrong, please
+RecompLauncher. Players have since reported it working through Proton and DXVK, from RecompLauncher and from Steam,
+with NVIDIA cards; since 0.4.4 mc3port compiles its shaders with Microsoft's compiler there too (see below). **Not
+tested by me yet**: real Linux graphics drivers, controllers, the Steam Deck, the installer and the update check. If something goes wrong, please
 [open an issue](https://github.com/SickSartori/mc3port/issues).
 
 <details>
@@ -222,8 +223,8 @@ key can be changed in the launcher's **Controls** page.
 ## Settings
 
 Everything is in the launcher's **Settings** page, in the in-game menu (F1), and in `mc3port.ini`, where each key is
-explained. Language, frame rate, aspect ratio, resolution and the HD HUD apply the next time the game starts; the
-others at once.
+explained. Language, frame rate, aspect ratio and resolution apply the next time the game starts; the others at
+once.
 
 The quickest choice is the **style**, above the tabs:
 
@@ -240,7 +241,7 @@ The quickest choice is the **style**, above the tabs:
 | Setting | What it does |
 |---|---|
 | Game language | English, French, German, Spanish, Italian or Português (Brasil); by default like Windows. Português (Brasil) is refresh's translation: the first time, mc3port makes its files from your disc (about 1.1 GB in `translations\pt-br` in the data folder, some seconds) |
-| Frames per second | 60, or 30 like the Xbox |
+| Frames per second | 60, 30 like the Xbox, or 120 for a fast processor and a screen of 120 Hz or more |
 | VSync | off by default: more frames per second, but the picture can tear (a horizontal line where two frames meet). On: it never tears, but a PC that cannot keep up may drop to 30 fps |
 | Aspect ratio | 16:9 (the game's widescreen mode), 4:3, or 21:9: your screen's own shape when it is wider than 16:9 (21:9, 32:9), with the view widened to the sides; films and loading screens stay 16:9, with bars at the sides |
 | Field of view | how wide the camera sees, 75% to 130% of the game's own (100%, the default); it changes at once, also from the in-game menu |
@@ -252,7 +253,7 @@ The quickest choice is the **style**, above the tabs:
 | Volume | the game's sound, 0 to 100; even at 100 there is room for many sounds at once without distortion |
 | Reverb | the game's echo, in the places of the city where the game sets one (it picks a kind of room, from a concert hall to an alley, and turns it on and off as you drive), as the Xbox's sound chip plays it; on by default, off for the drier sound of earlier versions |
 | Frame counter | frames per second in a corner while playing; off by default |
-| HUD | the game's; HD, the game's redrawn (its pictures drawn again sharp, in the folder `hud_redrawn` beside mc3port; some dials and the fonts stay the game's); or mc3port's: speedometer, rev counter, gear, nitrous, slipstream, special ability, damage and the radar's ring drawn again, sharp at any resolution, in mph or km/h (the radar's map stays the game's) |
+| HUD | the game's, or mc3port's: speedometer, rev counter, gear, nitrous, slipstream, special ability, damage and the radar's ring drawn again, sharp at any resolution, in mph or km/h (the radar's map stays the game's) |
 | Sharp pictures | the radar's map, the icons, the letters and the cars' stickers enlarged with clean edges; on by default |
 | Sharp textures | the textures of roads, buildings and cars enlarged two times with clean edges, for when you see them from close: nothing is added that the game does not have, and from afar the picture is the game's own. They sharpen a few seconds after a place loads and take more graphics memory; off by default |
 | Pause in the background | opens the in-game menu (and pauses) when you switch to another window; on by default |
@@ -260,6 +261,7 @@ The quickest choice is the **style**, above the tabs:
 | Skip the opening films | the Rockstar logos and the game's intro, straight to the title screen; on by default |
 | Loading screens | how long the game waits before loading, with the screen animating: 2 seconds (off, the default), or 4, 8 or 12; any other number in `mc3port.ini` (`loading_screen_seconds`), never less than 2 |
 | `hud_aspect` (ini only) | in 16:9 and wider, the HUD, the map, the menus and the loading screens keep their shape (1, the default) or are stretched as on a widescreen TV (0) |
+| `system_link` (ini only) | System Link (Networking > System Link in the game), experimental and off by default: 1 lets copies of mc3port find and join each other's matches on your local network, or through a tunnel program such as XLink Kai (`system_link_transport = 1`, `system_link_remote`). Tried so far only with two copies on one PC |
 | `film_fill` (ini only) | in 16:9 and wider, the films (cutscenes, tutorials, rewards) are enlarged to fill the picture's width, a little of their top and bottom cut (1, the default), or keep the black bars at their sides as on the Xbox (0) |
 
 </details>
@@ -306,7 +308,8 @@ has not seen is compiled the first time it is needed, which can cause a short pa
 ## Known issues
 
 - Only the European and USA releases of the Remix are supported.
-- Online play (Xbox Live) is not available. Split screen works.
+- Online play (Xbox Live) is not available. Split screen works. System Link is experimental and off by default
+  (`system_link = 1` in `mc3port.ini`): tried only with two copies on one PC.
 - On screens wider than 16:9, choose 21:9 in the settings: the menus keep their 16:9 shape and the race's texts come in towards the middle, and films and loading screens keep bars at the sides.
 - Of the Xbox sound chip's own effects only the reverb is reproduced (since 0.4.4, with Windows' own reverb taking the chip's place): the others the game loads with it are not, and the sound is in stereo only.
 - Linux (Wine, Proton) is experimental and only partly tested: see [Linux](#linux-experimental).

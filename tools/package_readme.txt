@@ -165,19 +165,25 @@ Zip, by hand: put your .iso in this folder, then run "wine mc3.exe"
 here. Your files are then in the Wine prefix, under
 drive_c/users/<you>/Documents/mc3port.
 
-It has been tested on one machine only, with Wine 11 under WSL2: the
-launcher, the opening films and the career's menus work, sound included.
-Not tested yet: the speed with a real Linux graphics driver, Proton and
-DXVK, controllers, the Steam Deck. Expect problems, and please report
-them as above.
+Keep d3dcompiler_47_microsoft.dll next to mc3.exe: it is Microsoft's
+shader compiler, which mc3port uses under Wine because Wine's own makes
+some shaders wrong (black car paint, films and menu text).
+
+Players have reported it working through Proton and DXVK, from
+RecompLauncher and from Steam, with NVIDIA cards. Not tested by me yet:
+real Linux graphics drivers, controllers, the Steam Deck. Expect
+problems, and please report them as above.
 
 
 KNOWN ISSUES
 ------------
 
 - Only the European and USA releases of the Remix are supported.
-- Online play (Xbox Live) is not available. Split screen works.
-- On monitors wider than 16:9 there are thin black bars at the sides.
+- Online play (Xbox Live) is not available. Split screen works. System
+  Link is experimental and off by default (system_link = 1 in
+  mc3port.ini): tried only with two copies on one PC.
+- On monitors wider than 16:9, choose 21:9 in the settings: films and
+  loading screens keep bars at the sides.
 - The Xbox sound chip's own effects, such as reverb, are not reproduced.
 - Linux (Wine, Proton) is experimental and only partly tested.
 - On some PCs the game stays on "Checking for saved files" after Start.
