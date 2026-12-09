@@ -76,6 +76,9 @@ int main() {
     CHECK(flash_piece({10, 400}) == FlashPiece::wide);
     CHECK(flash_piece({650, 700}) == FlashPiece::unseen && flash_piece({-60, -10}) == FlashPiece::unseen);
     CHECK(flash_piece({600, 700}) == FlashPiece::counted);
+    // Across the left side, the black panel by the frame: laid as drawn, so it still reaches the frame.
+    CHECK(flash_piece({-34.5f, 72.3f}) == FlashPiece::wide);
+    CHECK(flash_piece({-20, 200}) == FlashPiece::counted);
 
     // Groups. The root holds a menu clip spanning the stage (a title on the left, an icon in the middle made of two
     // pieces, a list on the right) and a help clip whose title is drawn twice, once alone in its own clip.

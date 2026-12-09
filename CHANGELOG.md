@@ -171,6 +171,11 @@
   vehicle options, help, the exit dialog, customize vehicle); 16:10, the song change and leaving the garage not yet
   looked at frame by frame.
 
+- **The garage's left side in 16:9 covered again**: the black panel between the screen's left side and the garage's
+  frame was narrowed towards its far end, off the screen, so a column of the scene showed there down to the lower
+  corner. It is now laid as the game lays it. Seen in a scripted garage run in 16:9 (vehicle options, vehicle
+  changes, help).
+
 - **The garage's grey squares flashing on a wide screen**: the game now and then draws a frame without them, and on
   the next one they were taken for letters and narrowed, for a frame. They are now told by the frame before too.
 

@@ -82,13 +82,16 @@ inline float flash_anchor(const FlashExtent& e) {
     return e.left + (e.right - e.left) * along;
 }
 
-// What a drawn piece (a leaf of the list) counts as: wide ones (half the stage or more: the frame's sides, panels) are
-// laid as the game lays them, whatever their group; those wholly off the stage are not seen as the game lays them, and
-// stay unseen.
+// What a drawn piece (a leaf of the list) counts as: wide ones (half the stage or more: the frame's sides, panels) and
+// those across the left side are laid as the game lays them, whatever their group; those wholly off the stage are not
+// seen as the game lays them, and stay unseen.
 enum class FlashPiece { counted, wide, unseen };
 inline FlashPiece flash_piece(const FlashExtent& e) {
     if (e.right < 0 || e.left > kFlashStage) return FlashPiece::unseen;
-    return e.right - e.left >= 0.5f * kFlashStage ? FlashPiece::wide : FlashPiece::counted;
+    // Across the left side: the black panel left of the garage's frame (-34 to 72). Narrowed towards its left end, it
+    // left the strip between the screen's side and the frame bare, the scene showing through.
+    const bool across_left = e.left < 0 && e.right < 0.25f * kFlashStage;
+    return across_left || e.right - e.left >= 0.5f * kFlashStage ? FlashPiece::wide : FlashPiece::counted;
 }
 
 namespace flash_detail {
