@@ -70,9 +70,9 @@
 - **The nitrous gauge of mc3port's HUD is cut into the car's bottles**, as many as it holds, so what is left is seen
   at a look. It sits on the speedometer's inner side as the special ability's bar on the radar's, at the same height,
   its N2O mark at the top end as the SP.
-- **The log records each press of the D-pad's left and right in the city and races** (they change the song), and for
-  each song that starts, which of the game's code asked for it, to look into songs that change by themselves (issue
-  43).
+- **The log records each press of the D-pad's left and right in the city and races** (they change the song), and each
+  song the game picks at random with what its music player read just before, to look into songs that change by
+  themselves (issue 43).
 - **The map, the pause menu, the garage and the loading screens keep their shape in 16:9** (issue 36): their letters
   and icons are as wide as in 4:3, no longer a third wider, nor are the replay's controls or the "To Skip" hint in the camera before a race (issue 34). The pause and replay menus,
   their confirmation boxes and a tournament's standings keep to the right side, a little narrower. With `hud_aspect = 0`

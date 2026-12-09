@@ -933,30 +933,7 @@ struct JumpPatch {
 const wchar_t kNoTitle[1] = {};
 const wchar_t* g_title_for_game = nullptr;  // what the game's HUD is given: the text, or kNoTitle
 
-// Which of the game's code asked for the song (issue 43: songs that change by themselves, with no D-pad press): the
-// return addresses on the stack, those just past a call into the game's code, innermost first. A word of data that
-// happens to follow a call's bytes can slip in; the chain is read with the XBE, not taken as certain.
-void log_song_callers(const uint32_t* stack) {
-    constexpr uint32_t kCodeStart = 0x00011000, kCodeEnd = 0x00447000;
-    char line[256] = "music: song asked for from";
-    size_t used = std::strlen(line);
-    int found = 0;
-    for (int i = 0; i < 512 && found < 8; ++i) {
-        const uint32_t at = stack[i];
-        if (at < kCodeStart + 6 || at >= kCodeEnd) continue;
-        const auto* code = reinterpret_cast<const uint8_t*>(at);
-        const bool call = code[-5] == 0xE8 || (code[-6] == 0xFF && (code[-5] & 0x38) == 0x10) ||
-                          (code[-2] == 0xFF && (code[-1] & 0x38) == 0x10 && (code[-1] & 0xC0) == 0xC0) ||
-                          (code[-3] == 0xFF && (code[-2] & 0x38) == 0x10 && (code[-2] & 0xC0) == 0x40);
-        if (!call) continue;
-        used += std::snprintf(line + used, sizeof(line) - used, " %08X", at);
-        ++found;
-    }
-    log_line("%s", line);
-}
-
-void __cdecl song_title_set(const wchar_t* text, const uint32_t* stack) {
-    log_song_callers(stack);
+void __cdecl song_title_set(const wchar_t* text) {
     char utf8[512] = {};
     if (text) WideCharToMultiByte(CP_UTF8, 0, text, -1, utf8, sizeof(utf8) - 1, nullptr, nullptr);
     hud_song_title(utf8);
@@ -966,11 +943,9 @@ void __cdecl song_title_set(const wchar_t* text, const uint32_t* stack) {
 __declspec(naked) void song_title_hook() {
     __asm {
         pushad
-        lea eax, [esp + 32]        // the stack as the game had it
-        push eax
-        push dword ptr [esp + 40]  // the text, above the pushed eax, the 32 bytes of pushad and the 0x18
+        push dword ptr [esp + 36]  // the text, above the 32 bytes of pushad and the 0x18
         call song_title_set
-        add esp, 8
+        add esp, 4
         popad
         push eax
         mov eax, dword ptr [g_title_for_game]
@@ -1122,7 +1097,77 @@ __declspec(naked) void flash_movie_hook() {
     }
 }
 
+// A song picked at random (issue 43: songs that change by themselves). The game's music update (0x1D190) jumps to
+// 0x1CA60 when its player's stream reads as not playing: the end of a song, an event's start, or a stream cut short.
+// The D-pad goes through 0x1CB10 instead. Logged: who jumped there, how long since the last pick, and the player's two
+// slots as the update read them (+0x0C state, +0x1C, the stream's state at +0x0C and its "playing" method, vtable
+// +0x48), to tell a status gap right after a start from a song cut short. The same bytes in the European and the USA
+// executables.
+template <typename T>
+bool read_game(uint32_t address, T& value) {
+    if (address < 0x10000 || address >= 0x80000000u) return false;
+    __try {
+        value = *reinterpret_cast<const T*>(address);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+void __cdecl song_picked(uint32_t music, uint32_t caller) {
+    static uint64_t last = 0;
+    const uint64_t now = GetTickCount64();
+    char line[512];
+    int used = std::snprintf(line, sizeof(line), "music: song picked at random, from %08X, %llu ms after the last",
+                             caller, last ? static_cast<unsigned long long>(now - last) : 0ull);
+    last = now;
+    uint32_t player = 0, guard = 0;
+    read_game(0x005364B4, player);
+    read_game(music + 0xC, guard);
+    float guard_s = 0;
+    std::memcpy(&guard_s, &guard, 4);
+    used += std::snprintf(line + used, sizeof(line) - used, "; guard %.2f s", guard_s);
+    for (uint32_t i = 0; i < 2; ++i) {
+        uint32_t slot = 0, kind = 0, state = 0, id = 0, preparing = 0, stream = 0, stream_state = 0, vtable = 0,
+                 playing = 0;
+        if (!read_game(player + 8 + 4 * i, slot) || !slot) {
+            used += std::snprintf(line + used, sizeof(line) - used, "; slot %u: none", i);
+            continue;
+        }
+        read_game(slot + 8, kind);
+        read_game(slot + 0xC, state);
+        read_game(slot + 0x10, id);
+        read_game(slot + 0x1C, preparing);
+        if (read_game(slot + 0x14, stream) && stream) {
+            read_game(stream + 0xC, stream_state);
+            if (read_game(stream, vtable)) read_game(vtable + 0x48, playing);
+        }
+        used += std::snprintf(line + used, sizeof(line) - used,
+                              "; slot %u: kind %u state %u id %u +1C %u, stream %08X state %u playing() at %08X", i,
+                              kind, state, id, preparing, stream, stream_state, playing);
+    }
+    log_line("%s", line);
+}
+
+__declspec(naked) void song_pick_hook() {
+    __asm {
+        pushad
+        push dword ptr [esp + 32]  // who jumped here: the return address left by the update's caller
+        push ecx                   // the music object
+        call song_picked
+        add esp, 8
+        popad
+        sub esp, 40h               // the 6 bytes the jump covers
+        push esi
+        mov esi, ecx
+        push 0x0001CA66
+        ret
+    }
+}
+
 const JumpPatch kJumpPatches[] = {
+    {"Song picked at random, logged", 0x0001CA60, {0x83, 0xEC, 0x40, 0x56, 0x8B, 0xF1},
+     reinterpret_cast<const void*>(&song_pick_hook)},
     {"garage menus, the movie drawn", 0x00064A81, {0x8D, 0x4C, 0x24, 0x04, 0x51},
      reinterpret_cast<const void*>(&flash_movie_hook)},
     {"garage menus, an object placed", 0x00065ABC, {0x8D, 0x47, 0x38, 0x50, 0x8D, 0x4E, 0x38},
