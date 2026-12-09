@@ -2646,8 +2646,9 @@ void Launcher::page_settings() {
             auto_line_ = apply_auto();
         }
         row(t.aspect, t.aspect_sub, true);
-        // The third shape only on a screen wider than 16:9 (or when already chosen), named as that screen is.
-        const bool wide = wider_than_16_9(system_) || setting("widescreen") >= 2;
+        // The third shape always, named as the screen is when it is wider than 16:9: the launcher measures only the screen it
+        // opened on, and a second, wider screen may be the one played on. On a 16:9 screen it draws as 16:9.
+        const bool wide = true;
         const char* aspects[] = {"4:3", "16:9", wider_than_16_9(system_) ? wide_name(system_) : "21:9"};
         int aspect = std::clamp(static_cast<int>(setting("widescreen")), 0, wide ? 2 : 1);
         if (segmented("##aspect", aspects, wide ? 3 : 2, &aspect)) set_setting("widescreen", static_cast<float>(aspect));

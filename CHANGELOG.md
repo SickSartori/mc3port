@@ -20,6 +20,11 @@
 
 ### Changed
 
+- **The wider aspect ratio is always offered, and follows the screen the game is on**: the launcher showed the third
+  shape (21:9, 32:9) only when it opened on a screen wider than 16:9, and the game then took the shape of the primary
+  screen. With a 16:9 screen and a wider second one, the choice is there and the game takes the shape of the screen
+  its window is on when it starts. On a 16:9 screen the choice draws as 16:9. Not tried with two screens.
+
 - **New launcher backgrounds**: four night streets of the game's cities (San Diego, Atlanta, Detroit, Tokyo), drawn
   for mc3port in the look of the game's own graphics and sharp at any window size, in place of the disc's small
   artwork enlarged (the folder `backgrounds_port`). Pictures of your own in `launcher_backgrounds` are still shown
