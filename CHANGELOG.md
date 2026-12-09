@@ -4,17 +4,6 @@
 
 ### Added
 
-- **System Link, experimental and off by default** (setting `system_link = 1`): the game's own network driver now has a
-  network card to talk to, so Networking > System Link can find, host and join a match between two copies of mc3port.
-  The frames travel as UDP broadcasts on your local network (port 9376), or, with `system_link_transport = 1`, as an
-  "UDP Tunnel" like xemu's, one Ethernet frame per datagram, to the address in `system_link_remote` (by default
-  `127.0.0.1:34523`, where XLink Kai listens). With `system_link = 0` nothing is opened on the network and the game
-  behaves as before. Tried so far only with two copies on one PC: a match is listed, joined, both see the waiting
-  room, the host starts a free-roam session and each sees the other's car in the city (on the local network; through
-  the tunnel, with a small relay standing in for XLink Kai, as far as the waiting room). Not tried between
-  two PCs, through XLink Kai itself, against xemu, or in a race to the finish. The kernel's modular exponentiation (`XcModExp`, used by
-  the network stack's key exchange) is implemented too: without it, hosting a match closed the game.
-
 - **The game's reverb** (setting `reverb`, on by default; a row in the launcher's Audio page): the game picks one of
   ten kinds of room for its echo (concert hall, alley, stone corridor and others) and turns it on and off as you drive
   through the city, which the Xbox's sound chip played and mc3port ignored. Now Windows' own I3DL2 reverb plays that
@@ -109,8 +98,6 @@
   nitrous arc now ends beside the rev counter instead of behind it, the two side arcs are as far from their sides,
   and the "To Skip" prompt before a race goes to its corner too. Wider than 16:9 the HUD stays where the narrowing
   puts it. Lines across the middle of the screen keep the game's place.
-- **The HD HUD is out of the choice for now**: the launcher offers the game's HUD and mc3port's. A settings file with
-  `hud_style = 2` gets the game's HUD.
 - **The port's line on the legal screen stands out**: drawn white among the game's grey notices, and the scroll slows
   down at the end so the line stays up, above the dark at the foot, until the fade (in English it went by in half a
   second).
@@ -254,8 +241,7 @@
   longer runs over the radar or the speedometer, nor leaves letters behind there: it is then made a little smaller,
   alike across and down. mc3port's own title is now only with mc3port's HUD.
 - **The nitrous and ability meters as on the Xbox with the game's HUD** (issue 40): their size is the game's again.
-  They sit a little higher than there, clear of the gear's dial and the radar's ring. They stay shorter, ending above
-  the radar and the dials, with the HD HUD.
+  They sit a little higher than there, clear of the gear's dial and the radar's ring.
 - **A press of Start or Back no longer lost now and then** (issue 35): 0.4.3 covered quick taps, but a press a little
   longer than the moment mc3port waits to tell it from Back+Start reached the game for a few milliseconds only, and
   one let go while the game was busy could be over before it looked. The press now waits for the game to read

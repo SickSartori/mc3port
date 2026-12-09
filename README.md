@@ -261,7 +261,6 @@ The quickest choice is the **style**, above the tabs:
 | Skip the opening films | the Rockstar logos and the game's intro, straight to the title screen; on by default |
 | Loading screens | how long the game waits before loading, with the screen animating: 2 seconds (off, the default), or 4, 8 or 12; any other number in `mc3port.ini` (`loading_screen_seconds`), never less than 2 |
 | `hud_aspect` (ini only) | in 16:9 and wider, the HUD, the map, the menus and the loading screens keep their shape (1, the default) or are stretched as on a widescreen TV (0) |
-| `system_link` (ini only) | System Link (Networking > System Link in the game), experimental and off by default: 1 lets copies of mc3port find and join each other's matches on your local network, or through a tunnel program such as XLink Kai (`system_link_transport = 1`, `system_link_remote`). Tried so far only with two copies on one PC |
 | `film_fill` (ini only) | in 16:9 and wider, the films (cutscenes, tutorials, rewards) are enlarged to fill the picture's width, a little of their top and bottom cut (1, the default), or keep the black bars at their sides as on the Xbox (0) |
 
 </details>
@@ -308,8 +307,7 @@ has not seen is compiled the first time it is needed, which can cause a short pa
 ## Known issues
 
 - Only the European and USA releases of the Remix are supported.
-- Online play (Xbox Live) is not available. Split screen works. System Link is experimental and off by default
-  (`system_link = 1` in `mc3port.ini`): tried only with two copies on one PC.
+- Online play (Xbox Live) is not available. Split screen works.
 - On screens wider than 16:9, choose 21:9 in the settings: the menus keep their 16:9 shape and the race's texts come in towards the middle, and films and loading screens keep bars at the sides.
 - Of the Xbox sound chip's own effects only the reverb is reproduced (since 0.4.4, with Windows' own reverb taking the chip's place): the others the game loads with it are not, and the sound is in stereo only.
 - Linux (Wine, Proton) is experimental and only partly tested: see [Linux](#linux-experimental).

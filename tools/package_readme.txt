@@ -179,9 +179,7 @@ KNOWN ISSUES
 ------------
 
 - Only the European and USA releases of the Remix are supported.
-- Online play (Xbox Live) is not available. Split screen works. System
-  Link is experimental and off by default (system_link = 1 in
-  mc3port.ini): tried only with two copies on one PC.
+- Online play (Xbox Live) is not available. Split screen works.
 - On monitors wider than 16:9, choose 21:9 in the settings: films and
   loading screens keep bars at the sides.
 - The Xbox sound chip's own effects, such as reverb, are not reproduced.
