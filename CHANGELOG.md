@@ -163,6 +163,9 @@
 - **The installer now installs mc3port's logo** (the folder `textures_port`): from 0.4.2 it was only in the zip, so
   an installed mc3port showed the game's own logo whatever the Logo setting said.
 
+- **The launcher's logo at the first start**: before a disc was chosen only the game's name was written; mc3port's
+  logo, which comes with the port, is now shown there too.
+
 - **The garage in 16:9, laid where the game draws it**: its menus were narrowed from the pieces seen on screen, so
   the first frames in the garage, a text coming in, an icon sliding or the help panel opening showed pieces out of
   place for a frame. The narrowing is now done in the game's own menu player, from the menu's objects themselves

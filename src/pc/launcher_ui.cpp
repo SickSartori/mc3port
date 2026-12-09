@@ -5040,6 +5040,8 @@ std::optional<GameDisc> Launcher::run() {
     wizard_ = !disc_ || move_prompt_;
     focus_panel_ = wizard_;  // the guide's button already selected: one press of A
     if (disc_) start_art_loader(disc_->path);
+    // Without a disc yet (a first start) mc3port's own logo, which comes with the port: only the name was written.
+    else logo_ = replaced_logo(device_.Get(), context_.Get(), true);
     if (setting("check_updates") != 0) update_thread_ = std::thread(check_for_updates, &updates_);
     std::error_code no_helper;
     if (std::filesystem::exists(program_directory() / L"upscale64.exe", no_helper)) {
