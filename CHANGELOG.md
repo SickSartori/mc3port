@@ -128,6 +128,10 @@
 
 ### Fixed
 
+- **Hitches of a tenth of a second while driving**: a stream the game reads as you drive is filled a block ahead by its
+  own thread; when the game caught up with it, it waited 100 ms before looking again, and the picture stopped for that
+  long (twice: 200 ms). It now looks again after 1 ms. Found with a log of where the game's threads were during such a
+  hitch; not yet checked over a long session.
 - **No pause at start when the window opens behind others** (issue 49): with `pause_in_background = 1`, a window
   that opened without focus (Wine under XWayland) was told so at once and paused the game before it was ever shown.
   The game now pauses in the background only after its window has been in front once. On Windows a window going to

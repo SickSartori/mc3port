@@ -1105,7 +1105,7 @@ __declspec(naked) void flash_movie_hook() {
 // executables.
 template <typename T>
 bool read_game(uint32_t address, T& value) {
-    if (address < 0x10000 || address >= 0x80000000u) return false;
+    if (address < 0x10000) return false;  // contiguous memory lies above 0x80000000
     __try {
         value = *reinterpret_cast<const T*>(address);
         return true;
@@ -1249,6 +1249,12 @@ const Patch kPatches[] = {
     // the interrupt, two threads here where the Xbox had one, so a blank can be counted twice and skip the target: the
     // flip then waits for the count to come round. Retire at or past the target (jl: not yet while count < target).
     {"D3D flip retirement at or past the target", 0x0041B1B4, {0x75, 0x7F, 0xC7, 0x01, 0x00, 0x00}, {0x7C, 0x7F}},
+    // A stream the game reads while driving (0x130D80, its blocks decoded at 0x132330) is filled by its own thread a
+    // block ahead (0x130C60, which looks again every millisecond). When the reader catches up it sleeps 100 ms before
+    // looking again: a 100 ms hitch on screen (two of them, 200), seen in the hitch log of a city drive with the game's
+    // thread in that sleep and the filling thread idle. It looks again after 1 ms. The same bytes in the European and
+    // the USA executables.
+    {"stream reader's wait for its next block, 1 ms", 0x00130DFD, {0x6A, 0x64, 0xE8, 0xDC, 0x0D, 0x07, 0x00}, {0x6A, 0x01}},
     {"XACT reads in flight", 0x0040B5B0,
      {0xFF, 0x76, 0x40, 0x8B, 0x0D, 0xA8, 0x0F, 0x41, 0x00, 0xE8, 0x7E, 0xAA, 0xFF, 0xFF, 0x85, 0xC0, 0x75, 0x03, 0x80, 0x26, 0xF7},
      {0x83, 0x7E, 0x4C, 0x00, 0x74, 0x0F, 0x80, 0x26, 0xF7, 0xEB, 0x0A}},  // cmp; je 40B5C5; and; jmp 40B5C5
