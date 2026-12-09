@@ -30,10 +30,10 @@
   artwork enlarged (the folder `backgrounds_port`). Pictures of your own in `launcher_backgrounds` are still shown
   instead.
 
-- **The launcher's choices follow your PC**: the internal resolution list goes up to your screen's lines, with one
-  more marked "supersampling" on a card of its own (a 1080p laptop no longer gets 2880p); the third shape is offered
-  only on a screen wider than 16:9, named as that screen is (21:9 or 32:9); the frame rate row says how many Hz your
-  screen runs at and what suits it. A choice made before stays in the list.
+- **The launcher's choices follow your PC**: the internal resolution list marks the ones above your screen's lines
+  as "supersampling" (all of them can still be chosen, for a sharper picture or a bigger second screen); the third
+  shape is named as your screen is when it is wider than 16:9 (21:9 or 32:9); the frame rate row says how many Hz
+  your screen runs at and what suits it.
 
 - **Smaller touches in the launcher**: a "Your PC" card on the Play page (graphics card, its memory, the screen, with
   Edit to the automatic setup); the Cheats page lists mc3port's cheats outside the game too, with where to use them;

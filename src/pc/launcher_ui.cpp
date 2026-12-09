@@ -2696,18 +2696,16 @@ void Launcher::page_settings() {
             row(t.scale, t.scale_sub, true);
             char screen_lines[16];
             std::snprintf(screen_lines, sizeof(screen_lines), "%ldp", screen);
-            // Up to the screen's lines, and one more, as supersampling, on a card of its own; the current choice stays.
+            // Every resolution: those above the screen's lines marked as supersampling (a sharper picture for a card
+            // that can afford it, or for a second, bigger screen than the one the launcher opened on).
             const int chosen = resolution_index(setting("render_scale"));
             const long lines_on_screen = system_.height > 0 ? system_.height : screen;
             char labels[kResolutionCount][48];
             const char* names[kResolutionCount];
             int shown[kResolutionCount], count = 0, current = 0;
-            bool above = false;
             for (int i = 0; i < kResolutionCount; ++i) {
                 const bool fits = kResolutions[i].scale <= 0 || kResolutions[i].scale * 480 <= lines_on_screen + 8;
-                const bool super = !fits && system_.dedicated && !above;
-                if (!fits && !super && i != chosen) continue;
-                above |= !fits;
+                const bool super = !fits;
                 std::snprintf(labels[count], sizeof(labels[count]), "%s \xC2\xB7 %s%s%s", kResolutions[i].name,
                               kResolutions[i].lines ? kResolutions[i].lines : screen_lines, super ? " \xC2\xB7 " : "",
                               super ? t.supersampling : "");
