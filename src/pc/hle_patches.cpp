@@ -933,7 +933,30 @@ struct JumpPatch {
 const wchar_t kNoTitle[1] = {};
 const wchar_t* g_title_for_game = nullptr;  // what the game's HUD is given: the text, or kNoTitle
 
-void __cdecl song_title_set(const wchar_t* text) {
+// Which of the game's code asked for the song (issue 43: songs that change by themselves, with no D-pad press): the
+// return addresses on the stack, those just past a call into the game's code, innermost first. A word of data that
+// happens to follow a call's bytes can slip in; the chain is read with the XBE, not taken as certain.
+void log_song_callers(const uint32_t* stack) {
+    constexpr uint32_t kCodeStart = 0x00011000, kCodeEnd = 0x00447000;
+    char line[256] = "music: song asked for from";
+    size_t used = std::strlen(line);
+    int found = 0;
+    for (int i = 0; i < 512 && found < 8; ++i) {
+        const uint32_t at = stack[i];
+        if (at < kCodeStart + 6 || at >= kCodeEnd) continue;
+        const auto* code = reinterpret_cast<const uint8_t*>(at);
+        const bool call = code[-5] == 0xE8 || (code[-6] == 0xFF && (code[-5] & 0x38) == 0x10) ||
+                          (code[-2] == 0xFF && (code[-1] & 0x38) == 0x10 && (code[-1] & 0xC0) == 0xC0) ||
+                          (code[-3] == 0xFF && (code[-2] & 0x38) == 0x10 && (code[-2] & 0xC0) == 0x40);
+        if (!call) continue;
+        used += std::snprintf(line + used, sizeof(line) - used, " %08X", at);
+        ++found;
+    }
+    log_line("%s", line);
+}
+
+void __cdecl song_title_set(const wchar_t* text, const uint32_t* stack) {
+    log_song_callers(stack);
     char utf8[512] = {};
     if (text) WideCharToMultiByte(CP_UTF8, 0, text, -1, utf8, sizeof(utf8) - 1, nullptr, nullptr);
     hud_song_title(utf8);
@@ -943,9 +966,11 @@ void __cdecl song_title_set(const wchar_t* text) {
 __declspec(naked) void song_title_hook() {
     __asm {
         pushad
-        push dword ptr [esp + 36]  // the text, above the 32 bytes of pushad and the 0x18
+        lea eax, [esp + 32]        // the stack as the game had it
+        push eax
+        push dword ptr [esp + 40]  // the text, above the pushed eax, the 32 bytes of pushad and the 0x18
         call song_title_set
-        add esp, 4
+        add esp, 8
         popad
         push eax
         mov eax, dword ptr [g_title_for_game]
