@@ -154,9 +154,13 @@ void write_defaults(const std::filesystem::path& file) {
     if (!out) return;
     out << "# mc3port settings. Change the values, then restart the game.\n"
            "# Any key can also be given as an environment variable MC3_<KEY> (for example MC3_BLOOM=0).\n\n";
-    for (const TextSetting& s : kTextSettings) out << "# " << s.comment << "\n" << s.key << " =\n\n";
+    // System Link is still being developed: its keys work when written by hand but are not offered in a new file.
+    const auto in_development = [](const char* key) { return std::strncmp(key, "system_link", 11) == 0; };
+    for (const TextSetting& s : kTextSettings) {
+        if (!in_development(s.key)) out << "# " << s.comment << "\n" << s.key << " =\n\n";
+    }
     for (const Setting& s : kSettings) {
-        if (is_track_weight(s.key)) continue;
+        if (is_track_weight(s.key) || in_development(s.key)) continue;
         // Upscaling is experimental and needs upscale64.exe, which the release packages do not have: not offered.
         if (std::strncmp(s.key, "upscaler", 8) == 0 && !std::filesystem::exists(program_directory() / "upscale64.exe")) continue;
         char value[32];
