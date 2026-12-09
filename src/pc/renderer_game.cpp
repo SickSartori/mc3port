@@ -383,6 +383,9 @@ bool film_texture(const TextureStage& stage) {
            stage.descriptor.rect == (640u << 16 | 480u);
 }
 
+unsigned g_film_frame = ~0u - 1;  // the last frame a film was enlarged in
+RendererNarrowing g_film;           // and how
+
 RendererNarrowing film_narrowing(const DrawState& state) {
     RendererNarrowing n;
     static const bool fill = setting_at_start("film_fill") != 0 && setting_at_start("widescreen") != 0;
@@ -394,6 +397,7 @@ RendererNarrowing film_narrowing(const DrawState& state) {
     n.factor = n.factor_y = zoom;
     n.anchor = picture.surface_left + picture.surface_width / 2;
     n.anchor_y = picture.surface_top + picture.surface_height / 2;
+    g_film_frame = g_frame, g_film = n;
     static uint32_t logged = 0;  // a film's frames come through one texture
     if (state.textures[0].descriptor.address != logged) {
         logged = state.textures[0].descriptor.address;
@@ -413,6 +417,18 @@ RendererNarrowing renderer_game_narrowing(const SurfaceState& surface, const Dra
     // blurs must not bring in what lies beyond (issue 32: a light band and lines down the right edge).
     const uint32_t rect = state.textures[0].enabled ? state.textures[0].descriptor.rect : 0;
     if (const RendererNarrowing film = film_narrowing(state); film.factor != 1) return film;
+    // What the game draws over an enlarged film (the tutorials' subtitles, written on a red band of the film's own picture
+    // in its lower part) moves up or down with the film, keeping its size and its narrowing: left in place it sat in the
+    // band's upper part. By a draw's middle; a far anchor with a factor near 1 is a shift.
+    if (g_frame - g_film_frame <= 1 && texture && left <= right) {
+        RendererNarrowing n = aspect_narrowing(surface, left, right, top, bottom, texture, &state);
+        const float shift = ((top + bottom) / 2 - g_film.anchor_y) * (g_film.factor_y - 1);
+        if (n.factor_y == 1 && std::fabs(shift) > 0.01f) {
+            constexpr float factor = 0.999f;
+            n.factor_y = factor, n.anchor_y = (top + bottom) / 2 + shift / (1 - factor);
+        }
+        return n;
+    }
     // The headlights' light is counted in shells, a step of light each (issue 31): drawn at the internal resolution
     // their edges are sharp rings on the road. Blurred here, just before the pass that adds the count to the frame
     // (the same test as in renderer_game_draw, which then forgets the surface): this hook runs before the draw's
