@@ -157,6 +157,8 @@ void write_defaults(const std::filesystem::path& file) {
     for (const TextSetting& s : kTextSettings) out << "# " << s.comment << "\n" << s.key << " =\n\n";
     for (const Setting& s : kSettings) {
         if (is_track_weight(s.key)) continue;
+        // Upscaling is experimental and needs upscale64.exe, which the release packages do not have: not offered.
+        if (std::strncmp(s.key, "upscaler", 8) == 0 && !std::filesystem::exists(program_directory() / "upscale64.exe")) continue;
         char value[32];
         std::snprintf(value, sizeof(value), "%g", s.value);
         out << "# " << s.comment << "\n" << s.key << " = " << value << "\n\n";
