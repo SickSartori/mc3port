@@ -27,6 +27,7 @@ static_assert(sizeof(void*) == 4, "the game's structures hold 32-bit pointers");
 constexpr uint32_t kFlashCharacter = 0x04, kFlashWorld = 0x20, kFlashChild = 0x74, kFlashNext = 0x78;
 constexpr uint8_t kFlashShape = 1, kFlashEditText = 7;
 constexpr float kFlashStage = 640;
+constexpr float kFlashGroupSpan = 0.5f;  // of the stage: an object narrower than this is narrowed as one
 
 template <typename T>
 T flash_at(const uint8_t* p, uint32_t offset) {
@@ -110,11 +111,7 @@ inline void groups(const uint8_t* node, const FlashExtents& memo, bool root, Fla
     if (found == memo.end() || !found->second.any()) return;
     const FlashExtent& e = found->second;
     const uint8_t* first = flash_at<const uint8_t*>(node, kFlashChild);
-    bool pieces = false;  // a drawn piece among its children
-    for (const uint8_t* c = first; c; c = flash_at<const uint8_t*>(c, kFlashNext)) {
-        pieces = pieces || !flash_at<const uint8_t*>(c, kFlashChild);
-    }
-    if (root || (first && (!pieces || e.right - e.left >= 0.25f * kFlashStage))) {
+    if (root || (first && e.right - e.left >= kFlashGroupSpan * kFlashStage)) {
         for (const uint8_t* c = first; c; c = flash_at<const uint8_t*>(c, kFlashNext)) groups(c, memo, false, anchors);
         return;
     }
@@ -123,9 +120,12 @@ inline void groups(const uint8_t* node, const FlashExtents& memo, bool root, Fla
 }  // namespace flash_detail
 
 // The groups of a movie and where each is narrowed towards, from its drawn pieces' extents (counted ones only). A
-// group is the first object under the root that holds drawn pieces of its own and spans less than a quarter of the
-// stage (an icon with its label, a button with its text), or a drawn piece not in one. The same pieces drawn twice in
-// two places of the list (the garage's help title, under and over its panel) so make the same group.
+// group is the first object under the root that spans less than half the stage (an icon with its label, a button with
+// its text, the stats' bars with their titles, a confirmation box with its arrow and highlight), or a drawn piece not
+// in one: what is laid out together keeps its places within it. Split smaller, the stats' titles (one clip) were
+// narrowed towards the first while each bar kept its place, and "Handling" came over the "Top Speed" bar; the
+// confirmation's highlight moved right of its arrow. The same pieces drawn twice in two places of the list (the
+// garage's help title, under and over its panel) make the same group.
 inline FlashAnchors flash_groups(const uint8_t* root, const FlashExtents& leaves) {
     FlashExtents memo;
     FlashAnchors anchors;

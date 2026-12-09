@@ -110,6 +110,26 @@ int main() {
         CHECK(near_to(anchors.at(help_title.bytes), anchors.at(front.bytes)));
     }
 
+    // The stats: a clip without pieces of its own, its bars each in a clip and its three titles in one; narrower than
+    // half the stage, it is one group, so the titles stay beside their bars.
+    {
+        Node root, stats, bar1, bar1_shape, bar3, bar3_shape, titles, title1, title3, wide;
+        children(root, {&stats, &wide});
+        children(stats, {&bar1, &bar3, &titles});
+        children(bar1, {&bar1_shape});
+        children(bar3, {&bar3_shape});
+        children(titles, {&title1, &title3});
+        FlashExtents leaves;
+        leaves[bar1_shape.bytes] = {72, 83};
+        leaves[bar3_shape.bytes] = {137, 147};
+        leaves[title1.bytes] = {57, 57};
+        leaves[title3.bytes] = {120, 120};
+        leaves[wide.bytes] = {400, 600};
+        const FlashAnchors anchors = flash_groups(root.bytes, leaves);
+        CHECK(anchors.count(stats.bytes) && near_to(anchors.at(stats.bytes), 57));
+        CHECK(!anchors.count(bar1.bytes) && !anchors.count(titles.bytes));
+    }
+
     // A group's world narrowed towards its anchor: the anchor stays, the rest comes 3/4 nearer.
     {
         Node node;

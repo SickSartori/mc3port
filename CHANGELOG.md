@@ -171,6 +171,12 @@
   vehicle options, help, the exit dialog, customize vehicle); 16:10, the song change and leaving the garage not yet
   looked at frame by frame.
 
+- **The garage's stats and confirmations lined up in 16:9**: the titles of the acceleration, top speed and handling
+  bars (one clip) were narrowed towards the first while each bar kept its place, so "Handling" came over the top
+  speed bar; in a confirmation the highlight moved right of its arrow and its text. What lies within half the
+  screen's width is now narrowed as one. Seen in a scripted garage run in 16:9 (Buy Vehicles, the exit question);
+  the buy question itself not, the save used owns every car.
+
 - **The garage's left side in 16:9 covered again**: the black panel between the screen's left side and the garage's
   frame was narrowed towards its far end, off the screen, so a column of the scene showed there down to the lower
   corner. It is now laid as the game lays it. Seen in a scripted garage run in 16:9 (vehicle options, vehicle
