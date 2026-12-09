@@ -135,6 +135,11 @@
 
 ### Fixed
 
+- **No pause at start when the window opens behind others** (issue 49): with `pause_in_background = 1`, a window
+  that opened without focus (Wine under XWayland) was told so at once and paused the game before it was ever shown.
+  The game now pauses in the background only after its window has been in front once. On Windows a window going to
+  the background pauses as before; not tried under Wine.
+
 - **The camera shake no longer jitters several times too fast above 30 fps** (issue 41): with the game's camera shake
   on, driving near top speed (from 75% of the car's) shakes the camera, part of it with a random offset that the game
   drew anew every frame: 30 times a second in a race on the Xbox, 120 at 120 fps. It now changes once every Xbox

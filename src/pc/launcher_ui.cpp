@@ -5124,6 +5124,7 @@ std::optional<GameDisc> Launcher::run() {
 }
 
 Launcher* g_game_menu = nullptr;  // start_game_menu; lives as long as the game
+bool g_game_window_was_active = false;  // the game window has been in front (game_window_hook)
 
 // The game window's messages: F1 opens and closes the menu, the window going to the background opens it (setting
 // pause_in_background); while it is open, the launcher's input handling.
@@ -5133,7 +5134,11 @@ bool game_window_hook(HWND window, UINT message, WPARAM wparam, LPARAM lparam, L
         *result = 0;
         return true;
     }
-    if (message == WM_ACTIVATEAPP && !wparam && setting("pause_in_background") != 0) g_game_menu->request_open();
+    // Only once the window has been in front: under Wine/XWayland it may open without focus and be told so at once,
+    // which paused the game before it was ever shown (mc3port issue 49).
+    if (message == WM_ACTIVATEAPP && wparam) g_game_window_was_active = true;
+    if (message == WM_ACTIVATEAPP && !wparam && g_game_window_was_active && setting("pause_in_background") != 0)
+        g_game_menu->request_open();
     return g_game_menu->visible() && window_hook(window, message, wparam, lparam, result);
 }
 
@@ -5152,6 +5157,7 @@ std::optional<GameDisc> run_launcher(HWND window, const std::filesystem::path& e
 void start_game_menu(HWND window, const std::filesystem::path& disc_path) {
     g_game_menu = new Launcher(window, program_directory(), true);
     g_game_menu->set_disc_path(disc_path);
+    g_game_window_was_active = GetForegroundWindow() == window;  // the launcher's window, often already in front
     nv2a_set_window_hook(game_window_hook);
     renderer_set_overlay(draw_game_menu);
 }
