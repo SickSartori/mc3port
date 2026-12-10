@@ -71,6 +71,12 @@ int main() {
     CHECK(near_to(flash_anchor({300, 340}), 320));
     const float before = flash_anchor({239.9f, 279.9f}), after = flash_anchor({240.1f, 280.1f});
     CHECK(std::fabs(after - before) < 0.5f);  // a piece sliding by 0.2: no step
+    // Across the middle, towards the middle: the garage's "Exit the Garage?" with its highlight fading to the right.
+    CHECK(near_to(flash_anchor({257, 533}), 320));
+    const float near_left = flash_anchor({250, 319.9f}), across = flash_anchor({250.1f, 320});
+    CHECK(std::fabs(across - near_left) < 0.5f);
+    const float reach_in = flash_anchor({200, 303.99f}), reach_out = flash_anchor({200, 304.01f});
+    CHECK(std::fabs(reach_in - reach_out) < 0.5f);
 
     // Pieces: wide ones are laid as the game lays them, those wholly off the stage stay unseen.
     CHECK(flash_piece({10, 400}) == FlashPiece::wide);

@@ -77,10 +77,18 @@ inline float flash_text_point(const uint8_t* text, const float* w) {
 // Where a group is narrowed towards: its left end if it lies by the left side, its right end by the right side, its
 // middle in the middle, and gradually between (from a quarter of the stage to three quarters), so that a piece sliding
 // across keeps its place without a step.
+// A group across the stage's middle is narrowed towards the middle, as the panels behind it are laid: the garage's
+// confirmations ("Exit the Garage?") hold a highlight that fades out to the right, and narrowed towards their own
+// middle (459) the title, the answers and the highlight sat right of their box. Within kFlashMiddleReach of the middle
+// a group goes over gradually, so a piece sliding across keeps its place without a step.
+constexpr float kFlashMiddleReach = 16;
 inline float flash_anchor(const FlashExtent& e) {
     const float middle = (e.left + e.right) / 2;
     const float along = std::clamp((middle / kFlashStage - 0.25f) / 0.5f, 0.0f, 1.0f);
-    return e.left + (e.right - e.left) * along;
+    const float own = e.left + (e.right - e.left) * along;
+    const float centre = kFlashStage / 2;
+    const float off = std::max({e.left - centre, centre - e.right, 0.0f});
+    return own + (centre - own) * std::max(0.0f, 1 - off / kFlashMiddleReach);
 }
 
 // What a drawn piece (a leaf of the list) counts as: wide ones (half the stage or more: the frame's sides, panels) and
