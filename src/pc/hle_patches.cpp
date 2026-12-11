@@ -929,11 +929,18 @@ struct JumpPatch {
 // and gives the game an empty one; with the game's HUDs the game writes it, as on the Xbox, narrowed to the right
 // width on screen (renderer_game.cpp; issue 34, asked to stay the game's on 3 Dec 2026). The same bytes in the
 // European and the USA executables. (With the pause menu up the text goes to 0x144220 instead, the Flash variable
-// "musicTrack": not taken.)
+// "musicTrack": not taken.) A pick whose song the game did not take shows no title (song_pick_dropped).
 const wchar_t kNoTitle[1] = {};
 const wchar_t* g_title_for_game = nullptr;  // what the game's HUD is given: the text, or kNoTitle
 
+bool song_pick_dropped();
+
 void __cdecl song_title_set(const wchar_t* text) {
+    if (song_pick_dropped()) {
+        log_line("music: the song picked was not taken (the one that just ended, or not found): its title not shown");
+        g_title_for_game = kNoTitle;
+        return;
+    }
     char utf8[512] = {};
     if (text) WideCharToMultiByte(CP_UTF8, 0, text, -1, utf8, sizeof(utf8) - 1, nullptr, nullptr);
     hud_song_title(utf8);
@@ -1114,9 +1121,24 @@ bool read_game(uint32_t address, T& value) {
     }
 }
 
+// The pick of a song at random (0x1CA60) asks for it (0x60350), then shows its title (0x1BDF0). The ask is dropped
+// when the song is the one that just ended (the slot's +0x18) or is not found, and the next frame picks again: two
+// titles came one over the other (issue 43). The slot's song and request before the pick, to tell at the title.
+uint32_t g_pick_slot = 0, g_pick_song = 0, g_pick_request = 0;
+uint64_t g_pick_at = 0;  // the title follows the pick in the same call; 0 once read
+
 void __cdecl song_picked(uint32_t music, uint32_t caller) {
     static uint64_t last = 0;
     const uint64_t now = GetTickCount64();
+    {
+        uint32_t player = 0;
+        g_pick_slot = g_pick_song = g_pick_request = 0;
+        if (read_game(0x005364B4, player) && player && read_game(player + 8, g_pick_slot) && g_pick_slot) {
+            read_game(g_pick_slot + 0x18, g_pick_song);
+            read_game(g_pick_slot + 0x1C, g_pick_request);
+        }
+        g_pick_at = now;
+    }
     char line[512];
     int used = std::snprintf(line, sizeof(line), "music: song picked at random, from %08X, %llu ms after the last",
                              caller, last ? static_cast<unsigned long long>(now - last) : 0ull);
@@ -1149,6 +1171,16 @@ void __cdecl song_picked(uint32_t music, uint32_t caller) {
     log_line("%s", line);
 }
 
+// At the title after a pick: whether its ask was dropped (the slot's song and request as before it).
+bool song_pick_dropped() {
+    const bool due = g_pick_at && GetTickCount64() - g_pick_at < 100;
+    g_pick_at = 0;
+    if (!due) return false;
+    uint32_t song = 0, request = 0;
+    if (!g_pick_slot || !read_game(g_pick_slot + 0x18, song) || !read_game(g_pick_slot + 0x1C, request)) return false;
+    return song == g_pick_song && request == g_pick_request;
+}
+
 __declspec(naked) void song_pick_hook() {
     __asm {
         pushad
@@ -1165,9 +1197,54 @@ __declspec(naked) void song_pick_hook() {
     }
 }
 
+// A music slot's stream started (0x21A430, vtable +0x08; the slot update 0x60970 calls it when it swaps in the next
+// song). It returns without starting when its volume (own +0x24 times its group's +0x0C) is under 0.005, when it has
+// no sound (+0x04 and +0x1C both 0), when its sound answers neither 0 nor 1 (vtable +0x10), or when no voice is free
+// (+0x14 0 and the pool empty). Logged, to tell these apart when a song just picked does not start (issue 43).
+void __cdecl music_stream_started(uint32_t stream) {
+    uint32_t player = 0, music_stream = 0;
+    read_game(0x005364B4, player);
+    bool music = false;
+    for (uint32_t i = 0; i < 2 && !music; ++i) {
+        uint32_t slot = 0;
+        music = read_game(player + 8 + 4 * i, slot) && slot && read_game(slot + 0x14, music_stream) &&
+                music_stream == stream;
+    }
+    if (!music) return;
+    float own = 0, group_volume = 0;
+    uint32_t group = 0, sound = 0, wave = 0, voice = 0, state = 0, pool = 0;
+    read_game(stream + 0x24, own);
+    if (read_game(stream + 8, group) && group) read_game(group + 0xC, group_volume);
+    read_game(stream + 4, sound);
+    read_game(stream + 0x1C, wave);
+    read_game(stream + 0x14, voice);
+    read_game(stream + 0xC, state);
+    read_game(0x004B2E20, pool);
+    log_line("music: stream %08X started: volume %.3f x group %08X %.3f, sound %08X, +1C %08X, voice %08X, state %u, "
+             "free voices %s",
+             stream, own, group, group_volume, sound, wave, voice, state, pool == 0x004B2E18 ? "none" : "some");
+}
+
+__declspec(naked) void music_stream_start_hook() {
+    __asm {
+        pushad
+        push ecx
+        call music_stream_started
+        add esp, 4
+        popad
+        sub esp, 10h  // the 6 bytes the jump covers
+        push esi
+        mov esi, ecx
+        push 0x0021A436
+        ret
+    }
+}
+
 const JumpPatch kJumpPatches[] = {
     {"Song picked at random, logged", 0x0001CA60, {0x83, 0xEC, 0x40, 0x56, 0x8B, 0xF1},
      reinterpret_cast<const void*>(&song_pick_hook)},
+    {"music stream started, logged", 0x0021A430, {0x83, 0xEC, 0x10, 0x56, 0x8B, 0xF1},
+     reinterpret_cast<const void*>(&music_stream_start_hook)},
     {"garage menus, the movie drawn", 0x00064A81, {0x8D, 0x4C, 0x24, 0x04, 0x51},
      reinterpret_cast<const void*>(&flash_movie_hook)},
     {"garage menus, an object placed", 0x00065ABC, {0x8D, 0x47, 0x38, 0x50, 0x8D, 0x4E, 0x38},
