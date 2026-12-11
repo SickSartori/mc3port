@@ -1401,7 +1401,13 @@ bool nv2a_handle_access_violation(CONTEXT* context, uint32_t address) {
     const uint32_t offset = address - kNv2aRegisterBase;
     if (offset >= kNv2aRegisterSize || (offset >= kPraminBase && offset < kPraminBase + kPraminSize)) return false;
     profile_register_access(offset, context->Eip);
-    if (emulate_mmio_access(context, address, kDevice)) return true;
+    // Its own registers only: PRAMIN, in the middle of them, is ordinary memory.
+    const auto owns = [](uint32_t accessed) {
+        const uint32_t register_offset = accessed - kNv2aRegisterBase;
+        return register_offset < kNv2aRegisterSize &&
+               !(register_offset >= kPraminBase && register_offset < kPraminBase + kPraminSize);
+    };
+    if (emulate_mmio_access(context, address, kDevice, owns)) return true;
     const auto* code = reinterpret_cast<const uint8_t*>(static_cast<uintptr_t>(context->Eip));
     log_line("nv2a: cannot emulate the register access at %08lX (address %08X, code %02X %02X %02X %02X)",
              context->Eip, address, code[0], code[1], code[2], code[3]);
