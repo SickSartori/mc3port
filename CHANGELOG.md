@@ -128,6 +128,11 @@
 
 ### Fixed
 
+- **The rewards screen frames the whole reward**: after a race, the panels of a key, a club or an item ended under
+  the picture, with the text and the OK button on the bare scene, while the money panel was framed down to its button.
+  The game hands each reward its layout for 5 frames, and the reward sets its height from its text only from its
+  fourth frame: at the port's 60 fps the 5 frames ran out first (they lasted twice as long at the Xbox's 30). It now
+  hands it for 10 frames, the same time as on the Xbox. Seen with a key and a club challenge.
 - **Hitches of a tenth of a second while driving**: a stream the game reads as you drive is filled a block ahead by its
   own thread; when the game caught up with it, it waited 100 ms before looking again, and the picture stopped for that
   long (twice: 200 ms). It now looks again after 1 ms. Found with a log of where the game's threads were during such a
