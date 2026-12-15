@@ -215,6 +215,10 @@ void run_stream_callbacks(const std::vector<CompletedPacket>& completed) {
     }
 }
 
+// Streams holding packets given to them after an asynchronous flush stopped them (StreamProcess): handed back as
+// played at the next DirectSoundDoWork.
+std::vector<Voice*> g_holding;
+
 // Returns the stream's callbacks still to run, the ones the mixer queued for DirectSoundDoWork included: on the Xbox
 // a flush hands every packet back before it returns, and XACT frees what the callback context points to right
 // after releasing its stream, so a callback left for DirectSoundDoWork would reach freed memory.
@@ -240,6 +244,7 @@ uint32_t __stdcall StreamRelease(uint32_t self) {
         GameLock lock(audio_lock());
         if (--object->references) return object->references;
         callbacks = flush_stream(*object->voice);
+        g_holding.erase(std::remove(g_holding.begin(), g_holding.end(), object->voice), g_holding.end());
     }
     run_stream_callbacks(callbacks);  // while the stream still exists, as on the Xbox
     GameLock lock(audio_lock());
@@ -282,8 +287,12 @@ HRESULT32 __stdcall StreamProcess(uint32_t self, const XMediaPacket* input, cons
         static uint32_t logged = 0;
         if (logged++ < 10) log_line("dsound: stream %p stopped by a flush: packet held", static_cast<void*>(voice));
         // Held, not handed back now: a packet free again at once made XACT decode the next one, the rest of the song
-        // in a row on the game's thread (issue 29). The flush or release of the stream hands it back.
+        // in a row on the game's thread (issue 29). Handed back as played at the next DirectSoundDoWork: XACT reads the
+        // stopped song on to its end, a packet or two at each DirectSoundDoWork, and gives the stream's voice back
+        // only once no packet is pending, so a packet held until the stream was set up again lost a voice at every
+        // song stopped. With none left, a voice line took the music's and the song changed (issue 43).
         voice->handed_back.push_back(StreamPacket{*input, 0});
+        if (std::find(g_holding.begin(), g_holding.end(), voice) == g_holding.end()) g_holding.push_back(voice);
         return kOk;
     }
     voice->packets.push_back(StreamPacket{*input, 0});
@@ -367,6 +376,11 @@ void __stdcall DirectSoundDoWork() {
     std::vector<CompletedPacket> completed;
     {
         GameLock lock(audio_lock());
+        for (Voice* voice : g_holding) {  // restart_stream may have handed them back already
+            for (const StreamPacket& packet : voice->handed_back) complete_packet(*voice, packet, kStatusSuccess);
+            voice->handed_back.clear();
+        }
+        g_holding.clear();
         completed = take_completed_packets();
     }
     run_stream_callbacks(completed);

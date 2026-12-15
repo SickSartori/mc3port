@@ -128,6 +128,11 @@
 
 ### Fixed
 
+- **The music no longer changes when someone speaks** (issue 43): after a few songs were changed with the D-pad or
+  stopped, every pedestrian's or rival's line cut the song and the radio jumped to another. A stopped song kept the
+  last pieces XACT sent it, so XACT never got that song's voice back; with all of them gone, a voice line took the
+  music's. Those pieces now go back to XACT as played at the next audio update. Seen in a scripted drive: before, the
+  three lines after twelve song changes each skipped the song; now none of sixteen did, at the same frame rate.
 - **One game at a time**: starting mc3port again while it was already running (a second click on the shortcut,
   a script run twice) opened a second game on the same settings, saves and log, and the two halved each other's
   frame rate. The second start now says that mc3port is already running and closes. A copy in another folder still
