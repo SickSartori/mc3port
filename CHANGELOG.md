@@ -128,6 +128,10 @@
 
 ### Fixed
 
+- **One game at a time**: starting mc3port again while it was already running (a second click on the shortcut,
+  a script run twice) opened a second game on the same settings, saves and log, and the two halved each other's
+  frame rate. The second start now says that mc3port is already running and closes. A copy in another folder still
+  starts; restarting from the in-game menu is not affected.
 - **The rewards screen frames the whole reward**: after a race, the panels of a key, a club or an item ended under
   the picture, with the text and the OK button on the bare scene, while the money panel was framed down to its button.
   The game hands each reward its layout for 5 frames, and the reward sets its height from its text only from its
