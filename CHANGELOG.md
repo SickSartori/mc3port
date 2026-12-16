@@ -128,6 +128,10 @@
 
 ### Fixed
 
+- **No sound device no longer freezes the game**: with no speakers or headphones plugged in (or all disabled),
+  the game froze when a race or the career started, waiting for sounds that never played. The sounds now move on in
+  time, silently. Seen in a scripted Arcade race with the device check forced off: before, frozen at the race's start;
+  after, it ran on at 50-60 fps.
 - **The music no longer changes when someone speaks** (issue 43): after a few songs were changed with the D-pad or
   stopped, every pedestrian's or rival's line cut the song and the radio jumped to another. A stopped song kept the
   last pieces XACT sent it, so XACT never got that song's voice back; with all of them gone, a voice line took the

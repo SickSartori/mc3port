@@ -541,7 +541,17 @@ void output_thread(HANDLE ready, bool* ok) {
     *ok = SUCCEEDED(hr);
     if (!*ok) log_line("audio: XAudio2 initialisation failed (%08lX), the game will be silent", hr);
     SetEvent(ready);
-    if (!*ok) return;
+    if (!*ok) {
+        // No device (none plugged in, or all disabled): the voices still move on in time, into nothing. Without the
+        // mix a stream's packets were never played, and XACT waited for them for good when a race started.
+        std::array<float, kFramesPerChunk * 2> chunk;
+        auto due = std::chrono::steady_clock::now();
+        for (;;) {
+            if (!game_paused()) mix(chunk.data(), kFramesPerChunk);
+            due += std::chrono::milliseconds(kFramesPerChunk * 1000 / kOutputRate);
+            std::this_thread::sleep_until(due);
+        }
+    }
     log_line("audio: XAudio2 output, stereo %u Hz, %u ms chunks", kOutputRate, kFramesPerChunk * 1000 / kOutputRate);
 
     std::vector<std::array<float, kFramesPerChunk * 2>> ring(kChunkRing);
