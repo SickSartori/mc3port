@@ -128,6 +128,12 @@
 
 ### Fixed
 
+- **Some cars' vinyls stayed coarse in the city even with Sharp pictures on**: mc3port draws a vinyl from the garage's
+  larger picture only when the colours it works out for it match what the game shows, and for some vinyls (seen with
+  a white one on a Scion tC) the opacity it worked out was wrong, so it kept the game's coarse picture. It now tries
+  again with opaque colours, which a vinyl's always are. Seen on the tC in the city, now sharp; the other cars were
+  not checked, and vinyls that exist only in the city's size stay as the game draws them.
+
 - **No sound device no longer freezes the game**: with no speakers or headphones plugged in (or all disabled),
   the game froze when a race or the career started, waiting for sounds that never played. The sounds now move on in
   time, silently. Seen in a scripted Arcade race with the device check forced off: before, frozen at the race's start;

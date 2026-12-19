@@ -53,6 +53,20 @@ int main() {
         CHECK(worst <= 2);
         CHECK(!decal_palette(other, shown, garage, out));  // not that picture's palette
     }
+    // Entries whose two masks add up to more than 1 (the game clamps them): the vinyl of a tC in the city had some,
+    // and the fit's alpha colours went wrong with them.
+    uint8_t heavy[1024];
+    made_up(heavy, 4);
+    for (int i = 0; i < 256; i += 3) heavy[4 * i] = 136, heavy[4 * i + 1] = 128, heavy[4 * i + 2] = 57, heavy[4 * i + 3] = 254;
+    const float opaque[2][4] = {{1, 1, 1, 1}, {0, 0, 0, 1}};  // a white vinyl on black
+    for (int i = 0; i < 256; ++i) {
+        game_tint(heavy + 4 * i, opaque[0], opaque[1], shown + 4 * i);
+        game_tint(garage + 4 * i, opaque[0], opaque[1], expected + 4 * i);
+    }
+    CHECK(decal_palette(heavy, shown, garage, out));
+    int worst_heavy = 0;
+    for (int i = 0; i < 1024; ++i) worst_heavy = std::max(worst_heavy, std::abs(out[i] - expected[i]));
+    CHECK(worst_heavy <= 2);
     // A vinyl with its own colours: red and blue swapped, nothing else.
     for (int i = 0; i < 256; ++i) shown[4 * i] = city[4 * i + 2], shown[4 * i + 1] = city[4 * i + 1], shown[4 * i + 2] = city[4 * i], shown[4 * i + 3] = city[4 * i + 3];
     CHECK(decal_palette(city, shown, garage, out));
