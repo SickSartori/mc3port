@@ -44,6 +44,9 @@
   controls line up on the right, and the effects' values fade while Modern effects is off. The selected row, tab and
   choice slide to the next one, a tab's content comes in from its own side, and a row lights up under the mouse.
   LB and RB (Q and E) change the tab on every page that has tabs; on About and Cheats they changed the page too.
+- **The icon in the logo's style at every size**: "PC PORT" in large white letters on the badge, without the plate
+  around them, and the small icon of the taskbar is the same badge and "MC3", no longer red letters over a bar. The
+  installer's pictures are new too: mc3port's San Diego street under the same letters.
 - **Smaller touches in the launcher**: a "Your PC" card on the Play page (graphics card and screen, with Edit to
   the automatic setup); the Cheats page lists mc3port's cheats outside the game too, with where to use them;
   sliders show how far along they are; the mods folder's line fits beside its button; a garbled Spanish word fixed.

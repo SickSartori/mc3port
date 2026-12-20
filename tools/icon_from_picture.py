@@ -1,9 +1,9 @@
 # Makes res/mc3.ico and docs/logo.png (the Linux menu icon) from two pictures generated with Magnific from mc3port's
 # logo (30 Nov 2026). It replaces tools/make_icon.py's drawn icon.
 #   python tools/icon_from_picture.py            (from the repository's root)
-# From 64 pixels up the icon is res/icon.png, the badge with "MC3" and "PC Port", its faint glow outside the badge cut
-# away. Below that the badge shrunk was blurred in the taskbar, so the small sizes are res/icon-small.png: the same
-# "MC3" alone, bolder, with a red bar under it and no badge, so the letters are as wide as the icon.
+# From 64 pixels up the icon is res/icon.png, the badge with "MC3" over "PC PORT" in the logo's style, its faint glow cut
+# away outside the badge. Below that the badge shrunk was blurred in the taskbar, so the small sizes are
+# res/icon-small.png: the same badge plainer, without "PC PORT", and the same "MC3" taller, as wide as the icon.
 from PIL import Image, ImageFilter
 
 src = Image.open("res/icon.png").convert("RGBA")
