@@ -103,7 +103,7 @@
   and the dials already did, as far from the screen's edges, for the same height of picture, as in 4:3. The
   nitrous arc now ends beside the rev counter instead of behind it, the two side arcs are as far from their sides,
   and the "To Skip" prompt before a race goes to its corner too. Wider than 16:9 the HUD stays where the narrowing
-  puts it. Lines across the middle of the screen keep the game's place.
+  puts it. Lines across the middle of the screen keep the game's place, and so does a race's prompt floating over its car.
 - **The port's line on the legal screen stands out**: drawn white among the game's grey notices, and the scroll slows
   down at the end so the line stays up, above the dark at the foot, until the fade (in English it went by in half a
   second).

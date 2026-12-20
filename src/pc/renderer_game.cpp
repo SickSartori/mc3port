@@ -42,6 +42,7 @@ bool radar_shown(size_t i) { return g_frame - g_radar_frame[i] <= 1; }
 MenuPieces g_menu_pieces;  // what the menus drawn over the scene showed last (menu_shape.h)
 uint32_t g_menu_surface = 0;    // the buffer the menu's frame now being drawn goes into
 int g_presents_since_menu = 0;  // frames shown since a menu piece was drawn
+uint32_t g_dials_surface = 0;   // the buffer the last dial's face was drawn into
 // The game's song title a little smaller than the game drew it, alike across and down (asked 3 Dec 2026).
 constexpr float kTitleSize = 0.9f;
 std::unordered_map<uint32_t, ULONGLONG> g_title_pages;  // font pages of the song's title, by address: last used then
@@ -196,6 +197,13 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
         return inside(left, top, right, bottom, box, 6);
     });
     const bool dial = !hud_enabled() && !row_end && in_dial;
+    // A dial's face drawn into this buffer (MC3 alternates two): this frame's HUD has begun. What floats in the city
+    // (a race's prompt over its car) is drawn before it.
+    if (std::any_of(dials.begin(), dials.end(), [&](const HudBox& box) {
+            return inside(left, top, right, bottom, box, 6) && right - left >= 0.8f * (box.right - box.left) &&
+                   bottom - top >= 0.8f * (box.bottom - box.top);
+        }))
+        g_dials_surface = surface.color_address;
     const bool song_title = letter && !radar && !dial;
     if (song_title) g_title_pages[texture] = now;
     // The rows from the letters outside the dials, once their boxes are known: in the first frame the speedometer's
@@ -241,7 +249,11 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     // (no scene) took the mapping too, and its letters in the band between were stretched.
     const bool intro =
         !radar_up && dials.empty() && scene_now && input_in_world() && !input_in_garage() && top >= 0.8f * height;
-    if (over_shown_scene && narrow < 0.99f && !hud_enabled() && (radar_up || !dials.empty() || intro) && n.factor == 1 &&
+    // Only what is drawn after this frame's dials: a floating prompt taken too crossed the zones letter by letter and
+    // came out part narrow, part wide.
+    const bool in_hud = dials.empty() || surface.color_address == g_dials_surface;
+    if (over_shown_scene && narrow < 0.99f && !hud_enabled() && (radar_up || !dials.empty() || intro) && in_hud &&
+        n.factor == 1 &&
         !radar && !dial && !song_title && right - left > 0.5f) {
         // Wider than 16:9 the middle goes towards the middle by what the screen adds (`wider`), as the race's texts below
         // did on their own: one mapping for both, or a line across the band (the upper player's song title in split
