@@ -93,16 +93,20 @@ Type: files; Name: "{app}\CHANGELOG.md"
 Type: files; Name: "{app}\LICENSE"
 Type: files; Name: "{app}\THIRD_PARTY.md"
 Type: filesandordirs; Name: "{app}\licenses"
-; 0.3.7 to 0.3.8 shipped compiled shaders here; they are no longer shipped (each PC compiles its own, in Documents).
+; The shipped compiled shaders, replaced whole (0.3.7, 0.3.8 and from 0.4.4 on): the PC's own are in Documents.
 Type: filesandordirs; Name: "{app}\shader_cache"
 
 [Files]
 Source: "{#SourceDir}\mc3.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\mc3runtime.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\d3dcompiler_47_microsoft.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\recomplauncher.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\translations\*"; DestDir: "{app}\translations"; Flags: ignoreversion
 Source: "{#SourceDir}\hud_redrawn\*"; DestDir: "{app}\hud_redrawn"; Flags: ignoreversion
 Source: "{#SourceDir}\hud_mc3port\*"; DestDir: "{app}\hud_mc3port"; Flags: ignoreversion
+Source: "{#SourceDir}\textures_port\*"; DestDir: "{app}\textures_port"; Flags: ignoreversion
+Source: "{#SourceDir}\backgrounds_port\*"; DestDir: "{app}\backgrounds_port"; Flags: ignoreversion
+Source: "{#SourceDir}\shader_cache\*"; DestDir: "{app}\shader_cache"; Flags: ignoreversion
 Source: "{#SourceDir}\README.txt"; DestDir: "{app}"; Flags: ignoreversion isreadme
 Source: "{#SourceDir}\docs\README.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "{#SourceDir}\docs\CHANGELOG.md"; DestDir: "{app}\docs"; Flags: ignoreversion

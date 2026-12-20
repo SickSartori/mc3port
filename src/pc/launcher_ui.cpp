@@ -2,10 +2,9 @@
 
 #include <d3d11.h>
 #include <d3dcompiler.h>
-#include <dxgi1_2.h>
+#include <dxgi1_6.h>
 #include <shellapi.h>
 #include <shobjidl.h>
-#include <winhttp.h>
 #include <mmsystem.h>
 #include <xaudio2.h>
 #include <wrl/client.h>
@@ -55,12 +54,14 @@
 #include "pc/nv2a.h"
 #include "pc/paths.h"
 #include "pc/hud.h"
+#include "pc/legal_screen.h"
 #include "pc/renderer_d3d11.h"
 #include "pc/restart_codes.h"
 #include "pc/launcher_style.h"
 #include "pc/settings.h"
 #include "pc/soundtracks.h"
 #include "pc/update_check.h"
+#include "pc/update_install.h"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 
@@ -83,6 +84,7 @@ struct Texts {
     const char *pad_on, *pad_on_sub, *pad_off, *pad_off_sub, *edit;
     const char *tab_display, *tab_graphics, *tab_effects, *tab_game, *tab_audio;
     const char *game_language, *game_language_sub, *like_windows, *fps, *fps_sub, *volume, *music_volume, *music_volume_sub;
+    const char *reverb, *reverb_sub;
     const char *aspect, *aspect_sub, *field_of_view, *field_of_view_sub, *window_mode, *window_mode_sub, *windowed, *fullscreen;
     const char *style, *original_sub, *enhanced_sub, *custom_sub, *original, *enhanced, *custom, *scale, *scale_sub;
     const char *anisotropy, *gpu_vertices, *gpu_vertices_sub, *effects, *effects_sub, *on, *off;
@@ -91,16 +93,16 @@ struct Texts {
     const char *about_lead, *checking, *up_to_date, *update_found, *update_sub, *open, *logs, *logs_sub, *report, *report_sub, *update_to,
         *legal,
         *credits, *translation_credit, *credits_tab;
-    const char *update_now, *update_install_sub;
-    const char *update_title, *update_lead, *update_big, *update_install_note, *update_page, *update_portable_note,
-        *update_later;
+    const char *update_now, *update_install_sub, *update_browser_sub, *downloading, *update_failed;
+    const char *update_title, *update_lead, *update_big, *update_install, *update_install_note, *update_browser_note,
+        *update_page, *update_portable_note, *update_later, *update_progress, *update_ready, *update_install_small;
     const char *welcome, *welcome_lead, *next, *style_title, *style_lead;
     const char *bar_disc, *bar_disc_ok, *bar_disc_none, *bar_pad, *bar_pad_on, *bar_pad_off, *bar_version, *select, *back;
     const char *resume, *back_to_game, *paused, *paused_lead, *exit_game, *exit_lead, *exit_now, *next_start, *menu_key;
     const char *fps_counter, *fps_counter_sub, *background_pause, *background_pause_sub, *resume_hint, *tabs_hint, *play_hint;
     const char *pad_keys, *pad_menu_keys, *motion_blur, *pages_hint, *move_hint, *dpad, *enter_hint;
     const char *light_streaks;
-    const char *skip_intro, *skip_intro_sub, *restart_needed, *restart_lead, *restart_now;
+    const char *skip_intro, *skip_intro_sub, *legal_screen, *legal_screen_sub, *restart_needed, *restart_lead, *restart_now;
     const char *hud, *hud_sub, *hud_game, *hud_redrawn, *speed_unit, *sharp_2d, *sharp_2d_sub, *sharp_textures, *sharp_textures_sub;
     const char *cheats, *cheats_lead, *cheat_money, *cheat_money_sub, *add_money, *game_codes, *game_codes_lead;
     const char *loading_screens, *loading_screens_sub;
@@ -121,7 +123,7 @@ struct Texts {
         *profile_quality, *profile_balanced, *profile_performance;
     const char *rumble, *rumble_sub;
     const char *gamma, *gamma_sub, *brightness, *brightness_sub;
-    const char *port_legal, *port_credits;  // mc3port's notices on the legal screen (draw_legal_screen)
+    const char *auto_config, *auto_apply, *auto_done, *fps_screen, *supersampling, *cheats_in_game, *your_pc;
 };
 
 const Texts kEnglish = {
@@ -132,6 +134,7 @@ const Texts kEnglish = {
     "Display", "Graphics", "Effects", "Game", "Audio",
     "Game language", "The game's text and speech", "Like Windows", "Frames per second", "60 is smoother; 30 like the Xbox; 120 for a fast processor",
     "Game volume", "Launcher music", "This screen's background music; 0 turns it off",
+    "Reverb", "The game's echo in the places it sets one, as the Xbox plays it",
     "Aspect ratio", "16:9 is the game's own widescreen mode; 21:9 fills a wider screen",
     "Field of view", "How wide the camera sees: 100% is the game's own", "Window mode", "Full screen has no border, so Alt+Tab is instant; Alt+Enter or F11 while playing",
     "Window", "Full screen",
@@ -151,16 +154,20 @@ const Texts kEnglish = {
     "The form on GitHub, already filled in, and the log to attach", "Update to %s",
     "Midnight Club is a trademark of Take-Two Interactive / Rockstar Games. This project is not affiliated with them.",
     "Licences, credits and how to contribute: on GitHub",
-    "Translated by refresh (version 3), used with his permission",
+    "Translated by refresh (version 3)",
     "Credits",
-    "Update", "Your browser downloads the installer; open it to update",
-    "NEW VERSION", "mc3port %s is out. What is new:", "UPDATE",
+    "Update", "Downloads and checks the installer; then you start it with one click",
+    "Your browser downloads the installer; open it to update", "Downloading the update...",
+    "The update could not be downloaded or checked",
+    "NEW VERSION", "mc3port %s is out. What is new:", "UPDATE", "INSTALL",
+    "The launcher closes and the installer opens. Your saves and settings stay.",
     "Your browser downloads the installer: open it and it replaces this version. Your saves and settings stay.",
-    "OPEN THE PAGE", "This copy is portable: download the new version from the release page.", "Later",
+    "OPEN THE PAGE", "This copy is portable: download the new version from the release page.",
+    "Later", "%.1f of %.1f MB", "Update ready", "Install",
     "WELCOME", "You need your own copy: a disc image (ISO) of the Xbox Midnight Club 3: DUB Edition Remix, Europe or USA.",
     "NEXT", "STYLE", "Original is the game as it was on the Xbox, Enhanced the best this port can show. You can change it any time in the settings.",
     "Disc", "Xbox \xC2\xB7 Europe or USA", "none", "Controller", "connected", "not connected", "Version", "Select", "Back",
-    "RESUME", "BACK TO GAME", "PAUSED", "The game is paused. F1 or Esc takes you back.", "EXIT GAME",
+    "RESUME", "BACK TO GAME", "PAUSED", "The game is paused. F1 or Esc takes you back.", "EXIT THE GAME?",
     "Progress since the last save will be lost.", "EXIT", "Applies the next time the game starts", "In-game menu",
     "Frame counter", "In a corner while playing", "Pause in the background",
     "Opens the menu when you switch windows", "Resume", "Tabs", "Play",
@@ -168,6 +175,7 @@ const Texts kEnglish = {
     "Move \xC2\xB7 right: into the page",
     "Light streaks",
     "Skip the opening films", "The Rockstar logos and the intro, straight to the title screen",
+    "Legal screen", "The game's own, as on the Xbox, or the same with mc3port's credit as its last lines",
     "Restart needed", "For the changes that apply at start; unsaved progress is lost", "Restart now",
     "HUD", "mc3port's: the dials drawn again, sharp at any resolution", "The game's", "HD", "Speed unit",
     "Sharp pictures", "The radar's map, icons, letters and car stickers enlarged with clean edges",
@@ -179,7 +187,7 @@ const Texts kEnglish = {
     "The game crashed last time", "mc3port-crash-report.zip is ready to attach to a report", "Report", "Report the crash",
     "RivaTuner (RTSS) can slow the game down a lot", "If it stutters: set mc3.exe to detection level None in RTSS, or close RTSS",
     "Save folder", "Your profiles. For a backup, copy the whole xbox_hdd folder",
-    "Mods folder", "Files read instead of the game's, from the disc or its archives, by the same path",
+    "Mods folder", "Files used in place of the game's, by the same path",
     "You have files from an earlier version", "Move your saves and settings to Documents\\mc3port",
     "Could not move them: close what uses them, then try again", "Move",
     "Move your files", "Your saves and settings from an earlier version are in a hidden folder. Move them to Documents\\mc3port, where they are easy to find and copy. Until you do, the game keeps using them where they are.", "Move now", "Later",
@@ -189,7 +197,7 @@ const Texts kEnglish = {
     "Converting %zu of %zu: %s", "Saving", "Something did not work: %s", "New playlist", "Import folder",
     "%zu songs, %s", "Open", "Back", "Add songs", "Rename", "Delete", "Sure?", "OK", "Page %d of %d", "Previous",
     "Next", "Choose your music folder: each subfolder becomes a playlist", "Choose the songs to add", "Playlist %d",
-    "BACK TO THE LAUNCHER",
+    "BACK TO THE LAUNCHER?",
     "The game closes and the launcher opens again, as at the start: every setting, the disc and your music can be changed there. Progress since the last save is lost.",
     "OPEN THE LAUNCHER", "LAUNCHER",
     "MUSIC", "Your own songs on the game's radio. Make your playlists here (MP3, FLAC, WAV, WMA, M4A); in the game choose one in Pause > Options > Audio Options, the Music selector.",
@@ -229,9 +237,8 @@ const Texts kEnglish = {
     "Controller rumble", "How strongly the controllers rumble: 100% is the game's own, 0 turns it off",
     "Gamma", "The 3D scene only, with the modern effects on or off: more is lighter", "Brightness",
     "The 3D scene only: more lifts the dark parts, less darkens it",
-    "mc3port is an unofficial PC port by SickSartori. It is not affiliated with, endorsed by or sponsored by Rockstar "
-    "Games, Take-Two Interactive or Microsoft. It contains no game files: you need your own copy of the game.",
-    "Built with Dear ImGui (MIT) and SDL (zlib); launcher music made with ElevenLabs Music.",
+    "Automatic setup", "Apply", "Set for this PC: %s", "Your screen runs at %d Hz: %d recommended",
+    "supersampling", "In the in-game menu, with a career loaded", "Your PC",
 };
 
 const Texts kItalian = {
@@ -243,6 +250,7 @@ const Texts kItalian = {
     "Lingua del gioco", "Testi e voci del gioco", "Come Windows", "Fotogrammi al secondo",
     "60 \xC3\xA8 pi\xC3\xB9 fluido; 30 come l'Xbox; 120 per un processore veloce", "Volume del gioco", "Musica del launcher",
     "La musica di sottofondo di questa schermata; 0 la spegne",
+    "Riverbero", "L'eco del gioco nei punti in cui lo imposta, come sull'Xbox",
     "Formato", "16:9 \xC3\xA8 la modalit\xC3\xA0 panoramica del gioco; 21:9 riempie uno schermo pi\xC3\xB9 largo",
     "Campo visivo", "Quanto vede la telecamera: 100% \xC3\xA8 quello del gioco", "Modalit\xC3\xA0 finestra",
     "Lo schermo intero \xC3\xA8 senza bordi, Alt+Tab \xC3\xA8 immediato; Alt+Invio o F11 durante il gioco", "Finestra", "Schermo intero",
@@ -256,26 +264,29 @@ const Texts kItalian = {
     "Tasto? Esc annulla", "Tasti predefiniti", "Tasti del PC", "Schermo intero s\xC3\xAC/no", "Effetti moderni s\xC3\xAC/no",
     "Menu: muoversi, scegliere, tornare",
     "Controller PlayStation, Switch e quasi tutti gli altri funzionano, con i tasti nelle posizioni Xbox.",
-    "Port nativo non ufficiale per Windows. Nessun file del gioco incluso: serve la tua copia.",
+    "Port nativo non ufficiale per Windows. Senza file del gioco: serve la tua copia.",
     "Cerco aggiornamenti...", "Questa \xC3\xA8 l'ultima versione", "\xC3\x88 disponibile la versione %s",
     "Apre la pagina della versione; niente si scarica da solo", "Apri", "Cartella dei log",
     "Per segnalare un problema allega mc3port.log", "Segnala un problema",
     "Il modulo su GitHub, gi\xC3\xA0 compilato, e il log da allegare", "Aggiorna alla %s",
     "Midnight Club \xC3\xA8 un marchio di Take-Two Interactive / Rockstar Games. Progetto non affiliato.",
     "Licenze, crediti e come contribuire: su GitHub",
-    "Tradotto da refresh (versione 3), usato con il suo permesso",
+    "Tradotto da refresh (versione 3)",
     "Crediti",
-    "Aggiorna", "Il browser scarica l'installer: aprilo per aggiornare",
-    "NUOVA VERSIONE", "\xC3\x88 uscito mc3port %s. Le novit\xC3\xA0:", "AGGIORNA",
+    "Aggiorna", "Scarica e verifica l'installer, poi lo avvii con un clic",
+    "Il browser scarica l'installer: aprilo per aggiornare", "Scarico l'aggiornamento...",
+    "Non \xC3\xA8 stato possibile scaricare o verificare l'aggiornamento",
+    "NUOVA VERSIONE", "\xC3\x88 uscito mc3port %s. Le novit\xC3\xA0:", "AGGIORNA", "INSTALLA",
+    "Il launcher si chiude e si apre l'installer. Salvataggi e impostazioni restano.",
     "Il browser scarica l'installer: aprilo e sostituisce questa versione. Salvataggi e impostazioni restano.",
     "APRI LA PAGINA", "Questa copia \xC3\xA8 portatile: scarica la nuova versione dalla pagina della release.",
-    "Pi\xC3\xB9 tardi",
+    "Pi\xC3\xB9 tardi", "%.1f di %.1f MB", "Aggiornamento pronto", "Installa",
     "BENVENUTO",
     "Per giocare serve la tua copia: l'immagine ISO del disco Xbox di Midnight Club 3: DUB Edition Remix, Europa o USA.",
     "AVANTI", "STILE", "Originale \xC3\xA8 il gioco com'era sull'Xbox, Migliorata il meglio che questo port sa mostrare. Potrai cambiarlo quando vuoi nelle impostazioni.",
-    "Disco", "Xbox \xC2\xB7 Europa", "nessuno", "Controller", "collegato", "non collegato", "Versione", "Seleziona",
+    "Disco", "Xbox \xC2\xB7 Europa o USA", "nessuno", "Controller", "collegato", "non collegato", "Versione", "Seleziona",
     "Indietro",
-    "RIPRENDI", "TORNA AL GIOCO", "IN PAUSA", "Il gioco \xC3\xA8 in pausa. F1 o Esc per tornare.", "ESCI DAL GIOCO",
+    "RIPRENDI", "TORNA AL GIOCO", "IN PAUSA", "Il gioco \xC3\xA8 in pausa. F1 o Esc per tornare.", "USCIRE DAL GIOCO?",
     "I progressi dall'ultimo salvataggio andranno persi.", "ESCI", "Vale dal prossimo avvio del gioco", "Menu in gioco",
     "Contatore FPS", "In un angolo durante il gioco", "Pausa in secondo piano",
     "Apre il menu se cambi finestra", "Riprendi", "Schede", "Gioca",
@@ -283,6 +294,7 @@ const Texts kItalian = {
     "Croce", "Muovi \xC2\xB7 destra: nella pagina",
     "Scie delle luci",
     "Salta i video iniziali", "I loghi Rockstar e l'introduzione, dritto alla schermata del titolo",
+    "Schermata legale", "Quella del gioco, come su Xbox, o la stessa con il credito di mc3port in fondo al testo",
     "Riavvio necessario", "Per le modifiche che valgono all'avvio; i progressi non salvati si perdono", "Riavvia ora",
     "HUD", "Quello di mc3port: quadranti ridisegnati, nitidi a ogni risoluzione", "Del gioco", "HD", "Unit\xC3\xA0 di velocit\xC3\xA0",
     "Immagini nitide", "Mappa del radar, icone, lettere e adesivi delle auto ingranditi con bordi puliti",
@@ -294,7 +306,7 @@ const Texts kItalian = {
     "L'ultima volta il gioco si \xC3\xA8 chiuso per un errore", "mc3port-crash-report.zip \xC3\xA8 pronto da allegare alla segnalazione", "Segnala", "Segnala il crash",
     "RivaTuner (RTSS) pu\xC3\xB2 rallentare molto il gioco", "Se scatta: in RTSS metti mc3.exe su detection level None, o chiudi RTSS",
     "Cartella dei salvataggi", "I tuoi profili. Per un backup copia tutta la cartella xbox_hdd",
-    "Cartella delle mod", "File letti al posto di quelli del gioco, del disco o dei suoi archivi, con lo stesso percorso",
+    "Cartella delle mod", "File usati al posto di quelli del gioco, con lo stesso percorso",
     "Hai file di una versione precedente", "Sposta salvataggi e impostazioni in Documenti\\mc3port",
     "Spostamento non riuscito: chiudi ci\xC3\xB2 che li usa e riprova", "Sposta",
     "Sposta i tuoi file", "I salvataggi e le impostazioni di una versione precedente sono in una cartella nascosta. Spostali in Documenti\\mc3port, dove sono facili da trovare e copiare. Finch\xC3\xA9 non lo fai, il gioco continua a usarli dove sono.", "Sposta ora", "Pi\xC3\xB9 tardi",
@@ -305,7 +317,7 @@ const Texts kItalian = {
     "%zu brani, %s", "Apri", "Indietro", "Aggiungi brani", "Rinomina", "Elimina", "Sicuro?", "OK", "Pagina %d di %d",
     "Precedenti", "Successivi", "Scegli la cartella della musica: ogni sottocartella diventa una playlist",
     "Scegli i brani da aggiungere", "Playlist %d",
-    "TORNA AL LAUNCHER",
+    "TORNARE AL LAUNCHER?",
     "Il gioco si chiude e si riapre il launcher, come all'avvio: l\xC3\xAC si cambiano tutte le impostazioni, il disco e la tua musica. I progressi dall'ultimo salvataggio andranno persi.",
     "APRI IL LAUNCHER", "LAUNCHER",
     "MUSICA", "I tuoi brani alla radio del gioco. Crea qui le tue playlist (MP3, FLAC, WAV, WMA, M4A); nel gioco scegline una in Pausa > Opzioni > Opzioni audio, selettore Musica.",
@@ -345,10 +357,8 @@ const Texts kItalian = {
     "Vibrazione del controller", "Quanto vibrano i controller: 100% \xC3\xA8 quella del gioco, 0 la spegne",
     "Gamma", "Solo la scena 3D, con gli effetti moderni accesi o spenti: di pi\xC3\xB9 \xC3\xA8 pi\xC3\xB9 chiaro", "Luminosit\xC3\xA0",
     "Solo la scena 3D: di pi\xC3\xB9 schiarisce le parti scure, di meno scurisce",
-    "mc3port \xC3\xA8 un port per PC non ufficiale di SickSartori. Non \xC3\xA8 affiliato a Rockstar Games, Take-Two "
-    "Interactive o Microsoft, n\xC3\xA9 approvato o sponsorizzato da loro. Non contiene file del gioco: serve la propria "
-    "copia del gioco.",
-    "Realizzato con Dear ImGui (MIT) e SDL (zlib); musica del launcher creata con ElevenLabs Music.",
+    "Configurazione automatica", "Applica", "Impostato per questo PC: %s",
+    "Il tuo schermo va a %d Hz: consigliati %d", "supersampling", "Dal menu durante il gioco, con una carriera caricata", "Il tuo PC",
 };
 
 // Portuguese (Brazil). The game itself has no Portuguese: its own menus stay in English, and are named so here.
@@ -360,6 +370,7 @@ const Texts kPortuguese = {
     "Tela", "Gráficos", "Efeitos", "Jogo", "Áudio",
     "Idioma do jogo", "Textos e vozes do jogo (não há português)", "Como o Windows", "Quadros por segundo", "60 é mais fluido; 30 como no Xbox; 120 para um processador rápido",
     "Volume do jogo", "Música do launcher", "A música de fundo desta tela; 0 desliga",
+    "Reverberação", "O eco do jogo nos lugares em que ele o define, como no Xbox",
     "Proporção", "16:9 é o modo widescreen do próprio jogo; 21:9 preenche uma tela mais larga",
     "Campo de visão", "O quanto a câmera vê: 100% é o do próprio jogo", "Modo de janela", "A tela cheia é sem bordas, o Alt+Tab é imediato; Alt+Enter ou F11 durante o jogo",
     "Janela", "Tela cheia",
@@ -379,16 +390,20 @@ const Texts kPortuguese = {
     "O formulário no GitHub, já preenchido, e o log para anexar", "Atualizar para %s",
     "Midnight Club é uma marca da Take-Two Interactive / Rockstar Games. Este projeto não tem ligação com elas.",
     "Licenças, créditos e como contribuir: no GitHub",
-    "Tradução de refresh (versão 3), usada com a permissão dele",
+    "Tradução de refresh (versão 3)",
     "Créditos",
-    "Atualizar", "O navegador baixa o instalador: abra-o para atualizar",
-    "NOVA VERSÃO", "Saiu o mc3port %s. As novidades:", "ATUALIZAR",
+    "Atualizar", "Baixa e verifica o instalador; depois você o inicia com um clique",
+    "O navegador baixa o instalador: abra-o para atualizar", "Baixando a atualização...",
+    "Não foi possível baixar ou verificar a atualização",
+    "NOVA VERSÃO", "Saiu o mc3port %s. As novidades:", "ATUALIZAR", "INSTALAR",
+    "O launcher fecha e o instalador abre. Seus saves e configurações ficam.",
     "O navegador baixa o instalador: abra-o e ele substitui esta versão. Seus saves e configurações ficam.",
-    "ABRIR A PÁGINA", "Esta cópia é portátil: baixe a nova versão na página da versão.", "Mais tarde",
+    "ABRIR A PÁGINA", "Esta cópia é portátil: baixe a nova versão na página da versão.",
+    "Mais tarde", "%.1f de %.1f MB", "Atualização pronta", "Instalar",
     "BEM-VINDO", "Você precisa da sua cópia: uma imagem de disco (ISO) do Midnight Club 3: DUB Edition Remix de Xbox, Europa ou EUA.",
     "AVANÇAR", "ESTILO", "Original é o jogo como era no Xbox, Melhorado o melhor que este port consegue mostrar. Você pode mudar quando quiser nas configurações.",
     "Disco", "Xbox · Europa ou EUA", "nenhum", "Controle", "conectado", "não conectado", "Versão", "Selecionar", "Voltar",
-    "CONTINUAR", "VOLTAR AO JOGO", "PAUSADO", "O jogo está pausado. F1 ou Esc para voltar.", "SAIR DO JOGO",
+    "CONTINUAR", "VOLTAR AO JOGO", "PAUSADO", "O jogo está pausado. F1 ou Esc para voltar.", "SAIR DO JOGO?",
     "O progresso desde o último save será perdido.", "SAIR", "Vale a partir do próximo início do jogo", "Menu do jogo",
     "Contador de FPS", "Num canto durante o jogo", "Pausar em segundo plano",
     "Abre o menu quando você troca de janela", "Continuar", "Abas", "Jogar",
@@ -396,6 +411,7 @@ const Texts kPortuguese = {
     "Mover · direita: entrar na página",
     "Rastros das luzes",
     "Pular os vídeos iniciais", "Os logos da Rockstar e a introdução, direto para a tela de título",
+    "Tela legal", "A do jogo, como no Xbox, ou a mesma com o crédito do mc3port no fim do texto",
     "Reinício necessário", "Para as mudanças que valem no início; o progresso não salvo é perdido", "Reiniciar agora",
     "HUD", "O do mc3port: mostradores redesenhados, nítidos em qualquer resolução", "O do jogo", "HD", "Unidade de velocidade",
     "Imagens nítidas", "Mapa do radar, ícones, letras e adesivos dos carros ampliados com bordas limpas",
@@ -407,7 +423,7 @@ const Texts kPortuguese = {
     "O jogo fechou com um erro da última vez", "mc3port-crash-report.zip está pronto para anexar a um relato", "Relatar", "Relatar o erro",
     "O RivaTuner (RTSS) pode deixar o jogo muito lento", "Se travar: no RTSS ponha mc3.exe em detection level None, ou feche o RTSS",
     "Pasta dos saves", "Seus perfis. Para um backup, copie toda a pasta xbox_hdd",
-    "Pasta de mods", "Arquivos lidos no lugar dos do jogo, do disco ou dos seus pacotes, pelo mesmo caminho",
+    "Pasta de mods", "Arquivos usados no lugar dos do jogo, pelo mesmo caminho",
     "Você tem arquivos de uma versão anterior", "Mover seus saves e configurações para Documentos\\mc3port",
     "Não foi possível movê-los: feche o que os usa e tente de novo", "Mover",
     "Mover seus arquivos", "Seus saves e configurações de uma versão anterior estão numa pasta oculta. Mova-os para Documentos\\mc3port, onde é fácil encontrá-los e copiá-los. Até lá, o jogo continua a usá-los onde estão.", "Mover agora", "Mais tarde",
@@ -418,7 +434,7 @@ const Texts kPortuguese = {
     "%zu músicas, %s", "Abrir", "Voltar", "Adicionar músicas", "Renomear", "Excluir", "Certeza?", "OK", "Página %d de %d",
     "Anteriores", "Próximas", "Escolha a pasta da sua música: cada subpasta vira uma playlist", "Escolha as músicas para adicionar",
     "Playlist %d",
-    "VOLTAR AO LAUNCHER",
+    "VOLTAR AO LAUNCHER?",
     "O jogo fecha e o launcher abre de novo, como no início: lá se mudam todas as configurações, o disco e a sua música. O progresso desde o último save será perdido.",
     "ABRIR O LAUNCHER", "LAUNCHER",
     "MÚSICA", "Suas próprias músicas no rádio do jogo. Crie aqui as suas playlists (MP3, FLAC, WAV, WMA, M4A); no jogo escolha uma em Pause > Options > Audio Options, seletor Music.",
@@ -458,10 +474,8 @@ const Texts kPortuguese = {
     "Vibração do controle", "O quanto os controles vibram: 100% é a do próprio jogo, 0 desliga",
     "Gama", "Só a cena 3D, com os efeitos modernos ligados ou desligados: mais é mais claro", "Brilho",
     "Só a cena 3D: mais clareia as partes escuras, menos escurece",
-    "mc3port é um port não oficial para PC feito por SickSartori. Não é afiliado, endossado nem patrocinado pela Rockstar "
-    "Games, pela Take-Two Interactive ou pela Microsoft. Não contém arquivos do jogo: você precisa da sua própria cópia "
-    "do jogo.",
-    "Feito com Dear ImGui (MIT) e SDL (zlib); música do launcher criada com ElevenLabs Music.",
+    "Configuração automática", "Aplicar", "Ajustado para este PC: %s",
+    "Sua tela vai a %d Hz: recomendado %d", "supersampling", "No menu durante o jogo, com uma carreira carregada", "Seu PC",
 };
 
 const Texts kSpanish = {
@@ -472,6 +486,7 @@ const Texts kSpanish = {
     "Pantalla", "Gráficos", "Efectos", "Juego", "Audio",
     "Idioma del juego", "Textos y voces del juego", "Como Windows", "Fotogramas por segundo", "60 es más fluido; 30 como en Xbox; 120 para un procesador rápido",
     "Volumen del juego", "Música del launcher", "La música de fondo de esta pantalla; 0 la apaga",
+    "Reverberación", "El eco del juego en los lugares donde lo pone, como en la Xbox",
     "Relación de aspecto", "16:9 es el modo panorámico del propio juego; 21:9 llena una pantalla más ancha",
     "Campo de visión", "Cuánto ve la cámara: 100% es el del propio juego", "Modo de ventana", "La pantalla completa es sin bordes, Alt+Tab es inmediato; Alt+Intro o F11 mientras juegas",
     "Ventana", "Pantalla completa",
@@ -491,16 +506,20 @@ const Texts kSpanish = {
     "El formulario en GitHub, ya rellenado, y el registro para adjuntar", "Actualizar a %s",
     "Midnight Club es una marca de Take-Two Interactive / Rockstar Games. Este proyecto no está afiliado a ellas.",
     "Licencias, créditos y cómo contribuir: en GitHub",
-    "Traducido por refresh (versión 3), usado con su permiso",
+    "Traducido por refresh (versión 3)",
     "Créditos",
-    "Actualizar", "El navegador descarga el instalador: ábrelo para actualizar",
-    "NUEVA VERSIÓN", "Ha salido mc3port %s. Las novedades:", "ACTUALIZAR",
+    "Actualizar", "Descarga y comprueba el instalador; luego lo inicias con un clic",
+    "El navegador descarga el instalador: ábrelo para actualizar", "Descargando la actualización...",
+    "No se pudo descargar o comprobar la actualización",
+    "NUEVA VERSIÓN", "Ha salido mc3port %s. Las novedades:", "ACTUALIZAR", "INSTALAR",
+    "El launcher se cierra y se abre el instalador. Tus partidas y ajustes se quedan.",
     "El navegador descarga el instalador: ábrelo y sustituye esta versión. Tus partidas y ajustes se quedan.",
-    "ABRIR LA PÁGINA", "Esta copia es portátil: descarga la nueva versión desde la página de la versión.", "Más tarde",
+    "ABRIR LA PÁGINA", "Esta copia es portátil: descarga la nueva versión desde la página de la versión.",
+    "Más tarde", "%.1f de %.1f MB", "Actualización lista", "Instalar",
     "BIENVENIDO", "Necesitas tu copia: una imagen de disco (ISO) de Midnight Club 3: DUB Edition Remix de Xbox, Europa o EE. UU.",
     "SIGUIENTE", "ESTILO", "Original es el juego como era en Xbox, Mejorado lo mejor que este port puede mostrar. Puedes cambiarlo cuando quieras en los ajustes.",
     "Disco", "Xbox · Europa o EE. UU.", "ninguno", "Mando", "conectado", "no conectado", "Versión", "Elegir", "Volver",
-    "CONTINUAR", "VOLVER AL JUEGO", "EN PAUSA", "El juego está en pausa. F1 o Esc para volver.", "SALIR DEL JUEGO",
+    "CONTINUAR", "VOLVER AL JUEGO", "EN PAUSA", "El juego está en pausa. F1 o Esc para volver.", "¿SALIR DEL JUEGO?",
     "Se perderá el progreso desde la última partida guardada.", "SALIR", "Se aplica la próxima vez que empiece el juego", "Menú del juego",
     "Contador de FPS", "En una esquina mientras juegas", "Pausa en segundo plano",
     "Abre el menú cuando cambias de ventana", "Continuar", "Pestañas", "Jugar",
@@ -508,6 +527,7 @@ const Texts kSpanish = {
     "Mover · derecha: entrar en la página",
     "Estelas de las luces",
     "Saltar los vídeos iniciales", "Los logotipos de Rockstar y la introducción, directo a la pantalla de título",
+    "Pantalla legal", "La del juego, como en Xbox, o la misma con el crédito de mc3port al final del texto",
     "Hace falta reiniciar", "Para los cambios que se aplican al empezar; se pierde el progreso no guardado", "Reiniciar ahora",
     "HUD", "El de mc3port: indicadores redibujados, nítidos a cualquier resolución", "El del juego", "HD", "Unidad de velocidad",
     "Imágenes nítidas", "El mapa del radar, iconos, letras y pegatinas de los coches ampliados con bordes limpios",
@@ -519,7 +539,7 @@ const Texts kSpanish = {
     "La última vez el juego se cerró por un error", "mc3port-crash-report.zip está listo para adjuntar a un informe", "Informar", "Informar del error",
     "RivaTuner (RTSS) puede ralentizar mucho el juego", "Si da tirones: en RTSS pon mc3.exe en detection level None, o cierra RTSS",
     "Carpeta de partidas", "Tus perfiles. Para una copia de seguridad, copia toda la carpeta xbox_hdd",
-    "Carpeta de mods", "Archivos leÃ­dos en lugar de los del juego, del disco o de sus paquetes, por la misma ruta",
+    "Carpeta de mods", "Archivos usados en lugar de los del juego, por la misma ruta",
     "Tienes archivos de una versión anterior", "Mover tus partidas y ajustes a Documentos\\mc3port",
     "No se pudieron mover: cierra lo que los usa y vuelve a intentarlo", "Mover",
     "Mover tus archivos", "Tus partidas y ajustes de una versión anterior están en una carpeta oculta. Muévelos a Documentos\\mc3port, donde es fácil encontrarlos y copiarlos. Hasta entonces, el juego sigue usándolos donde están.", "Mover ahora", "Más tarde",
@@ -530,7 +550,7 @@ const Texts kSpanish = {
     "%zu canciones, %s", "Abrir", "Volver", "Añadir canciones", "Renombrar", "Eliminar", "¿Seguro?", "OK", "Página %d de %d",
     "Anteriores", "Siguientes", "Elige la carpeta de tu música: cada subcarpeta se convierte en una lista", "Elige las canciones para añadir",
     "Lista %d",
-    "VOLVER AL LAUNCHER",
+    "¿VOLVER AL LAUNCHER?",
     "El juego se cierra y el launcher se abre de nuevo, como al empezar: allí se cambian todos los ajustes, el disco y tu música. Se perderá el progreso desde la última partida guardada.",
     "ABRIR EL LAUNCHER", "LAUNCHER",
     "MÚSICA", "Tus propias canciones en la radio del juego. Crea aquí tus listas (MP3, FLAC, WAV, WMA, M4A); en el juego elige una en Pausa > Opciones > Opciones de audio, el selector de música.",
@@ -570,10 +590,8 @@ const Texts kSpanish = {
     "Vibración del mando", "Cuánto vibran los mandos: 100% es la del propio juego, 0 la apaga",
     "Gamma", "Solo la escena 3D, con los efectos modernos activados o no: más es más claro", "Brillo",
     "Solo la escena 3D: más aclara las partes oscuras, menos oscurece",
-    "mc3port es un port no oficial para PC hecho por SickSartori. No está afiliado a Rockstar Games, Take-Two "
-    "Interactive ni Microsoft, ni cuenta con su aprobación o patrocinio. No contiene archivos del juego: necesitas tu "
-    "propia copia del juego.",
-    "Hecho con Dear ImGui (MIT) y SDL (zlib); música del launcher creada con ElevenLabs Music.",
+    "Configuración automática", "Aplicar", "Ajustado para este PC: %s",
+    "Tu pantalla va a %d Hz: se recomiendan %d", "supersampling", "En el menú durante el juego, con una carrera cargada", "Tu PC",
 };
 
 // The launcher's language: Windows', or MC3_LAUNCHER_LANGUAGE=en|it|pt|es for test screenshots.
@@ -883,8 +901,11 @@ float ease_out(float t) {
 // read (very small windows crop).
 float launcher_scale(float width, float height) { return std::max(0.65f, std::min(width / 1230.0f, height / 900.0f)); }
 
+bool g_confirming = false;  // a confirmation is up: the menu, the page and the bar under it take no input
+
 // Any of keys pressed this frame (with key repeat).
 bool key_pressed(std::initializer_list<ImGuiKey> keys) {
+    if (g_confirming) return false;
     for (const ImGuiKey key : keys) {
         if (ImGui::IsKeyPressed(key)) return true;
     }
@@ -893,6 +914,7 @@ bool key_pressed(std::initializer_list<ImGuiKey> keys) {
 
 // Held keys repeat at a menu's pace (0.4 s, then every 0.15 s), not ImGui's 20 a second.
 bool menu_key_pressed(std::initializer_list<ImGuiKey> keys) {
+    if (g_confirming) return false;
     for (const ImGuiKey key : keys) {
         if (ImGui::GetKeyPressedAmount(key, 0.4f, 0.15f) > 0) return true;
     }
@@ -958,48 +980,14 @@ struct UpdateCheck {
     std::mutex mutex;
     int state = 0;  // 0 checking, 1 up to date, 2 newer found, 3 failed (shown as nothing)
     std::string version, url;
-    std::string setup_url;  // the release's installer, if it has one: the browser downloads it
+    std::string setup_url, sums_url;  // the release's installer and SHA256SUMS, if it has them
+    bool can_install = false;         // this program is signed: a downloaded installer can be compared with it
+    int download = 0;                 // 0 none, 1 downloading, 2 verified (the player installs it), 3 failed
+    uint64_t received = 0, size = 0;  // of the installer, while it downloads
+    std::atomic<bool> cancel{false};  // the launcher closes
+    std::filesystem::path setup_file;
     std::vector<std::string> points;  // what is new, from the release's notes
 };
-
-// A GET over HTTPS. WinHTTP follows redirects, which GitHub's release downloads need. The body only when the answer
-// is 200; *status is the answer, for the log.
-std::string https_get(const std::wstring& url, const wchar_t* headers, DWORD* status) {
-    std::string body;
-    *status = 0;
-    wchar_t host[256] = {}, path[2048] = {}, query[2048] = {};
-    URL_COMPONENTS parts = {sizeof(parts)};
-    parts.lpszHostName = host;
-    parts.dwHostNameLength = 256;
-    parts.lpszUrlPath = path;
-    parts.dwUrlPathLength = 2048;
-    parts.lpszExtraInfo = query;
-    parts.dwExtraInfoLength = 2048;
-    if (!WinHttpCrackUrl(url.c_str(), 0, 0, &parts) || parts.nScheme != INTERNET_SCHEME_HTTPS) return body;
-    const std::wstring target = std::wstring(path) + query;
-    const std::string version = MC3PORT_VERSION;
-    const std::wstring agent = L"mc3port/" + std::wstring(version.begin(), version.end());
-    HINTERNET session = WinHttpOpen(agent.c_str(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0);
-    HINTERNET connection = session ? WinHttpConnect(session, host, parts.nPort, 0) : nullptr;
-    HINTERNET request = connection ? WinHttpOpenRequest(connection, L"GET", target.c_str(), nullptr, nullptr, nullptr,
-                                                        WINHTTP_FLAG_SECURE)
-                                   : nullptr;
-    DWORD size = sizeof(*status);
-    if (request && WinHttpSendRequest(request, headers ? headers : WINHTTP_NO_ADDITIONAL_HEADERS,
-                                      headers ? static_cast<DWORD>(-1) : 0, nullptr, 0, 0, 0) &&
-        WinHttpReceiveResponse(request, nullptr) &&
-        WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, nullptr, status, &size,
-                            nullptr) &&
-        *status == 200) {
-        char buffer[16384];
-        DWORD read = 0;
-        while (WinHttpReadData(request, buffer, sizeof(buffer), &read) && read) body.append(buffer, read);
-    }
-    if (request) WinHttpCloseHandle(request);
-    if (connection) WinHttpCloseHandle(connection);
-    if (session) WinHttpCloseHandle(session);
-    return body;
-}
 
 // MC3_UPDATE_TEST=<version>: test runs of the update notice, as an installed copy of that version.
 const char* update_test() {
@@ -1008,21 +996,36 @@ const char* update_test() {
     return set ? version : nullptr;
 }
 
+std::filesystem::path program_file() {
+    wchar_t exe[MAX_PATH] = {};
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    return exe;
+}
+
+std::string update_get(const std::string& url, const wchar_t* headers, unsigned long* status,
+                       const std::function<bool(uint64_t, uint64_t)>& progress = nullptr) {
+    const std::string version = MC3PORT_VERSION;
+    const std::wstring agent = L"mc3port/" + std::wstring(version.begin(), version.end());
+    return https_get(std::wstring(url.begin(), url.end()), agent.c_str(), headers, status, progress);
+}
+
 void check_for_updates(UpdateCheck* check) {
-    wchar_t latest[160];
-    std::swprintf(latest, 160, L"https://api.github.com/repos/%hs/releases/latest", kRepository);
-    DWORD status = 0;
-    const std::string body = https_get(latest, L"Accept: application/vnd.github+json\r\n", &status);
+    const std::string latest = std::string("https://api.github.com/repos/") + kRepository + "/releases/latest";
+    unsigned long status = 0;
+    const std::string body = update_get(latest, L"Accept: application/vnd.github+json\r\n", &status);
     const std::string tag = json_text(body, "tag_name"), url = json_text(body, "html_url");
+    const bool newer = !tag.empty() &&
+                       version_numbers(tag) > version_numbers(update_test() ? update_test() : MC3PORT_VERSION);
+    const bool can_install = newer && (update_test() || !file_publisher(program_file()).empty());
     std::lock_guard<std::mutex> lock(check->mutex);
     if (tag.empty()) {
         check->state = 3;
         log_line("launcher: update check: no answer (HTTP %lu)", status);
         return;
     }
-    const bool newer = version_numbers(tag) > version_numbers(update_test() ? update_test() : MC3PORT_VERSION);
     check->state = newer ? 2 : 1;
     check->version = tag;
+    check->can_install = can_install;
     check->url = release_link(url, kRepository, "tag/") ? url : std::string("https://github.com/") + kRepository + "/releases";
     const std::string marker = "\"browser_download_url\":\"";
     for (size_t at = body.find(marker); at != std::string::npos; at = body.find(marker, at + 1)) {
@@ -1030,9 +1033,47 @@ void check_for_updates(UpdateCheck* check) {
         const std::string asset = body.substr(start, end - start);
         if (!release_link(asset, kRepository, "download/")) continue;
         if (asset.size() > 10 && asset.compare(asset.size() - 10, 10, "-setup.exe") == 0) check->setup_url = asset;
+        if (asset.size() > 10 && asset.compare(asset.size() - 10, 10, "SHA256SUMS") == 0) check->sums_url = asset;
     }
     check->points = release_points(json_text(body, "body"), 6);
     log_line("launcher: latest release %s (%s)", tag.c_str(), newer ? "newer" : "not newer");
+}
+
+// Downloads the release's SHA256SUMS and installer. Only an installer whose hash the list has and whose signature is
+// this program's publisher's is kept, in %TEMP%\mc3port-update, and the player starts it (install_update): mc3port
+// never runs it by itself.
+void download_update(UpdateCheck* check) {
+    std::string setup_url, sums_url;
+    {
+        std::lock_guard<std::mutex> lock(check->mutex);
+        setup_url = check->setup_url;
+        sums_url = check->sums_url;
+    }
+    wchar_t temp[MAX_PATH] = {};
+    GetTempPathW(MAX_PATH, temp);
+    const std::string name = setup_url.substr(setup_url.rfind('/') + 1);
+    unsigned long sums_status = 0, setup_status = 0;
+    const std::string sums = update_get(sums_url, nullptr, &sums_status);
+    const std::string installer =
+        sums.empty() ? std::string()
+                     : update_get(setup_url, nullptr, &setup_status, [check](uint64_t received, uint64_t size) {
+                           std::lock_guard<std::mutex> lock(check->mutex);
+                           check->received = received, check->size = size;
+                           return !check->cancel;
+                       });
+    const char* why = nullptr;
+    const std::filesystem::path setup = save_installer(
+        installer, sums, name, std::filesystem::path(temp) / "mc3port-update",
+        [](const std::filesystem::path& file) { return same_publisher(file, program_file()); }, &why);
+    if (why) {
+        log_line("launcher: update %s refused: %s (HTTP %lu for SHA256SUMS, %lu for the installer)", name.c_str(), why,
+                 sums_status, setup_status);
+    } else {
+        log_line("launcher: update %s downloaded and verified", name.c_str());
+    }
+    std::lock_guard<std::mutex> lock(check->mutex);
+    check->download = why ? 3 : 2;
+    check->setup_file = setup;
 }
 
 // --- the background: the disc's artwork, crossfading with a slow zoom, graded towards the game's menus ---
@@ -1210,6 +1251,15 @@ private:
     ULONGLONG started_at_ms_ = 0;
 };
 
+// What the launcher fits the settings to: the monitor its window is on and the graphics card the game draws with (the
+// high-performance one, as renderer_d3d11.cpp picks it).
+struct SystemInfo {
+    int width = 0, height = 0, hz = 0;
+    std::string gpu;
+    uint64_t video_memory = 0;  // the card's own memory; an integrated chip has little or none
+    bool dedicated = false;
+};
+
 class Launcher {
 public:
     Launcher(HWND window, const std::filesystem::path& exe_directory, bool in_game = false)
@@ -1226,8 +1276,21 @@ public:
     void set_disc_path(const std::filesystem::path& path) { disc_path_ = path; }
 
 private:
-    // In game, kPlay is the pause page and kQuit the page that exits the game.
+    // In game, kPlay is the pause page. kLauncher and kQuit have no page: they ask for confirmation.
     enum class Page { kPlay, kSettings, kControls, kMusic, kCheats, kAbout, kLauncher, kQuit };
+    enum class Confirm { kNone, kLauncher, kQuit, kKeys };
+    Confirm confirm_ = Confirm::kNone;  // what is asked first
+    bool confirm_yes_ = false;          // the button selected; Cancel until moved
+    float confirm_since_ = 0;
+    int confirm_frame_ = 0;
+    bool confirming() const { return confirm_ != Confirm::kNone; }
+    void ask(Confirm what) {
+        confirm_ = what;
+        confirm_yes_ = false;
+        confirm_since_ = static_cast<float>(ImGui::GetTime());
+        confirm_frame_ = ImGui::GetFrameCount();
+    }
+    void confirm_dialog();
 
     bool start_graphics();
     void start_imgui();
@@ -1250,7 +1313,7 @@ private:
     void configure_navigation() {
         constexpr ImGuiConfigFlags kNavigation = ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
         ImGuiIO& io = ImGui::GetIO();
-        if (menu_has_focus_ && !wizard_) {
+        if (confirming() || (menu_has_focus_ && !wizard_)) {
             io.ConfigFlags &= ~kNavigation;
         } else {
             io.ConfigFlags |= kNavigation;
@@ -1266,11 +1329,13 @@ private:
     void focus_ring();              // the launcher's focus look on a standard ImGui widget
     // The selection of keys and controller: one lit row with a leaning mark, drawn under the page's widgets.
     bool nav_selected() const;
-    void focus_frame(ImVec2 a, ImVec2 b);
+    void focus_frame(ImVec2 a, ImVec2 b, bool hover = false);  // hover: the row lights up under the mouse too
     int value_step();  // left or right on the selected row: -1 or 1; 0 for nothing
     bool step_slider(float* value, float minimum, float maximum);  // the same on a slider, by a twentieth
     bool row_marked_ = false, status_keeps_focus_ = false;
-    ImVec2 row_a_{}, row_b_{};
+    ImVec2 row_a_{}, row_b_{}, hover_a_{}, hover_b_{};
+    bool row_hovered_ = false, mark_shown_ = false;
+    ImVec4 mark_{};  // the lit row as drawn, sliding to row_a_ and row_b_; from the page's top
     int value_moved_frame_ = -1;  // left changed a value in this frame: it does not leave the page
     float pad_icon(ImDrawList* list, const char* name, ImVec2 at, float h, bool draw = true);
     void resize_if_needed();
@@ -1285,6 +1350,8 @@ private:
     ImVec2 measure(ImFont* font, float size, const char* str, float wrap = 0) const;
     void skewed_rect(ImDrawList* list, ImVec2 a, ImVec2 b, ImU32 left, ImU32 right, float skew_ratio = 0.21f);
     float anim(ImGuiID id, bool on, float speed = 12.0f);
+    float glide(ImGuiID id, float target);  // a position that slides to its new place, and starts there
+    void section(const char* label);        // a small heading over a group of rows
 
     // Panel content: cursor_ moves down.
     void title(const char* str);
@@ -1316,9 +1383,15 @@ private:
     void page_settings();
     void page_controls();
     void page_cheats();
+    bool button_row(const char* heading, const char* detail, const char* label, const char* id);
+    std::string apply_auto();
     void page_about();
     void update_row(bool always);
     void page_update();
+    bool self_update();
+    void start_update_download();
+    void install_update();
+    bool install_requested_ = false;  // Install pressed: started between frames (install_update)
     bool update_prompt_ = false, update_prompt_shown_ = false;  // the new version's notice, once per start
     Page update_prompt_page_ = Page::kPlay;                      // another page from the menu closes it
     void move_data_row();
@@ -1327,12 +1400,11 @@ private:
     bool installed_copy();
     void page_wizard();
     void page_paused();
-    void page_exit();
-    void page_launcher();
     void page_music();
     void page_loading_music();
     void refresh_loading_music_cache();
-    void draw_legal_screen(float alpha);
+    void upload_legal(const std::shared_ptr<const LegalPage>& page);
+    void draw_legal_screen(const std::shared_ptr<const LegalPage>& page);
     // The file dialog makes the game window its owner, which needs the window thread: never while g_ui_mutex is
     // held (that thread waits for it in window_hook). Clicks only ask for it; run() opens it between frames.
     void choose_disc() { choose_disc_requested_ = true; }
@@ -1396,7 +1468,10 @@ private:
     UINT width_ = 0, height_ = 0;
     float scale_ = 1;
 
-    ImFont *body_ = nullptr, *body_bold_ = nullptr, *italic_ = nullptr, *heading_ = nullptr, *black_ = nullptr, *game_title_ = nullptr;
+    ImFont *body_ = nullptr, *body_bold_ = nullptr, *italic_ = nullptr, *heading_ = nullptr, *black_ = nullptr;
+    std::shared_ptr<const LegalPage> legal_drawn_;  // whose textures these are
+    std::vector<ComPtr<ID3D11ShaderResourceView>> legal_atlas_;
+    ComPtr<ID3D11ShaderResourceView> legal_star_, legal_dolby_, legal_logo_;
     std::vector<std::pair<int, std::vector<char>>> font_data_;
 
     std::optional<GameDisc> disc_;
@@ -1412,7 +1487,7 @@ private:
 
     std::unique_ptr<LauncherMusic> music_;
     UpdateCheck updates_;
-    std::thread update_thread_;
+    std::thread update_thread_, download_thread_;
     std::thread dlss_thread_;  // upscale64 --check: whether DLSS runs here
     std::atomic<int> dlss_ready_{-1};  // -2 no helper beside the game (no rows), -1 still checking, 0 no, 1 yes
     decltype(&XInputGetState) xinput_get_state_ = nullptr;
@@ -1426,12 +1501,18 @@ private:
     Page page_ = Page::kPlay;
     float page_since_ = 0;
     int settings_tab_ = 0, controls_tab_ = 0, cheats_tab_ = 0, about_tab_ = 0, entered_page_frame_ = -1;
-    float tab_since_ = 0;                 // the settings tab's content fades in from here
+    struct TabMotion {
+        int shown;
+        float since, from;  // when it changed, and from which side the new content comes
+    };
+    std::unordered_map<const int*, TabMotion> tab_motion_;
     int hover_item_ = -1;                 // side menu: the item the mouse rests on, selected after a short dwell
     float hover_since_ = 0;
     bool hover_armed_ = false;
     int cancel_frame_ = -1;               // the frame a rebinding was cancelled on: B does nothing else then
     bool wizard_ = false;
+    SystemInfo system_;
+    std::string system_line_, auto_line_;  // what was found; what the Auto button set
     bool move_prompt_ = false;  // the page offering to move an earlier version's files, before all else
     int wizard_step_ = 0;
     int rebinding_ = -1;
@@ -1575,7 +1656,6 @@ void Launcher::load_fonts() {
     italic_ = add(IDR_FONT_MEDIUM_ITALIC, false);
     heading_ = add(IDR_FONT_EXTRABOLD_ITALIC, false);
     black_ = add(IDR_FONT_BLACK_ITALIC, false);
-    game_title_ = add(IDR_FONT_GAME_TITLE, false);
     io.FontDefault = body_;
 }
 
@@ -1583,6 +1663,8 @@ void Launcher::stop_graphics() {
     music_.reset();  // fades out
     if (art_thread_.joinable()) art_thread_.join();
     if (update_thread_.joinable()) update_thread_.join();
+    updates_.cancel = true;
+    if (download_thread_.joinable()) download_thread_.join();
     if (dlss_thread_.joinable()) dlss_thread_.join();
     {
         std::lock_guard<std::recursive_mutex> lock(g_ui_mutex);
@@ -1594,6 +1676,8 @@ void Launcher::stop_graphics() {
         ImGui::DestroyContext();
     }
     logo_.Reset();
+    legal_atlas_.clear();
+    legal_star_.Reset(), legal_dolby_.Reset(), legal_logo_.Reset();
     artwork_.clear();
     target_.Reset();
     if (context_) {
@@ -1673,11 +1757,12 @@ ComPtr<ID3D11ShaderResourceView> picture_texture(ID3D11Device* device, ID3D11Dev
     return view;
 }
 
-ComPtr<ID3D11ShaderResourceView> replaced_logo(ID3D11Device* device, ID3D11DeviceContext* context) {
-    // The player's own first, then the one mc3port ships (textures_port), as the renderer does for the game's screens.
+// With `ports`, mc3port's own where the player has none: as the renderer does for the game's screens.
+ComPtr<ID3D11ShaderResourceView> replaced_logo(ID3D11Device* device, ID3D11DeviceContext* context, bool ports) {
+    // The player's own first, then the one mc3port ships (textures_port).
     std::error_code error;
     std::filesystem::path file = data_directory() / "textures_replace" / "4B08E442017FBC3F.png";
-    if (!std::filesystem::exists(file, error)) file = program_directory() / "textures_port" / "4B08E442017FBC3F.png";
+    if (!std::filesystem::exists(file, error) && ports) file = program_directory() / "textures_port" / "4B08E442017FBC3F.png";
     std::vector<uint8_t> bgra;
     UINT width = 0, height = 0;
     if (!std::filesystem::exists(file, error) || !renderer_load_picture(file, bgra, width, height)) return nullptr;
@@ -1686,13 +1771,13 @@ ComPtr<ID3D11ShaderResourceView> replaced_logo(ID3D11Device* device, ID3D11Devic
     return view;
 }
 
-// The player's own backgrounds: every picture Windows can read in launcher_backgrounds, in the data folder. Shown
-// instead of the disc's artwork, in a random order.
-std::vector<OwnPicture> load_own_backgrounds() {
+// The player's own backgrounds: every picture Windows can read in launcher_backgrounds, in the data folder; without
+// any, mc3port's own (backgrounds_port, beside mc3.exe). Shown instead of the disc's artwork, in a random order.
+std::vector<OwnPicture> load_backgrounds_from(const std::filesystem::path& folder) {
     constexpr size_t kMost = 30;  // shortcut: all decoded in memory at once, fine for a few dozen screen-sized pictures
     std::vector<OwnPicture> found;
     std::error_code error;
-    for (std::filesystem::directory_iterator it(data_directory() / "launcher_backgrounds", error), end;
+    for (std::filesystem::directory_iterator it(folder, error), end;
          !error && it != end && found.size() < kMost; it.increment(error)) {
         OwnPicture picture;
         if (it->is_regular_file(error) && renderer_load_picture(it->path(), picture.bgra, picture.width, picture.height) &&
@@ -1701,8 +1786,13 @@ std::vector<OwnPicture> load_own_backgrounds() {
         }
     }
     std::shuffle(found.begin(), found.end(), std::mt19937(std::random_device{}()));
-    if (!found.empty()) log_line("launcher: %zu own backgrounds", found.size());
+    if (!found.empty()) log_line("launcher: %zu backgrounds from %s", found.size(), folder.filename().string().c_str());
     return found;
+}
+
+std::vector<OwnPicture> load_own_backgrounds() {
+    std::vector<OwnPicture> own = load_backgrounds_from(data_directory() / "launcher_backgrounds");
+    return own.empty() ? load_backgrounds_from(program_directory() / "backgrounds_port") : own;
 }
 
 void Launcher::start_art_loader(const std::filesystem::path& disc_path) {
@@ -1728,7 +1818,7 @@ void Launcher::upload_art() {
         own.swap(own_pictures_);
     }
     if (!art) return;
-    logo_ = replaced_logo(device_.Get(), context_.Get());
+    logo_ = replaced_logo(device_.Get(), context_.Get(), true);
     if (!logo_) logo_ = dxt_texture(device_.Get(), art->logo);
     artwork_.clear();
     if (in_game_) return;  // the game is the background
@@ -1842,6 +1932,19 @@ float Launcher::anim(ImGuiID id, bool on, float speed) {
     return value;
 }
 
+float Launcher::glide(ImGuiID id, float target) {
+    float& value = anims_.try_emplace(id, target).first->second;
+    value += (target - value) * std::min(1.0f, ImGui::GetIO().DeltaTime * 18);
+    return value;
+}
+
+void Launcher::section(const char* label) {
+    enter_item();
+    cursor_ += px(8);
+    text(heading_, px(17), ImVec2(origin_.x, origin_.y + cursor_), IM_COL32(255, 90, 90, 255), label);
+    cursor_ += px(28);
+}
+
 void Launcher::title(const char* str) {
     enter_item();
     text(black_, px(48), ImVec2(origin_.x, origin_.y + cursor_), kInk, str);
@@ -1953,7 +2056,7 @@ bool Launcher::big_button(const char* label, const char* id, bool pulse) {
 
 bool Launcher::tabs(const char* const* labels, int count, int* current) {
     enter_item();
-    float x = origin_.x;
+    float x = origin_.x, line_x = 0, line_w = 0;
     bool changed = false;
     for (int i = 0; i < count; ++i) {
         const ImVec2 size = measure(heading_, px(22), labels[i]);
@@ -1970,33 +2073,46 @@ bool Launcher::tabs(const char* const* labels, int count, int* current) {
         ImGui::PopID();
         const bool on = *current == i;
         text(heading_, px(22), ImVec2(x, origin_.y + cursor_), on ? kInk : mix(kDim, kInk, hot), labels[i]);
-        if (on) list_->AddRectFilled(ImVec2(x, origin_.y + cursor_ + size.y + px(4)), ImVec2(x + size.x, origin_.y + cursor_ + size.y + px(8)), fade(kRed));
+        if (on) line_x = x - origin_.x, line_w = size.x;
         x += size.x + px(28);
     }
+    ImGui::PushID(current);
+    const float a = origin_.x + glide(ImGui::GetID("##line"), line_x), w = glide(ImGui::GetID("##width"), line_w);
+    ImGui::PopID();
+    const float line_y = origin_.y + cursor_ + measure(heading_, px(22), labels[0]).y + px(4);
+    list_->AddRectFilled(ImVec2(a, line_y), ImVec2(a + w, line_y + px(4)), fade(kRed));
     cursor_ += px(48);
+    // Another tab: its content fades in from the side it is on. Until the page's end (panel puts the alpha back).
+    const float now = static_cast<float>(ImGui::GetTime());
+    TabMotion& motion = tab_motion_.try_emplace(current, TabMotion{*current, -1, 0}).first->second;
+    if (motion.shown != *current) motion = {*current, now, *current > motion.shown ? px(28) : -px(28)};
+    const float enter = ease_out((now - motion.since) / 0.3f);
+    page_alpha_ *= enter;
+    g_alpha *= enter;
+    ImGui::GetStyle().Alpha *= enter;
+    origin_.x += motion.from * (1 - enter);
     return changed;
 }
 
 void Launcher::row(const char* heading, const char* detail, bool restart, float control) {
     enter_item();
-    text(body_bold_, px(20), ImVec2(origin_.x, origin_.y + cursor_ + px(4)), kInk, heading);
     const bool next_start = restart && in_game_;
     if (next_start) detail = T().next_start;
+    text(body_bold_, px(20), ImVec2(origin_.x, origin_.y + cursor_ + px(detail ? 4 : 12)), kInk, heading);
     if (!detail) return;
-    // Left of the control (`control` wide), or under a wide one across the whole row (squeezed beside it, it took four
-    // lines): a longer detail wraps, and the row grows by the extra lines.
-    const bool under = control >= 330;
-    const float wrap = under ? panel_width_ : panel_width_ - px(control + 20), top = px(under ? 60 : 29);
-    text(body_, px(17), ImVec2(origin_.x, origin_.y + cursor_ + top), next_start ? kAmber : kDim, detail, wrap);
-    row_extra_ = std::max(0.0f, measure(body_, px(17), detail, wrap).y - px(22) + top - px(29));
+    // Left of the control (`control` wide): a longer detail wraps, and the row grows by the extra lines.
+    const float wrap = panel_width_ - px(control + 20);
+    text(body_, px(17), ImVec2(origin_.x, origin_.y + cursor_ + px(29)), next_start ? kAmber : kDim, detail, wrap);
+    row_extra_ = std::max(0.0f, measure(body_, px(17), detail, wrap).y - px(22));
 }
 
 bool Launcher::segmented(const char* id, const char* const* labels, int count, int* current, const char* const* details,
                          float wide) {
     const float width = px(wide > 0 ? wide : 270), height = px(details ? 50 : 36);
     const ImVec2 a(origin_.x + panel_width_ - width, origin_.y + cursor_ + px(6));
-    skewed_rect(list_, a, ImVec2(a.x + width, a.y + height), IM_COL32(255, 255, 255, 18), IM_COL32(255, 255, 255, 18));
-    const float cell = width / static_cast<float>(count);
+    const float skew = height * 0.21f;  // skewed_rect's: the leaning end stays inside the column, as the sliders do
+    skewed_rect(list_, a, ImVec2(a.x + width - skew, a.y + height), IM_COL32(255, 255, 255, 18), IM_COL32(255, 255, 255, 18));
+    const float cell = (width - skew) / static_cast<float>(count);
     bool changed = false;
     ImGui::PushID(id);
     const float row_top = origin_.y + cursor_;
@@ -2015,17 +2131,17 @@ bool Launcher::segmented(const char* id, const char* const* labels, int count, i
         changed = true;
         value_moved_frame_ = ImGui::GetFrameCount();
     }
-    focus_frame(ImVec2(origin_.x - px(24), row_top), ImVec2(origin_.x + panel_width_ + px(14), row_top + px(details ? 66 : 52) + row_extra_));
+    focus_frame(ImVec2(origin_.x - px(24), row_top), ImVec2(origin_.x + panel_width_ + px(14), row_top + px(details ? 66 : 52) + row_extra_), true);
+    const ImVec2 chosen(a.x + cell * glide(ImGui::GetID("##slide"), static_cast<float>(*current)), a.y);
+    skewed_rect(list_, chosen, ImVec2(chosen.x + cell, a.y + height), fade(kRed), fade(kRedDark));
     for (int i = 0; i < count; ++i) {
         const ImVec2 c(a.x + cell * static_cast<float>(i), a.y);
         ImGui::PushID(i);
         const float hot = anim(ImGui::GetID("##hot"), hovered_cell == i);
         const float on = anim(ImGui::GetID("##on"), *current == i, 16);
         ImGui::PopID();
-        if (on > 0.01f || hot > 0.01f) {
-            skewed_rect(list_, c, ImVec2(c.x + cell, c.y + height), fade(mix(IM_COL32(255, 255, 255, 30), kRed, on), std::max(on, hot)),
-                        fade(mix(IM_COL32(255, 255, 255, 30), kRedDark, on), std::max(on, hot)));
-        }
+        const ImU32 light = fade(IM_COL32(255, 255, 255, 30), hot);
+        if (hot > 0.01f) skewed_rect(list_, c, ImVec2(c.x + cell, c.y + height), light, light);
         const ImVec2 size = measure(body_bold_, px(18), labels[i]);
         const ImU32 ink = mix(kDim, IM_COL32(255, 255, 255, 255), std::max(on, hot));
         if (details && details[i]) {  // a second, smaller line under the label (the lines of a resolution)
@@ -2054,6 +2170,7 @@ bool Launcher::value_slider(const char* id, float* value, float minimum, float m
     const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax(), size = measure(body_bold_, font_size, label);
     const float grab = ImGui::GetStyle().GrabMinSize, t = std::clamp((*value - minimum) / (maximum - minimum), 0.0f, 1.0f);
     const float centre = a.x + 2 + grab / 2 + t * (b.x - a.x - 4 - grab);  // ImGui's grab, 2 px in from the frame
+    list_->AddRectFilled(ImVec2(a.x + 2, a.y + 2), ImVec2(centre, b.y - 2), fade(kRed, 0.22f));
     const float x = t < 0.5f ? centre + grab / 2 + px(8) : centre - grab / 2 - px(8) - size.x;
     text(body_bold_, font_size, ImVec2(x, a.y + (b.y - a.y - size.y) / 2), kInk, label);
     return changed;
@@ -2071,7 +2188,7 @@ bool Launcher::compact_slider(const char* label, const char* id, float* value, f
     claim_focus();
     bool changed = value_slider(id, value, minimum, maximum, "%.2f", px(16));
     focus_ring();
-    focus_frame(ImVec2(at.x - px(14), at.y - px(3)), ImVec2(at.x + width + px(8), at.y + px(50)));
+    focus_frame(ImVec2(at.x - px(14), at.y - px(3)), ImVec2(at.x + width + px(8), at.y + px(50)), true);
     changed |= step_slider(value, minimum, maximum);
     ImGui::PopStyleVar();
     ImGui::PopFont();
@@ -2087,7 +2204,7 @@ bool Launcher::combo(const char* id, const char* const* items, int count, int* c
     claim_focus();
     const bool changed = ImGui::Combo(id, current, items, count);
     focus_ring();
-    focus_frame(ImVec2(origin_.x - px(24), origin_.y + cursor_), ImVec2(origin_.x + panel_width_ + px(14), origin_.y + cursor_ + px(52) + row_extra_));
+    focus_frame(ImVec2(origin_.x - px(24), origin_.y + cursor_), ImVec2(origin_.x + panel_width_ + px(14), origin_.y + cursor_ + px(52) + row_extra_), true);
     ImGui::PopStyleVar();
     ImGui::PopFont();
     ImGui::PopItemWidth();
@@ -2107,11 +2224,11 @@ bool Launcher::slider(const char* id, float* value, float minimum, float maximum
     bool changed = value_slider(id, value, minimum, maximum, format, px(18));
     focus_ring();
     changed |= step_slider(value, minimum, maximum);
-    focus_frame(ImVec2(origin_.x - px(24), origin_.y + cursor_), ImVec2(origin_.x + panel_width_ + px(14), origin_.y + cursor_ + px(46) + row_extra_));
+    focus_frame(ImVec2(origin_.x - px(24), origin_.y + cursor_), ImVec2(origin_.x + panel_width_ + px(14), origin_.y + cursor_ + px(52) + row_extra_), true);
     ImGui::PopStyleVar();
     ImGui::PopFont();
     ImGui::PopItemWidth();
-    cursor_ += px(52) + row_extra_;
+    cursor_ += px(58) + row_extra_;
     row_extra_ = 0;
     list_->AddLine(ImVec2(origin_.x, origin_.y + cursor_ - px(6)), ImVec2(origin_.x + panel_width_, origin_.y + cursor_ - px(6)), fade(IM_COL32(255, 255, 255, 16)));
     return changed;
@@ -2126,6 +2243,38 @@ void Launcher::steps(int current, int total) {
     }
     cursor_ += px(26);
 }
+
+SystemInfo detect_system(HWND window) {
+    SystemInfo pc;
+    MONITORINFOEXW monitor{};
+    monitor.cbSize = sizeof(monitor);
+    if (GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY), &monitor)) {
+        DEVMODEW mode{};
+        mode.dmSize = sizeof(mode);
+        if (EnumDisplaySettingsW(monitor.szDevice, ENUM_CURRENT_SETTINGS, &mode)) {
+            pc.width = static_cast<int>(mode.dmPelsWidth);
+            pc.height = static_cast<int>(mode.dmPelsHeight);
+            pc.hz = static_cast<int>(mode.dmDisplayFrequency);
+        }
+    }
+    ComPtr<IDXGIFactory6> factory;
+    ComPtr<IDXGIAdapter1> adapter;
+    if (SUCCEEDED(CreateDXGIFactory1(IID_PPV_ARGS(&factory))) &&
+        SUCCEEDED(factory->EnumAdapterByGpuPreference(0, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, IID_PPV_ARGS(&adapter)))) {
+        DXGI_ADAPTER_DESC1 desc{};
+        adapter->GetDesc1(&desc);
+        pc.gpu = utf8(desc.Description);
+        pc.video_memory = desc.DedicatedVideoMemory;
+        pc.dedicated = desc.DedicatedVideoMemory >= (1ull << 30);
+    }
+    log_line("launcher: %s, %llu MB of its own; screen %dx%d at %d Hz", pc.gpu.c_str(),
+             static_cast<unsigned long long>(pc.video_memory >> 20), pc.width, pc.height, pc.hz);
+    return pc;
+}
+
+// Wider than 16:9 (21:9, 32:9), with room for a few pixels; and that shape's name.
+bool wider_than_16_9(const SystemInfo& pc) { return pc.height > 0 && pc.width * 9 > pc.height * 16 + pc.height / 2; }
+const char* wide_name(const SystemInfo& pc) { return pc.height > 0 && pc.width >= pc.height * 3 ? "32:9" : "21:9"; }
 
 // Whether NVIDIA DLSS runs on this PC: the helper beside the exe (upscale64.exe, with NVIDIA's DLL) answers
 // --check with 0 (about 2 s: NGX starts). Its line goes to the log.
@@ -2209,9 +2358,14 @@ void Launcher::apply_style(int next) {
 void Launcher::style_row() {
     const Texts& t = T();
     int current = style();
-    row(t.style, current == kStyleOriginal ? t.original_sub : current == kStyleEnhanced ? t.enhanced_sub : t.custom_sub, false, 330);
+    const char* detail = current == kStyleOriginal ? t.original_sub : current == kStyleEnhanced ? t.enhanced_sub : t.custom_sub;
+    enter_item();
+    const float y = origin_.y + cursor_;
+    text(body_bold_, px(20), ImVec2(origin_.x, y), kInk, t.style);
+    text(body_, px(17), ImVec2(origin_.x + measure(body_bold_, px(20), t.style).x + px(14), y + px(3)), kDim, detail);
+    cursor_ += px(26);
     const char* styles[] = {t.original, t.enhanced, t.custom};
-    if (segmented("##style", styles, 3, &current, nullptr, 330)) apply_style(current);
+    if (segmented("##style", styles, 3, &current, nullptr, 560)) apply_style(current);
 }
 
 // The first-run guide's choice: the three styles side by side, each with its name and what it turns on.
@@ -2493,6 +2647,11 @@ void Launcher::page_play() {
     }
     status(pad_connected_, pad_connected_ ? t.pad_on : t.pad_off, pad_connected_ ? t.pad_on_sub : t.pad_off_sub, nullptr, nullptr);
     style_summary();
+    if (!system_line_.empty() && status(true, t.your_pc, system_line_.c_str(), t.edit, "##pc")) {
+        page_ = Page::kSettings;
+        settings_tab_ = 0;  // where the automatic setup is
+        page_since_ = static_cast<float>(ImGui::GetTime());
+    }
     cursor_ = std::max(cursor_, view_bottom_ - origin_.y - px(130));  // Play at the foot of the column
     if (big_button(t.play, "##play", disc_.has_value())) {
         if (disc_) {
@@ -2505,7 +2664,6 @@ void Launcher::page_play() {
 
 void Launcher::page_settings() {
     const Texts& t = T();
-    const float now = static_cast<float>(ImGui::GetTime());
     const int tab_before = settings_tab_;
     title(t.settings);
     // LB and RB (L1 and R1), Q and E: the previous and next tab.
@@ -2522,27 +2680,29 @@ void Launcher::page_settings() {
     const bool to_tabs = focus_panel_ && settings_tab_ != tab_before;
     if (to_tabs) focus_panel_ = false;
     style_row();
+    cursor_ += px(8);
     if (to_tabs) focus_panel_ = true;
     // Five short tabs: the screen's and the graphics' rows were one tab, longer than a 720p window.
     const char* tab_labels[] = {t.tab_display, t.tab_graphics, t.tab_effects, t.tab_game, t.tab_audio};
     tabs(tab_labels, 5, &settings_tab_);
-    if (settings_tab_ != tab_before) tab_since_ = now;
-    // The tab's content comes in like a page: fading, from a little to the right.
-    const float tab_enter = ease_out((now - tab_since_) / 0.3f);
-    const float panel_alpha = page_alpha_, origin_x = origin_.x;
-    page_alpha_ *= tab_enter;
-    g_alpha *= tab_enter;
-    origin_.x += px(24) * (1 - tab_enter);
-    ImGui::PushStyleVar(ImGuiStyleVar_Alpha, g_alpha);
     const char* toggle[] = {t.off, t.on};
     if (settings_tab_ == 0) {
+        if (system_.height > 0 &&
+            button_row(t.auto_config, auto_line_.empty() ? system_line_.c_str() : auto_line_.c_str(), t.auto_apply, "##auto")) {
+            auto_line_ = apply_auto();
+        }
+        section(in_language("Picture", "Immagine", "Imagem", "Imagen"));
         row(t.aspect, t.aspect_sub, true);
-        const char* aspects[] = {"4:3", "16:9", "21:9"};
-        int aspect = std::clamp(static_cast<int>(setting("widescreen")), 0, 2);
-        if (segmented("##aspect", aspects, 3, &aspect)) set_setting("widescreen", static_cast<float>(aspect));
+        // The third shape always, named as the screen is when it is wider than 16:9: the launcher measures only the screen it
+        // opened on, and a second, wider screen may be the one played on. On a 16:9 screen it draws as 16:9.
+        const bool wide = true;
+        const char* aspects[] = {"4:3", "16:9", wider_than_16_9(system_) ? wide_name(system_) : "21:9"};
+        int aspect = std::clamp(static_cast<int>(setting("widescreen")), 0, wide ? 2 : 1);
+        if (segmented("##aspect", aspects, wide ? 3 : 2, &aspect)) set_setting("widescreen", static_cast<float>(aspect));
         row(t.field_of_view, t.field_of_view_sub);
         float view = setting("field_of_view");
         if (slider("##field_of_view", &view, 75, 130, "%.0f%%")) set_setting("field_of_view", std::round(view));
+        section(in_language("Window and smoothness", "Finestra e fluidità", "Janela e fluidez", "Ventana y fluidez"));
         row(t.window_mode, t.window_mode_sub);
         const char* modes[] = {t.windowed, t.fullscreen};
         int mode = nv2a_full_screen() ? 1 : 0;  // the window's own state: Alt+Enter and F11 change it too
@@ -2550,7 +2710,9 @@ void Launcher::page_settings() {
             set_setting("fullscreen", static_cast<float>(mode));
             nv2a_set_full_screen(mode != 0);
         }
-        row(t.fps, t.fps_sub, true);
+        char fps_detail[128];
+        if (system_.hz > 0) std::snprintf(fps_detail, sizeof(fps_detail), t.fps_screen, system_.hz, system_.hz >= 119 ? 120 : 60);
+        row(t.fps, system_.hz > 0 ? fps_detail : t.fps_sub, true);
         const char* rates[] = {"30", "60", "120"};
         static const float kRates[] = {30, 60, 120};
         int rate = setting("frame_rate") >= 120 ? 2 : setting("frame_rate") >= 60 ? 1 : 0;
@@ -2561,6 +2723,7 @@ void Launcher::page_settings() {
     } else if (settings_tab_ == 1) {
         // Upscaling, as games have it: Off, or DLSS; with DLSS a second row for its profile, which sets the
         // drawn resolution instead of the internal resolution row.
+        section(in_language("Resolution", "Risoluzione", "Resolução", "Resolución"));
         const int ready = dlss_ready_.load();
         int upscaler = setting("upscaler") == 2 && ready == 1 ? 1 : 0;
         if (ready != -2) {
@@ -2582,18 +2745,26 @@ void Launcher::page_settings() {
             row(t.scale, t.scale_sub, true);
             char screen_lines[16];
             std::snprintf(screen_lines, sizeof(screen_lines), "%ldp", screen);
-            char labels[kResolutionCount][32];
+            // Every resolution: those above the screen's lines marked as supersampling (a sharper picture for a card
+            // that can afford it, or for a second, bigger screen than the one the launcher opened on).
+            const int chosen = resolution_index(setting("render_scale"));
+            const long lines_on_screen = system_.height > 0 ? system_.height : screen;
+            char labels[kResolutionCount][48];
             const char* names[kResolutionCount];
+            int shown[kResolutionCount], count = 0, current = 0;
             for (int i = 0; i < kResolutionCount; ++i) {
-                std::snprintf(labels[i], sizeof(labels[i]), "%s \xC2\xB7 %s", kResolutions[i].name,
-                              kResolutions[i].lines ? kResolutions[i].lines : screen_lines);
-                names[i] = labels[i];
+                const bool fits = kResolutions[i].scale <= 0 || kResolutions[i].scale * 480 <= lines_on_screen + 8;
+                const bool super = !fits;
+                std::snprintf(labels[count], sizeof(labels[count]), "%s \xC2\xB7 %s%s%s", kResolutions[i].name,
+                              kResolutions[i].lines ? kResolutions[i].lines : screen_lines, super ? " \xC2\xB7 " : "",
+                              super ? t.supersampling : "");
+                names[count] = labels[count];
+                if (i == chosen) current = count;
+                shown[count++] = i;
             }
-            int resolution = resolution_index(setting("render_scale"));
-            if (combo("##scale", names, kResolutionCount, &resolution)) {
-                set_setting("render_scale", kResolutions[resolution].scale);
-            }
+            if (combo("##scale", names, count, &current)) set_setting("render_scale", kResolutions[shown[current]].scale);
         }
+        section(in_language("Textures", "Texture", "Texturas", "Texturas"));
         row(t.anisotropy, nullptr);
         const char* levels[] = {"1x", "4x", "8x", "16x"};
         static const float kLevels[] = {1, 4, 8, 16};
@@ -2608,6 +2779,7 @@ void Launcher::page_settings() {
         row(t.sharp_textures, t.sharp_textures_sub, true);
         int sharp_scene = setting("sharp_textures") != 0 ? 1 : 0;
         if (segmented("##sharp_textures", toggle, 2, &sharp_scene)) set_setting("sharp_textures", static_cast<float>(sharp_scene));
+        section(in_language("Performance", "Prestazioni", "Desempenho", "Rendimiento"));
         row(t.gpu_vertices, t.gpu_vertices_sub);
         int gpu = setting("gpu_vertices") != 0 ? 1 : 0;
         if (segmented("##gpu", toggle, 2, &gpu)) set_setting("gpu_vertices", static_cast<float>(gpu));
@@ -2637,6 +2809,9 @@ void Launcher::page_settings() {
             {t.motion_blur, "motion_blur", 0, 1},   {t.light_streaks, "light_streaks", 0, 1},
             {t.occlusion, "ambient_occlusion", 0, 1}, {t.occlusion_radius, "ambient_occlusion_radius", 0.5f, 2},
         };
+        cursor_ += px(8);
+        const float alpha = page_alpha_;
+        page_alpha_ *= 1 - 0.6f * anim(ImGui::GetID("##effects_off"), !modern);  // the values count with the effects on
         const float gap = px(28), column = (panel_width_ - gap) / 2;
         for (size_t i = 0; i < std::size(sliders); ++i) {
             const Slider& s = sliders[i];
@@ -2650,8 +2825,10 @@ void Launcher::page_settings() {
                 set_setting(s.key, std::round(value * 100) / 100);
             }
         }
+        g_alpha = page_alpha_ = alpha;
         cursor_ += px(62);
     } else if (settings_tab_ == 3) {
+        section(in_language("Language and HUD", "Lingua e HUD", "Idioma e HUD", "Idioma y HUD"));
         row(t.game_language, t.game_language_sub, true);
         // 7: Português (Brasil), a translation over the game's English (translation.cpp).
         static const int kLanguages[] = {0, 1, 4, 3, 5, 6, 7};
@@ -2663,20 +2840,17 @@ void Launcher::page_settings() {
         }
         if (combo("##language", names, 7, &index)) set_setting("game_language", static_cast<float>(kLanguages[index]));
         row(t.hud, t.hud_sub, (setting("hud_style") == 2) != (setting_at_start("hud_style") == 2));
-        // Shown in this order; the setting: 0 the game's, 2 the game's with its pictures redrawn, 1 mc3port's.
-        const char* huds[] = {t.hud_game, t.hud_redrawn, "mc3port"};
-        static const int kHudStyles[] = {0, 2, 1};
-        int hud = setting("hud_style") == 1 ? 2 : setting("hud_style") == 2 ? 1 : 0;
-        if (segmented("##hud", huds, 3, &hud)) set_setting("hud_style", static_cast<float>(kHudStyles[hud]));
-        if (hud == 2) {
+        // The game's (0) and mc3port's (1); the HD one (2, its pictures redrawn) is set aside for now (settings.cpp).
+        const char* huds[] = {t.hud_game, "mc3port"};
+        int hud = setting("hud_style") == 1 ? 1 : 0;
+        if (segmented("##hud", huds, 2, &hud)) set_setting("hud_style", static_cast<float>(hud));
+        if (hud == 1) {
             row(t.speed_unit, nullptr);
             const char* units[] = {"mph", "km/h"};
             int unit = setting("hud_units") != 0 ? 1 : 0;
             if (segmented("##hud_units", units, 2, &unit)) set_setting("hud_units", static_cast<float>(unit));
         }
-        row(t.fps_counter, t.fps_counter_sub);
-        int counter = setting("fps_counter") != 0 ? 1 : 0;
-        if (segmented("##fps_counter", toggle, 2, &counter)) set_setting("fps_counter", static_cast<float>(counter));
+        section(in_language("Start and loading", "Avvio e caricamenti", "Início e carregamentos", "Inicio y cargas"));
         row(t.loading_screens, t.loading_screens_sub);
         const char* durations[] = {t.off, "4 s", "8 s", "12 s"};
         // Another value from the ini file shows as the nearest choice, and stays until one is picked.
@@ -2686,7 +2860,15 @@ void Launcher::page_settings() {
             row(t.skip_intro, t.skip_intro_sub);
             int skip = setting("skip_intro") != 0 ? 1 : 0;
             if (segmented("##skip_intro", toggle, 2, &skip)) set_setting("skip_intro", static_cast<float>(skip));
+            row(t.legal_screen, t.legal_screen_sub);
+            const char* legal_choices[] = {t.hud_game, "mc3port"};
+            int legal = setting("legal_screen") != 0 ? 1 : 0;
+            if (segmented("##legal_screen", legal_choices, 2, &legal)) set_setting("legal_screen", static_cast<float>(legal));
         }
+        section(in_language("While playing", "Durante il gioco", "Durante o jogo", "Durante el juego"));
+        row(t.fps_counter, t.fps_counter_sub);
+        int counter = setting("fps_counter") != 0 ? 1 : 0;
+        if (segmented("##fps_counter", toggle, 2, &counter)) set_setting("fps_counter", static_cast<float>(counter));
         row(t.background_pause, t.background_pause_sub);
         int pause = setting("pause_in_background") != 0 ? 1 : 0;
         if (segmented("##background_pause", toggle, 2, &pause)) set_setting("pause_in_background", static_cast<float>(pause));
@@ -2700,6 +2882,9 @@ void Launcher::page_settings() {
         row(t.volume, nullptr);
         float volume = setting("volume");
         if (slider("##volume", &volume, 0, 100, "%.0f")) set_setting("volume", std::round(volume));
+        row(t.reverb, t.reverb_sub);
+        int reverb = setting("reverb") != 0 ? 1 : 0;
+        if (segmented("##reverb", toggle, 2, &reverb)) set_setting("reverb", static_cast<float>(reverb));
         if (!in_game_) {  // no launcher music in the game
             row(t.music_volume, t.music_volume_sub);
             float music = setting("launcher_music");
@@ -2711,9 +2896,6 @@ void Launcher::page_settings() {
         if (small_button(t.restart_now, ImVec2(origin_.x, origin_.y + cursor_), "##restart")) restart_game();
         cursor_ += px(48);
     }
-    ImGui::PopStyleVar();
-    g_alpha = page_alpha_ = panel_alpha;
-    origin_.x = origin_x;
 }
 
 // The game's cheat codes, decoded from its check (0x001923B0 compares the typed text, encoded by 0x00192350, with
@@ -2739,6 +2921,43 @@ const CheatCode kCheatCodes[] = {
     {"rimbuk", "-$1 each time", "-1 $ ogni volta", "-US$ 1 a cada vez", "-1 $ cada vez"},
 };
 
+// The settings a PC like this one gets at the first start and from the Auto button, and a line saying which: the
+// screen's resolution (720p on an integrated chip), its shape when wider than 16:9, 120 fps on a screen of 120 Hz with
+// a card of its own. The rest stays as the player or the style set it.
+std::string Launcher::apply_auto() {
+    const SystemInfo& pc = system_;
+    if (pc.height <= 0) return {};
+    const bool wide = wider_than_16_9(pc), integrated = !pc.dedicated && pc.height > 720;
+    const int rate = pc.dedicated && pc.hz >= 119 ? 120 : 60;
+    set_setting("render_scale", integrated ? 1.5f : 0);
+    set_setting("widescreen", wide ? 2.0f : 1.0f);
+    set_setting("frame_rate", static_cast<float>(rate));
+    char chosen[128], line[192];
+    std::snprintf(chosen, sizeof(chosen), "%dp \xC2\xB7 %s \xC2\xB7 %d fps", integrated ? 720 : pc.height,
+                  wide ? wide_name(pc) : "16:9", rate);
+    log_line("launcher: automatic setup: %s", chosen);
+    std::snprintf(line, sizeof(line), T().auto_done, chosen);
+    return line;
+}
+
+// A row as in Settings: heading and detail on the left, the button (if any) flush right, the whole row lit when
+// selected.
+bool Launcher::button_row(const char* heading, const char* detail, const char* label, const char* id) {
+    row(heading, detail, false, 170);
+    const float top = origin_.y + cursor_;
+    bool pressed = false;
+    if (label) {
+        const float x = origin_.x + panel_width_ - measure(body_bold_, px(18), label).x - px(28);
+        pressed = small_button(label, ImVec2(x, top + px(6)), id);
+    }
+    focus_frame(ImVec2(origin_.x - px(24), top), ImVec2(origin_.x + panel_width_ + px(14), top + px(52) + row_extra_), true);
+    cursor_ += px(58) + row_extra_;
+    row_extra_ = 0;
+    list_->AddLine(ImVec2(origin_.x, origin_.y + cursor_ - px(6)), ImVec2(origin_.x + panel_width_, origin_.y + cursor_ - px(6)),
+                   fade(IM_COL32(255, 255, 255, 16)));
+    return pressed;
+}
+
 void Launcher::page_cheats() {
     const Texts& t = T();
     title(t.cheats);
@@ -2762,20 +2981,6 @@ void Launcher::page_cheats() {
         cursor_ += px(12);
         return;
     }
-    // mc3port's own cheats, a row each as in Settings: heading and detail on the left, the button flush right, the whole
-    // row lit when selected.
-    const auto button_row = [&](const char* heading, const char* detail, const char* label, const char* id) {
-        row(heading, detail, false, 170);
-        const float top = origin_.y + cursor_;
-        const float x = origin_.x + panel_width_ - measure(body_bold_, px(18), label).x - px(28);
-        const bool pressed = small_button(label, ImVec2(x, top + px(6)), id);
-        focus_frame(ImVec2(origin_.x - px(24), top), ImVec2(origin_.x + panel_width_ + px(14), top + px(52) + row_extra_));
-        cursor_ += px(58) + row_extra_;
-        row_extra_ = 0;
-        list_->AddLine(ImVec2(origin_.x, origin_.y + cursor_ - px(6)), ImVec2(origin_.x + panel_width_, origin_.y + cursor_ - px(6)),
-                       fade(IM_COL32(255, 255, 255, 16)));
-        return pressed;
-    };
     // Money: with a career loaded, in the in-game menu (the game is paused, nothing else writes it meanwhile).
     if (int32_t* money = in_game_ ? career_money() : nullptr) {
         char heading[48];
@@ -2785,6 +2990,8 @@ void Launcher::page_cheats() {
             *money = std::min(*money + 10000, 999999);
             achievements_casual("cheats");
         }
+    } else {
+        button_row(t.cheat_money, t.cheats_in_game, nullptr, nullptr);  // outside the game: what there is, and where
     }
 }
 
@@ -2828,13 +3035,16 @@ void Launcher::page_controls() {
         const std::string menu_keys = pad_text("F1 \xC2\xB7 Back+Start"), pad_keys = pad_text(t.pad_keys);
         const char* system[][2] = {{menu_keys.c_str(), t.menu_key}, {alt_enter, t.full_screen_key}, {"F10", t.effects_key},
                                    {navigation, t.launcher_keys}, {pad_keys.c_str(), t.pad_menu_keys}};
-        const float line = px(44);
+        float widest = 0;
+        for (const auto& [keys, action] : system) widest = std::max(widest, measure(body_bold_, px(18), keys).x);
+        const float action_x = origin_.x + widest + px(34), wrap = origin_.x + panel_width_ - action_x;
         for (const auto& [keys, action] : system) {
+            const float action_h = measure(body_, px(19), action, wrap).y, line = std::max(px(44), action_h + px(16));
             const ImVec2 size = measure(body_bold_, px(18), keys);
             const ImVec2 a(origin_.x, origin_.y + cursor_ + px(3));
             list_->AddRectFilled(a, ImVec2(a.x + size.x + px(18), a.y + line - px(8)), fade(IM_COL32(255, 255, 255, 14)));
             text(body_bold_, px(18), ImVec2(a.x + px(9), a.y + (line - px(8) - size.y) / 2), kInk, keys);
-            text(body_, px(19), ImVec2(a.x + size.x + px(32), a.y + (line - px(8) - measure(body_, px(19), action).y) / 2), kInk, action);
+            text(body_, px(19), ImVec2(action_x, a.y + (line - px(8) - action_h) / 2), kInk, action, wrap);
             cursor_ += line;
         }
         cursor_ += px(14);
@@ -2849,13 +3059,13 @@ void Launcher::page_controls() {
         const float x = origin_.x + (i % 2 ? column : 0.0f), y = origin_.y + cursor_ + row_height * static_cast<float>(i / 2);
         const float cell = panel_width_ / 2 - px(10);
         const float icon_h = px(22), icon_w = pad_icon(list_, binding.button, ImVec2(0, 0), icon_h, false);
-        pad_icon(list_, binding.button, ImVec2(x + (px(70) - icon_w) / 2, y + (row_height - icon_h) / 2), icon_h);
+        pad_icon(list_, binding.button, ImVec2(x + (px(44) - icon_w) / 2, y + (row_height - icon_h) / 2), icon_h);
         const bool waiting = rebinding_ == i;
         const std::string key = waiting ? t.press_key : key_name(bound_key(static_cast<PadInput>(i)));
         const ImVec2 key_size = measure(body_bold_, px(16), key.c_str());
         const ImVec2 box_a(x + cell - std::max(px(60), key_size.x + px(18)), y + px(3)), box_b(x + cell, y + row_height - px(3));
-        list_->PushClipRect(ImVec2(x + px(80), y), ImVec2(box_a.x - px(6), y + row_height), true);  // never under the key box
-        text(body_, px(17), ImVec2(x + px(80), y + (row_height - measure(body_, px(17), "A").y) / 2), kInk, in_language(binding.english, binding.italian, binding.portuguese, binding.spanish));
+        list_->PushClipRect(ImVec2(x + px(54), y), ImVec2(box_a.x - px(6), y + row_height), true);  // never under the key box
+        text(body_, px(17), ImVec2(x + px(54), y + (row_height - measure(body_, px(17), "A").y) / 2), kInk, in_language(binding.english, binding.italian, binding.portuguese, binding.spanish));
         list_->PopClipRect();
         ImGui::SetCursorScreenPos(box_a);
         ImGui::PushID(i);
@@ -2874,35 +3084,46 @@ void Launcher::page_controls() {
         text(body_bold_, px(16), ImVec2(box_b.x - key_size.x - px(9), y + (row_height - key_size.y) / 2), kInk, key.c_str());
     }
     cursor_ += row_height * static_cast<float>((kPadInputs + 1) / 2) + px(12);
-    if (small_button(t.reset_keys, ImVec2(origin_.x, origin_.y + cursor_), "##reset_keys")) reset_key_bindings();
+    if (small_button(t.reset_keys, ImVec2(origin_.x, origin_.y + cursor_), "##reset_keys")) ask(Confirm::kKeys);
     cursor_ += px(52);
 }
 
 // The update notice: on the first page only when there is a newer version, on About always. An installed copy
-// (the setup's uninstaller next to mc3.exe) opens the new installer's link, which the browser downloads; a portable
-// one opens the release page. mc3port downloads and starts nothing by itself.
+// (the setup's uninstaller next to mc3.exe) downloads and checks the new installer, which the player then starts; where
+// that cannot be done or fails, the browser downloads it. A portable copy opens the release page.
 void Launcher::update_row(bool always) {
     const Texts& t = T();
-    int state;
+    int state, download;
     std::string version, url, setup_url;
     {
         std::lock_guard<std::mutex> lock(updates_.mutex);
         state = updates_.state;
+        download = updates_.download;
         version = updates_.version;
         url = updates_.url;
         setup_url = updates_.setup_url;
     }
     if (setting("check_updates") == 0 || state == 3 || (!always && state != 2)) return;
-    const bool by_setup = installed_copy() && !setup_url.empty();
+    if (state != 2) {
+        status(true, state == 0 ? t.checking : t.up_to_date, "", nullptr, nullptr);
+        return;
+    }
     char found[96];
     std::snprintf(found, sizeof(found), t.update_found, version.c_str());
-    if (state == 2) {
-        if (status(false, found, by_setup ? t.update_install_sub : t.update_sub, by_setup ? t.update_now : t.open,
-                   "##update")) {
+    const bool by_setup = installed_copy() && !setup_url.empty();
+    const bool here = self_update() && download != 3;
+    if (download == 1) {
+        status(false, t.downloading, found, nullptr, nullptr, true);
+    } else if (download == 2) {
+        if (status(true, t.update_ready, found, t.update_install_small, "##update")) install_requested_ = true;
+    } else if (status(false, download == 3 ? t.update_failed : found,
+                      here ? t.update_install_sub : by_setup ? t.update_browser_sub : t.update_sub,
+                      by_setup ? t.update_now : t.open, "##update", download != 3)) {
+        if (here) {
+            start_update_download();
+        } else {
             ShellExecuteA(nullptr, "open", (by_setup ? setup_url : url).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
         }
-    } else {
-        status(true, state == 0 ? t.checking : t.up_to_date, "", nullptr, nullptr);
     }
 }
 
@@ -2919,14 +3140,62 @@ bool Launcher::installed_copy() {
     return update_test() || (!portable_mode() && std::filesystem::exists(program_directory() / "unins000.exe", ignored));
 }
 
-// The new version's notice, over the first page once per start: what is new, then Update (an installed copy: the
-// browser downloads the new installer) or the release page (a portable copy), or Later.
+// Whether the launcher itself can download and start the update: an installed copy of a signed program, a release with
+// its installer and SHA256SUMS. Never from the game's menu: the setup would replace what is running.
+bool Launcher::self_update() {
+    if (in_game_ || !installed_copy()) return false;
+    std::lock_guard<std::mutex> lock(updates_.mutex);
+    return updates_.can_install && !updates_.setup_url.empty() && !updates_.sums_url.empty();
+}
+
+void Launcher::start_update_download() {
+    {
+        std::lock_guard<std::mutex> lock(updates_.mutex);
+        if (updates_.download == 1) return;
+        updates_.download = 1;
+        updates_.received = updates_.size = 0;
+    }
+    if (download_thread_.joinable()) download_thread_.join();  // an earlier one, finished
+    updates_.cancel = false;
+    download_thread_ = std::thread(download_update, &updates_);
+}
+
+// The player pressed Install: the installer, which waited in %TEMP%, is checked again and started, and the launcher
+// closes so that it can replace the program's files. Should Windows refuse to start it, Explorer shows it instead.
+// Called between frames: ShellExecute sends messages to our window, whose thread waits for the UI lock a frame holds.
+void Launcher::install_update() {
+    std::filesystem::path setup;
+    {
+        std::lock_guard<std::mutex> lock(updates_.mutex);
+        setup = updates_.setup_file;
+    }
+    if (!same_publisher(setup, program_file())) {
+        log_line("launcher: update: the saved installer no longer passes the check");
+        std::lock_guard<std::mutex> lock(updates_.mutex);
+        updates_.download = 3;
+        return;
+    }
+    const HINSTANCE started = ShellExecuteW(window_, L"open", setup.c_str(), nullptr, setup.parent_path().c_str(), SW_SHOWNORMAL);
+    if (reinterpret_cast<INT_PTR>(started) <= 32) {
+        const std::wstring argument = L"/select,\"" + setup.wstring() + L"\"";
+        ShellExecuteW(nullptr, L"open", L"explorer.exe", argument.c_str(), nullptr, SW_SHOWNORMAL);
+    }
+    log_line("launcher: update: %s the installer, closing", reinterpret_cast<INT_PTR>(started) > 32 ? "started" : "showing");
+    done_ = true;
+}
+
+// The new version's notice, over the first page once per start: what is new, then Update (the download with its
+// progress, then Install; or the browser's download) or the release page (a portable copy), or Later.
 void Launcher::page_update() {
     const Texts& t = T();
+    int download;
+    uint64_t received, size;
     std::string version, url, setup_url;
     std::vector<std::string> points;
     {
         std::lock_guard<std::mutex> lock(updates_.mutex);
+        download = updates_.download;
+        received = updates_.received, size = updates_.size;
         version = updates_.version, url = updates_.url, setup_url = updates_.setup_url;
         points = updates_.points;
     }
@@ -2942,13 +3211,31 @@ void Launcher::page_update() {
         cursor_ += point_size.y + px(10);
     }
     cursor_ += px(8);
-    const bool installed = installed_copy();
-    if (installed && !setup_url.empty()) {
-        if (big_button(t.update_big, "##update_big", true)) ShellExecuteA(nullptr, "open", setup_url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    if (download == 1) {
+        std::snprintf(line, sizeof(line), t.update_progress, received / 1048576.0, size / 1048576.0);
+        status(false, t.downloading, size ? line : "", nullptr, nullptr, true);
+        if (size) {  // the bar under the row
+            const float y = origin_.y + cursor_ - px(14), fraction = std::min(1.0f, static_cast<float>(received) / size);
+            list_->AddRectFilled(ImVec2(origin_.x, y), ImVec2(origin_.x + panel_width_, y + px(4)), fade(IM_COL32(255, 255, 255, 30)));
+            list_->AddRectFilled(ImVec2(origin_.x, y), ImVec2(origin_.x + panel_width_ * fraction, y + px(4)), fade(kRed));
+        }
+        return;  // no Later while it downloads: the download goes on in any case
+    }
+    if (download == 2) {
+        if (big_button(t.update_install, "##update_install", true)) install_requested_ = true;
         lead(t.update_install_note);
     } else {
-        if (big_button(t.update_page, "##update_page", true)) ShellExecuteA(nullptr, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-        if (!installed) lead(t.update_portable_note);
+        if (download == 3) status(false, t.update_failed, "", nullptr, nullptr);
+        const bool installed = installed_copy();
+        if (download != 3 && self_update()) {
+            if (big_button(t.update_big, "##update_big", true)) start_update_download();
+        } else if (installed && !setup_url.empty()) {
+            if (big_button(t.update_big, "##update_big", true)) ShellExecuteA(nullptr, "open", setup_url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+            lead(t.update_browser_note);
+        } else {
+            if (big_button(t.update_page, "##update_page", true)) ShellExecuteA(nullptr, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+            if (!installed) lead(t.update_portable_note);
+        }
     }
     if (small_button(t.update_later, ImVec2(origin_.x, origin_.y + cursor_), "##update_later")) {
         update_prompt_ = false;
@@ -3002,8 +3289,18 @@ void report_problem() {
             line[std::strcspn(line, "\r\n")] = 0;
             const char* text = without_stamp(line);
             if (std::strncmp(text, "host: ", 6) != 0 || std::strstr(text, "(software)")) continue;
+            std::string host = text + 6;
+            // Windows' version texts reach the log in the ANSI code page ("Microsoft® Windows®"), and GitHub answers an
+            // address that is not UTF-8 with HTTP 400 (mc3port discussion 44): such a line is made UTF-8 here.
+            if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, host.c_str(), -1, nullptr, 0)) {
+                wchar_t wide[512] = {};
+                char converted[1536] = {};
+                MultiByteToWideChar(CP_ACP, 0, host.c_str(), -1, wide, 512);
+                WideCharToMultiByte(CP_UTF8, 0, wide, -1, converted, sizeof(converted), nullptr, nullptr);
+                host = converted;
+            }
             if (!system.empty()) system += "; ";
-            system += text + 6;
+            system += host;
         }
         std::fclose(file);
     }
@@ -3097,6 +3394,7 @@ void Launcher::page_wizard() {
         lead(t.style_lead);
         style_cards();
         if (big_button(t.next, "##next", false)) {
+            if (settings_file_new() && style() != kStyleOriginal) apply_auto();  // the style's own fps and shape fitted
             wizard_ = false;  // the menu next, with every page, not straight into the game
             page_ = Page::kPlay;
             focus_panel_ = true;
@@ -3155,6 +3453,7 @@ void Launcher::frame(float now, float dt) {
                      ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoScrollWithMouse);
     list_ = ImGui::GetWindowDrawList();
     const float since = now - start_time_;
+    g_confirming = confirming();
 
     header(since);
 
@@ -3170,7 +3469,11 @@ void Launcher::frame(float now, float dt) {
     bottom_bar(since);
     g_alpha = 1;
     ImGui::End();
-    after_frame(now, since);
+    if (confirming()) {
+        confirm_dialog();
+    } else {
+        after_frame(now, since);
+    }
 }
 
 // The logo (from the disc) or the name, and the port's tag under it.
@@ -3187,7 +3490,7 @@ void Launcher::header(float since) {
     std::string tag;
     for (const char* c = "MC3PORT \xC2\xB7 PC"; *c; ++c) tag += *c;
     g_alpha = ease_out((since - 0.2f) / 0.8f);
-    float tag_x = px(92);
+    float tag_x = px(108);  // in line with the menu's names
     for (size_t i = 0; i < tag.size(); ++i) {  // letter-spaced
         const size_t length = (static_cast<unsigned char>(tag[i]) >= 0xC0) ? 2 : 1;
         const std::string letter = tag.substr(i, length);
@@ -3222,13 +3525,14 @@ void Launcher::panel(float now, float since) {
     item_count_ = 0;
     item_shift_ = 0;
     list_->ChannelsSplit(2);
-    row_marked_ = false;
+    row_marked_ = row_hovered_ = false;
     // A page with a big button: that one is selected first, not the small ones above it.
     status_keeps_focus_ = wizard_ ? !move_prompt_ && wizard_step_ == 0 : page_ == Page::kPlay;
     list_->ChannelsSetCurrent(1);
     // Rows scrolled out of the column are neither drawn nor hovered.
     ImGui::PushClipRect(ImVec2(panel_x, view_top_), ImVec2(panel_x + column_width, view_bottom_), true);
     ImGui::PushStyleVar(ImGuiStyleVar_Alpha, g_alpha);
+    const float panel_alpha = page_alpha_;  // a tab changed fades its content only
     if (!update_prompt_shown_ && !wizard_ && !in_game_ && update_available()) {
         update_prompt_ = update_prompt_shown_ = true;
         update_prompt_page_ = page_;
@@ -3247,22 +3551,20 @@ void Launcher::panel(float now, float since) {
             case Page::kControls: page_controls(); break;
             case Page::kCheats: page_cheats(); break;
             case Page::kAbout: page_about(); break;
-            case Page::kLauncher: page_launcher(); break;
             case Page::kMusic: page_music(); break;
-            case Page::kQuit:
-                if (in_game_) page_exit();
-                break;
+            case Page::kLauncher:
+            case Page::kQuit: break;  // no page: confirm_dialog
         }
     }
     ImGui::PopStyleVar();
     origin_.y -= item_shift_;
     item_shift_ = 0;
-    g_alpha = page_alpha_;
+    g_alpha = page_alpha_ = panel_alpha;
 
     // Scrolling: the wheel over the column, and a newly selected row brought into sight.
     const float overflow = std::max(0.0f, top + cursor_ + px(24) - view_bottom_);
     const ImVec2 mouse = ImGui::GetIO().MousePos;
-    if (mouse.x >= panel_x && mouse.y < view_bottom_ && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId)) {
+    if (!g_confirming && mouse.x >= panel_x && mouse.y < view_bottom_ && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId)) {
         scroll_target_ -= ImGui::GetIO().MouseWheel * px(90);
     }
     const ImGuiID nav_id = ImGui::GetCurrentContext()->NavId;
@@ -3296,12 +3598,18 @@ void Launcher::panel(float now, float since) {
     list_->AddRectFilled(pa, pb, fade(IM_COL32(12, 12, 14, 214)));
     list_->AddLine(pa, ImVec2(pa.x, pb.y), fade(IM_COL32(255, 255, 255, 20)), px(1));
     list_->AddRectFilled(pa, ImVec2(pb.x, pa.y + px(3)), fade(kRed));
+    list_->PushClipRect(ImVec2(panel_x, view_top_), ImVec2(pb.x, view_bottom_), true);
     if (row_marked_) {
-        list_->PushClipRect(ImVec2(panel_x, view_top_), ImVec2(pb.x, view_bottom_), true);
-        list_->AddRectFilled(row_a_, row_b_, fade(IM_COL32(255, 255, 255, 28)));
-        skewed_rect(list_, row_a_, ImVec2(row_a_.x + px(7), row_b_.y), fade(IM_COL32_WHITE), fade(IM_COL32_WHITE));
-        list_->PopClipRect();
+        const ImVec4 to(row_a_.x - panel_x, row_a_.y - origin_.y, row_b_.x - panel_x, row_b_.y - origin_.y);
+        mark_ = mark_shown_ ? ImLerp(mark_, to, std::min(1.0f, ImGui::GetIO().DeltaTime * 22)) : to;
+        const ImVec2 a(panel_x + mark_.x, origin_.y + mark_.y), b(panel_x + mark_.z, origin_.y + mark_.w);
+        list_->AddRectFilled(a, b, fade(IM_COL32(255, 255, 255, 28)));
+        skewed_rect(list_, a, ImVec2(a.x + px(7), b.y), fade(IM_COL32_WHITE), fade(IM_COL32_WHITE));
+    } else if (row_hovered_) {
+        list_->AddRectFilled(hover_a_, hover_b_, fade(IM_COL32(255, 255, 255, 12)));
     }
+    mark_shown_ = row_marked_;
+    list_->PopClipRect();
     list_->ChannelsMerge();
 }
 
@@ -3340,6 +3648,8 @@ void Launcher::after_frame(float now, float since) {
             page_ = Page::kPlay;
             menu_cursor_ = 0;
             page_since_ = now;
+        } else {
+            ask(Confirm::kQuit);
         }
     }
     leave_page_on_left();
@@ -3366,10 +3676,10 @@ void Launcher::leave_page_on_left() {
 }
 
 // The menu on the left: one item per page, the current one on a leaning red bar. Moving the mouse over an item opens
-// its page; Quit (launcher) and Resume (game) act when pressed. Keyboard and controller: up and down move through the
+// its page; Quit and Launcher (asking first) and Resume (game) act when pressed. Keyboard and controller: up and down move through the
 // items (and their pages), right enters the page, Enter or A acts or enters.
 void Launcher::side_menu(float now, float since, const char* const* labels, const Page* targets, int count) {
-    const auto action_only = [&](int i) { return targets[i] == Page::kQuit && !in_game_; };
+    const auto action_only = [&](int i) { return targets[i] == Page::kQuit || targets[i] == Page::kLauncher; };
     const auto select = [&](int i) {
         menu_cursor_ = i;
         if (!action_only(i) && page_ != targets[i]) {
@@ -3380,8 +3690,9 @@ void Launcher::side_menu(float now, float since, const char* const* labels, cons
     const auto act = [&](int i) {
         if (in_game_ && targets[i] == Page::kPlay) {
             resume();
-        } else if (!in_game_ && targets[i] == Page::kQuit) {
-            done_ = true;
+        } else if (action_only(i)) {
+            ask(targets[i] == Page::kQuit ? Confirm::kQuit : Confirm::kLauncher);
+            back_to_menu();
         } else if (!in_game_ && targets[i] == Page::kPlay && disc_) {
             play_ = done_ = true;
         } else {
@@ -3407,8 +3718,8 @@ void Launcher::side_menu(float now, float since, const char* const* labels, cons
             entered_page_frame_ = ImGui::GetFrameCount();
         }
     }
-    // LB and RB (L1 and R1), Q and E: the previous and next page, from anywhere; on Settings and Controls they change their tab.
-    if (rebinding_ < 0 && page_ != Page::kSettings && page_ != Page::kControls && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId)) {
+    // LB and RB (L1 and R1), Q and E: from Play to the previous and next page; the other pages have tabs, and there they change those.
+    if (rebinding_ < 0 && page_ == Page::kPlay && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId)) {
         const bool previous = key_pressed({ImGuiKey_GamepadL1, ImGuiKey_Q, ImGuiKey_PageUp});
         const bool next = key_pressed({ImGuiKey_GamepadR1, ImGuiKey_E, ImGuiKey_PageDown});
         if (previous || next) {
@@ -3423,7 +3734,14 @@ void Launcher::side_menu(float now, float since, const char* const* labels, cons
     for (int i = 0; i < count; ++i) {
         g_alpha = ease_out((since - 0.25f - 0.07f * static_cast<float>(i)) / 0.7f);
         const float enter = (1 - g_alpha) * -px(60);
-        const ImVec2 a(px(86) + enter, px(240) + px(64) * static_cast<float>(i));
+        // Three groups: play, the pages, leaving (with About in the launcher); a thin line between them.
+        const bool group = i == 1 || i == count - 2;
+        const ImVec2 a(px(86) + enter, px(240) + px(64) * static_cast<float>(i) + px(24) * static_cast<float>((i >= 1) + (i >= count - 2)));
+        if (group) {
+            const float y = a.y - px(17);
+            const ImU32 line = fade(IM_COL32(255, 255, 255, 60)), clear = fade(IM_COL32(255, 255, 255, 0));
+            list_->AddRectFilledMultiColor(ImVec2(a.x + px(22), y), ImVec2(a.x + px(260), y + std::max(1.0f, px(1.5f))), line, clear, clear, line);
+        }
         ImGui::SetCursorScreenPos(a);
         ImGui::PushID(i);
         const bool pressed = ImGui::InvisibleButton("##menu", ImVec2(px(360), px(54)));  // the keys are handled above
@@ -3445,7 +3763,7 @@ void Launcher::side_menu(float now, float since, const char* const* labels, cons
             select(i);
             act(i);
         }
-        // The current page's item, or Quit while the cursor is on it.
+        // The current page's item, or Quit or Launcher while the cursor is on it.
         const bool current = action_only(menu_cursor_) ? menu_cursor_ == i : targets[i] == page_;
         const float on = anim(ImGui::GetID(labels[i]), current);
         const float shift = px(16) * on;
@@ -3497,7 +3815,7 @@ void Launcher::bottom_bar(float since) {
     if (!in_game_) {  // first in the bar: the launcher's music on and off; the game's own volume stays in the settings
         const bool muted = setting("launcher_mute") != 0;
         const ImVec2 at(x - px(10), bar_y + px(12)), end(at.x + px(40), bar_y + px(44));
-        const bool hover = ImGui::IsMouseHoveringRect(at, end);
+        const bool hover = !g_confirming && ImGui::IsMouseHoveringRect(at, end);
         if (hover) {
             ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
             list_->AddRectFilled(at, end, fade(IM_COL32(255, 255, 255, 28)), px(16));
@@ -3534,7 +3852,7 @@ void Launcher::bottom_bar(float since) {
     // Pills with a soft shadow that rise a little under the mouse: glass (`fill` 0) or solid in `fill`.
     const auto button = [&](float width, ImU32 fill) {
         BarButton b{ImVec2(button_x, button_y), false, false};
-        b.hover = ImGui::IsMouseHoveringRect(b.at, ImVec2(button_x + width, button_y + px(36)));
+        b.hover = !g_confirming && ImGui::IsMouseHoveringRect(b.at, ImVec2(button_x + width, button_y + px(36)));
         if (b.hover) {
             ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
             b.at.y -= px(2);
@@ -3647,7 +3965,7 @@ void Launcher::bottom_bar(float since) {
     } else if (!wizard_ && disc_ && pad) {  // on the keyboard Enter is already there, to select
         hint("Start", kChrome, t.play_hint);
     }
-    if (!wizard_) hint(pad ? "LB RB" : "Q E", kChrome, page_ == Page::kSettings || page_ == Page::kControls ? t.tabs_hint : t.pages_hint);
+    if (!wizard_) hint(pad ? "LB RB" : "Q E", kChrome, page_ == Page::kPlay ? t.pages_hint : t.tabs_hint);
     hint(pad ? "B" : "Esc", IM_COL32(255, 90, 90, 255), t.back);
     hint(pad ? "A" : in_language("Enter", "Invio", "Enter", "Intro"), kGreen, t.select);
     hint(pad ? t.dpad : "\xE2\x86\x91\xE2\x86\x93\xE2\x86\x90\xE2\x86\x92", kChrome,
@@ -3769,7 +4087,12 @@ bool Launcher::nav_selected() const {
     return ImGui::IsItemFocused() && (!menu_has_focus_ || wizard_) && ImGui::GetCurrentContext()->NavCursorVisible;
 }
 
-void Launcher::focus_frame(ImVec2 a, ImVec2 b) {
+void Launcher::focus_frame(ImVec2 a, ImVec2 b, bool hover) {
+    if (hover && !g_confirming && ImGui::IsMouseHoveringRect(a, b) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId)) {
+        row_hovered_ = true;
+        hover_a_ = a;
+        hover_b_ = b;
+    }
     if (!nav_selected()) return;
     row_marked_ = true;
     row_a_ = a;
@@ -3992,16 +4315,6 @@ void Launcher::page_paused() {
     }
     ImGui::SetCursorScreenPos(ImVec2(origin_.x, origin_.y + cursor_));
     if (big_button(t.back_to_game, "##resume", false)) resume();
-}
-
-void Launcher::page_exit() {
-    const Texts& t = T();
-    title(t.exit_game);
-    lead(t.exit_lead);
-    if (big_button(t.exit_now, "##exit", false)) {
-        log_line("game menu: exit");
-        end_process(0);
-    }
 }
 
 // --- your music: playlists made in the launcher (soundtracks.cpp writes them as the Xbox dashboard did) ---
@@ -4266,6 +4579,11 @@ void Launcher::page_music() {
     const Texts& t = T();
     title(t.menu_music);
     const char* music_tabs[] = {t.custom_radio, t.ps2_loading_music};
+    if (!ImGui::GetIO().WantTextInput && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId) &&
+        key_pressed({ImGuiKey_GamepadL1, ImGuiKey_GamepadR1, ImGuiKey_Q, ImGuiKey_E, ImGuiKey_PageUp, ImGuiKey_PageDown})) {
+        music_section_ = 1 - music_section_;
+        if (!menu_has_focus_) focus_panel_ = true;
+    }
     ImGui::PushID("music_main_tabs");
     tabs(music_tabs, 2, &music_section_);
     ImGui::PopID();
@@ -4480,12 +4798,91 @@ void Launcher::page_loading_music() {
     if (!loading_import_message_.empty()) lead(loading_import_message_.c_str());
 }
 
-// In the game menu: the launcher again, as at the start (back_to_launcher).
-void Launcher::page_launcher() {
+// The question over everything before quitting, going back to the launcher or resetting the keys, Cancel selected first.
+// Left and right choose, A or Enter presses, B or Esc cancels.
+void Launcher::confirm_dialog() {
     const Texts& t = T();
-    title(t.back_to_launcher);
-    lead(t.back_to_launcher_sub);
-    if (big_button(t.back_to_launcher_button, "##back_to_launcher", false)) back_to_launcher();
+    const char *heading = nullptr, *detail = nullptr, *yes = nullptr;
+    if (confirm_ == Confirm::kLauncher) {
+        heading = t.back_to_launcher, detail = t.back_to_launcher_sub, yes = t.back_to_launcher_button;
+    } else if (confirm_ == Confirm::kKeys) {
+        heading = in_language("RESET THE KEYS?", "RIPRISTINARE I TASTI?", "RESTAURAR AS TECLAS?", "¿RESTABLECER LAS TECLAS?");
+        detail = in_language("The keyboard goes back to the default keys; the ones you chose are lost.",
+                             "La tastiera torna ai tasti predefiniti; quelli che hai scelto andranno persi.",
+                             "O teclado volta às teclas padrão; as que você escolheu serão perdidas.",
+                             "El teclado vuelve a las teclas predeterminadas; se perderán las que elegiste.");
+        yes = in_language("RESET", "RIPRISTINA", "RESTAURAR", "RESTABLECER");
+    } else {
+        heading = in_game_ ? t.exit_game : in_language("QUIT MC3PORT?", "USCIRE DA MC3PORT?", "SAIR DO MC3PORT?", "¿SALIR DE MC3PORT?");
+        detail = in_game_ ? t.exit_lead : nullptr;
+        yes = t.quit;
+    }
+    const char* labels[] = {in_language("CANCEL", "ANNULLA", "CANCELAR", "CANCELAR"), yes};
+    const ImVec2 screen(static_cast<float>(width_), static_cast<float>(height_));
+    ImGui::SetNextWindowPos(ImVec2(0, 0));
+    ImGui::SetNextWindowSize(screen);  // the whole screen: the mouse reaches nothing under it
+    ImGui::Begin("##confirm", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoMove |
+                                           ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollWithMouse |
+                                           ImGuiWindowFlags_NoFocusOnAppearing);  // the page keeps its selection
+    list_ = ImGui::GetWindowDrawList();
+    g_alpha = ease_out((static_cast<float>(ImGui::GetTime()) - confirm_since_) / 0.2f);
+    list_->AddRectFilled(ImVec2(0, 0), screen, fade(IM_COL32(4, 4, 6, 190)));
+
+    const float pad = px(40), width = px(640), inner = width - 2 * pad, button_h = px(54);
+    const float detail_h = detail ? measure(body_, px(21), detail, inner).y + px(14) : 0;
+    const float height = pad + px(52) + detail_h + px(22) + button_h + pad;
+    const ImVec2 a((screen.x - width) / 2, (screen.y - height) / 2 + px(14) * (1 - g_alpha)), b(a.x + width, a.y + height);
+    list_->AddRectFilled(a, b, fade(IM_COL32(18, 18, 21, 252)));
+    list_->AddRect(a, b, fade(IM_COL32(255, 255, 255, 28)), 0, 0, px(1));
+    list_->AddRectFilled(a, ImVec2(b.x, a.y + px(3)), fade(kRed));
+    text(black_, px(40), ImVec2(a.x + pad, a.y + pad - px(6)), kInk, heading);
+    if (detail) text(body_, px(21), ImVec2(a.x + pad, a.y + pad + px(52)), kDim, detail, inner);
+
+    int pressed = -1;
+    float x = a.x + pad;
+    const float y = b.y - pad - button_h;
+    for (int i = 0; i < 2; ++i) {
+        const ImVec2 size = measure(black_, px(26), labels[i]), c(x, y), d(x + size.x + px(60), y + button_h);
+        ImGui::SetCursorScreenPos(c);
+        ImGui::PushID(i);
+        if (ImGui::InvisibleButton("##answer", ImVec2(d.x - c.x, d.y - c.y))) pressed = i;
+        const ImVec2 mouse = ImGui::GetIO().MouseDelta;
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+            if (mouse.x != 0 || mouse.y != 0) confirm_yes_ = i == 1;
+        }
+        const float on = anim(ImGui::GetID("##on"), confirm_yes_ == (i == 1), 16);
+        ImGui::PopID();
+        skewed_rect(list_, c, d, mix(IM_COL32(255, 255, 255, 24), kRed, on), mix(IM_COL32(255, 255, 255, 24), kRedDark, on));
+        if (on > 0.01f) list_->AddRectFilled(ImVec2(c.x, d.y + px(3)), ImVec2(d.x, d.y + px(6)), fade(IM_COL32_WHITE, on));
+        text(black_, px(26), ImVec2(c.x + px(30) + button_h * 0.1f, c.y + (button_h - size.y) / 2), mix(kDim, IM_COL32_WHITE, on), labels[i]);
+        x = d.x + px(22);
+    }
+    if (ImGui::GetFrameCount() != confirm_frame_) {  // not the key that opened it; no repeats, a held A would answer too
+        const auto key = [](std::initializer_list<ImGuiKey> keys) {
+            return std::any_of(keys.begin(), keys.end(), [](ImGuiKey k) { return ImGui::IsKeyPressed(k, false); });
+        };
+        if (key({ImGuiKey_LeftArrow, ImGuiKey_GamepadDpadLeft})) confirm_yes_ = false;
+        if (key({ImGuiKey_RightArrow, ImGuiKey_GamepadDpadRight})) confirm_yes_ = true;
+        if (key({ImGuiKey_Enter, ImGuiKey_KeypadEnter, ImGuiKey_GamepadFaceDown})) pressed = confirm_yes_ ? 1 : 0;
+        if (key({ImGuiKey_Escape, ImGuiKey_GamepadFaceRight})) pressed = 0;
+    }
+    g_alpha = 1;
+    ImGui::End();
+    if (pressed < 0) return;
+    const Confirm what = confirm_;
+    confirm_ = Confirm::kNone;
+    if (pressed == 0) return;
+    if (what == Confirm::kLauncher) {
+        back_to_launcher();
+    } else if (what == Confirm::kKeys) {
+        reset_key_bindings();
+    } else if (in_game_) {
+        log_line("game menu: exit");
+        end_process(0);
+    } else {
+        done_ = true;
+    }
 }
 
 void Launcher::frame_in_game(float now) {
@@ -4506,6 +4903,7 @@ void Launcher::frame_in_game(float now) {
                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoMove |
                      ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoScrollWithMouse);
     list_ = ImGui::GetWindowDrawList();
+    g_confirming = confirming();
     // The launcher's entrance, twice as quick.
     header(since * 2);
     const char* labels[] = {t.resume, t.settings, t.controls, t.cheats, t.menu_launcher, t.quit};
@@ -4515,6 +4913,10 @@ void Launcher::frame_in_game(float now) {
     bottom_bar(since * 2);
     g_alpha = 1;
     ImGui::End();
+    if (confirming()) {
+        confirm_dialog();
+        return;
+    }
 
     // Back: from the page to the menu, then to the pause page, then to the game. Start resumes from anywhere.
     if (rebinding_ < 0 && !resuming_ && cancel_frame_ != ImGui::GetFrameCount()) {
@@ -4534,217 +4936,108 @@ void Launcher::frame_in_game(float now) {
     leave_page_on_left();
 }
 
-// --- the legal screen: mc3port's own over the game's, with the game's notices read from the game's file ---
+// --- the legal screen: the game's own, drawn again with mc3port's credit (setting legal_screen, legal_screen.h) ---
 
-// flash\legal_<language>_x.xbck keeps its text as Flash static text: 16-bit fields with a tag each (1 font and
-// height, 2 colour, 3 y, 4 x, 5 a run of glyphs: its length, then glyph and advance for each), x and y in twentieths
-// of a pixel. A font (object 0x0008D7A0 of kind 5, then its glyph count) lists its glyphs' characters in UTF-16, in
-// rising order. Europe's and the USA's discs hold the same files.
 struct LegalScreen {
     std::mutex mutex;
-    std::vector<std::string> paragraphs;          // the game's notices, UTF-8
+    std::shared_ptr<const LegalPage> page;       // under `mutex`: none = the game's own screen
     std::atomic<ULONGLONG> opened{0}, closed{0};  // GetTickCount64 of the game's screen; 0 = not yet
+    std::atomic<uint32_t> frame{0};              // frames shown when it opened
 } g_legal;
 
-std::vector<std::string> legal_paragraphs(const uint8_t* d, size_t size) {
-    const auto u16 = [&](size_t at) { return static_cast<uint16_t>(d[at] | d[at + 1] << 8); };
-    std::vector<std::vector<uint16_t>> fonts;  // in the file's order
-    static const uint8_t kFont[] = {0xA0, 0xD7, 0x08, 0x00, 0x05};
-    for (size_t at = 0; at + 16 < size; at += 4) {
-        const size_t count = u16(at + 8);
-        if (std::memcmp(d + at, kFont, sizeof(kFont)) != 0 || count < 2) continue;
-        for (size_t table = at + 12; table + count * 2 <= size && table < at + 8192; table += 4) {
-            size_t rising = 0;
-            for (uint16_t last = 0x1F; rising < count; ++rising) {
-                const uint16_t character = u16(table + rising * 2);
-                if (character <= last || character > 0x2122) break;  // up to the trademark sign
-                last = character;
-            }
-            if (rising < count) continue;
-            fonts.emplace_back();
-            for (size_t i = 0; i < count; ++i) fonts.back().push_back(u16(table + i * 2));
-            at = table;
-            break;
-        }
+// The page to draw now, none when the game's picture is to show.
+std::shared_ptr<const LegalPage> legal_page_up() {
+    std::lock_guard<std::mutex> lock(g_legal.mutex);
+    if (!g_legal.page || setting("legal_screen") == 0) return nullptr;  // 0: the game's own (issue 40)
+    // Opening the next screen's file, the game's has faded to black: the next one shows a couple of frames later.
+    if (g_legal.closed) return nullptr;
+    // Never left up for good, should the game not open another screen: well after its own end.
+    return nv2a_frames_shown() - g_legal.frame < static_cast<uint32_t>(g_legal.page->end) + 300 ? g_legal.page : nullptr;
+}
+
+void Launcher::upload_legal(const std::shared_ptr<const LegalPage>& page) {
+    legal_drawn_ = page;
+    legal_atlas_.clear();
+    for (const LegalPage::Atlas& atlas : page->atlases) {
+        std::vector<uint8_t> bgra(atlas.coverage.size() * 4, 255);
+        for (size_t i = 0; i < atlas.coverage.size(); ++i) bgra[i * 4 + 3] = static_cast<uint8_t>(atlas.coverage[i] * 17);  // 0 to 15
+        legal_atlas_.push_back(picture_texture(device_.Get(), context_.Get(), bgra, atlas.side, atlas.side, false));
     }
-    struct Line {
-        int y;
-        std::vector<std::pair<uint16_t, uint16_t>> glyphs;  // font, glyph
+    legal_star_ = dxt_texture(device_.Get(), page->star);
+    legal_dolby_ = dxt_texture(device_.Get(), page->dolby);
+    // As the game's own screen shows it: the player's replacement first, else mc3port's.
+    legal_logo_ = replaced_logo(device_.Get(), context_.Get(), true);
+    if (!legal_logo_) legal_logo_ = dxt_texture(device_.Get(), page->logo);
+}
+
+// The whole screen over the game's, from black: the squares, the lines going up, the logo, and the fades, as measured
+// on the game's own, frame by frame. Everything below is in its 720 x 480.
+void Launcher::draw_legal_screen(const std::shared_ptr<const LegalPage>& page) {
+    const ShownPicture shown = renderer_shown_picture();
+    if (shown.surface_width <= 0 || shown.surface_height <= 0 || shown.window_width <= 0) return;
+    if (page != legal_drawn_) upload_legal(page);
+    // The squares fill the frame's width; the rest is laid about its middle, as the game's movie shows: narrowed with
+    // setting hud_aspect in 16:9 and wider (this screen has no 3D scene, so it is shown 16:9 at most), else 32/27 wider
+    // (4:3, or hud_aspect off).
+    const float frame_width = static_cast<float>(shown.width);
+    const bool narrowed = hud_aspect_on() && renderer_aspect() > 16.0f / 9.0f - 0.01f;
+    const float across = frame_width / 720 * (narrowed ? 1.0f : 32.0f / 27.0f);
+    const auto window = [&](float x, float y) {  // x in the frame's width, y in 480ths
+        return ImVec2(shown.window_left + (x - shown.surface_left) * shown.window_width / shown.surface_width,
+                      shown.window_top + (y * shown.height / 480 - shown.surface_top) * shown.window_height / shown.surface_height);
     };
-    std::vector<Line> lines;
-    std::vector<uint16_t> font_ids;
-    for (size_t at = 0; at + 12 < size; at += 2) {
-        if (u16(at) != 2 || d[at + 5] != 0xFF || u16(at + 6) != 1) continue;  // a text starts with its colour and font
-        size_t p = at;
-        uint16_t font = 0;
-        while (p + 6 <= size) {
-            const uint16_t tag = u16(p);
-            if (tag == 1) {
-                font = u16(p + 2);
-                if (std::find(font_ids.begin(), font_ids.end(), font) == font_ids.end()) font_ids.push_back(font);
-                p += 6;
-            } else if (tag == 2) {
-                p += 6;
-            } else if (tag == 3) {
-                lines.push_back({static_cast<int16_t>(u16(p + 2)), {}});
-                p += 4;
-            } else if (tag == 4) {
-                p += 4;
-            } else if (tag == 5 && !lines.empty() && p + 4 + u16(p + 2) * 4u <= size) {
-                for (size_t i = 0, count = u16(p + 2); i < count; ++i) lines.back().glyphs.push_back({font, u16(p + 4 + i * 4)});
-                p += 4 + u16(p + 2) * 4u;
-            } else {
-                break;
-            }
-        }
-        at = p - 2;
-    }
-    std::sort(font_ids.begin(), font_ids.end());  // Flash numbers its objects in the file's order
-    std::vector<std::string> paragraphs;
-    int last_y = 0;
-    for (const Line& line : lines) {
-        std::string text;
-        for (const auto& [font, glyph] : line.glyphs) {
-            const size_t index = std::find(font_ids.begin(), font_ids.end(), font) - font_ids.begin();
-            if (index >= fonts.size() || glyph >= fonts[index].size()) return {};  // not the format read here
-            const uint16_t c = fonts[index][glyph];
-            if (c < 0x80) {
-                text += static_cast<char>(c);
-            } else if (c < 0x800) {
-                text += {static_cast<char>(0xC0 | c >> 6), static_cast<char>(0x80 | (c & 0x3F))};
-            } else {
-                text += {static_cast<char>(0xE0 | c >> 12), static_cast<char>(0x80 | (c >> 6 & 0x3F)), static_cast<char>(0x80 | (c & 0x3F))};
-            }
-        }
-        // The gap the game leaves in "Rockstar Games, the      logo" holds Rockstar's R* sign, a picture.
-        if (const size_t gap = text.find("    "); gap != std::string::npos) {
-            const size_t after = text.find_first_not_of(' ', gap);
-            text.replace(gap, after == std::string::npos ? after : after - gap, " R* ");
-        }
-        if (text.find_first_not_of(' ') == std::string::npos) continue;
-        // Lines are 20 to 22 pixels apart, paragraphs twice that or more.
-        if (paragraphs.empty() || line.y - last_y > 30 * 20) {
-            paragraphs.push_back(text);
-        } else {
-            paragraphs.back() += (paragraphs.back().back() == '-' ? "" : " ") + text;  // "Take-" then "Two"
-        }
-        last_y = line.y;
-    }
-    for (std::string& text : paragraphs) {  // single spaces, none at the ends or before a comma
-        std::string tidy;
-        for (const char c : text) {
-            if (c == ' ' && (tidy.empty() || tidy.back() == ' ')) continue;
-            if (c == ',' && !tidy.empty() && tidy.back() == ' ') tidy.pop_back();
-            tidy += c;
-        }
-        while (!tidy.empty() && tidy.back() == ' ') tidy.pop_back();
-        text = tidy;
-    }
-    const auto holds = [&](const char* word) {
-        return std::any_of(paragraphs.begin(), paragraphs.end(), [&](const std::string& p) { return p.find(word) != std::string::npos; });
+    const auto at = [&](float x, float y) { return window(frame_width / 2 + (x - 360) * across, y); };
+    const auto texture = [](const ComPtr<ID3D11ShaderResourceView>& view) {
+        return ImTextureRef(reinterpret_cast<ImTextureID>(view.Get()));
     };
-    if (!holds("Rockstar Games") || !holds("Take") || !holds("Microsoft")) return {};  // not read right: the game's screen stays
-    return paragraphs;
-}
-
-// The game's own legal screen stays up for a while after the next screen's file is opened: mc3port's black stays over
-// it that long (its text fades meanwhile), then fades into the title.
-constexpr float kLegalTail = 0.3f, kLegalFade = 0.5f;  // the game's is gone 0.1 s after (frame dumps)
-
-// Seconds since the game opened the next screen, negative while its legal screen is up.
-float legal_screen_closed_for() {
-    const ULONGLONG opened = g_legal.opened;
-    ULONGLONG closed = g_legal.closed;
-    if (!closed || closed < opened) closed = opened + 30000;  // the game's lasts 7 seconds: never left up for good
-    return (static_cast<float>(GetTickCount64()) - static_cast<float>(closed)) / 1000.0f;
-}
-
-// How opaque mc3port's legal screen is: fully from the moment the game opens its own, so that one is never seen.
-float legal_screen_alpha() {
-    if (!g_legal.opened) return 0.0f;
-    return std::clamp(1 - (legal_screen_closed_for() - kLegalTail) / kLegalFade, 0.0f, 1.0f);
-}
-
-// The logo, the game's notices, then mc3port's, centred, at a size that fits the window. They come in one after the
-// other, as the launcher's header does: the logo from above, each paragraph rising into place.
-void Launcher::draw_legal_screen(float alpha) {
-    std::vector<std::string> paragraphs;
-    {
-        std::lock_guard<std::mutex> lock(g_legal.mutex);
-        paragraphs = g_legal.paragraphs;
-    }
-    const Texts& t = T();
+    const ImVec2 first(shown.window_left, shown.window_top),
+        last(shown.window_left + shown.window_width, shown.window_top + shown.window_height);
     ImDrawList* list = ImGui::GetBackgroundDrawList();
-    const float w = static_cast<float>(width_), h = static_cast<float>(height_);
-    g_alpha = alpha;
-    list->AddRectFilled(ImVec2(0, 0), ImVec2(w, h), fade(IM_COL32(0, 0, 0, 255)));
-    if (!g_legal.opened) {  // only the black over the intro film's first frames
-        g_alpha = 1;
-        return;
-    }
-    const float since = static_cast<float>(GetTickCount64() - g_legal.opened) / 1000.0f;
-    // The background of the game's own legal screen, drawn anew: dark red tiles over the lower two thirds, each glowing
-    // and dimming at its own pace.
-    const float tile = h / 15, glow_in = std::clamp(since / 0.8f, 0.0f, 1.0f);
-    const int columns = static_cast<int>(w / tile / 2) + 1;
-    for (int row = 0; row * tile < h * 0.7f; ++row) {
-        const float y = h * 0.3f + static_cast<float>(row) * tile;
-        const float depth = std::clamp((y - h * 0.3f) / (h * 0.3f), 0.0f, 1.0f);  // out of the black above
-        for (int column = -columns; column < columns; ++column) {
-            const uint32_t seed = static_cast<uint32_t>(column * 73856093) ^ static_cast<uint32_t>(row * 19349663);
-            const float pace = 0.5f + static_cast<float>(seed >> 10 & 255) / 255.0f, phase = static_cast<float>(seed & 1023) / 163.0f;
-            const float glow = (0.25f + 0.75f * (0.5f + 0.5f * std::sin(since * pace + phase))) * depth * glow_in;
-            const float x = w / 2 + static_cast<float>(column) * tile;
-            list->AddRectFilled(ImVec2(x + tile * 0.04f, y + tile * 0.04f), ImVec2(x + tile * 0.96f, y + tile * 0.96f),
-                                fade(IM_COL32(static_cast<int>(12 + 78 * glow), 0, static_cast<int>(3 * glow), 255)));
-        }
-    }
-    g_alpha = alpha * std::clamp(1 - legal_screen_closed_for() / 0.4f, 0.0f, 1.0f);  // the text goes first
-    int entered = 0;
-    const auto enter = [&] { return ease_out((since - 0.12f * static_cast<float>(entered++)) / 0.5f); };
-    // One paragraph, wrapped and each line centred; returns where the next starts.
-    const auto block = [&](float size, const std::string& words, ImU32 colour, float y, bool draw) {
-        const float in = draw ? enter() : 1, rise = size * 0.8f * (1 - in);
-        const float wrap = std::min(w * 0.9f, size * 32);
-        const char *at = words.c_str(), *end = at + words.size();
-        while (at < end) {
-            const char* stop = body_->CalcWordWrapPosition(size, at, end, wrap);
-            if (stop == at) ++stop;  // a word wider than the column
-            if (draw) {
-                const float line = body_->CalcTextSizeA(size, FLT_MAX, 0, at, stop).x;
-                list->AddText(body_, size, ImVec2(std::round((w - line) / 2), std::round(y + rise)), fade(colour, in), at, stop);
-            }
-            y += size * 1.3f;
-            at = stop;
-            while (at < end && *at == ' ') ++at;
-        }
-        return y + size * 0.65f;
+    list->PushClipRect(first, last);
+    list->AddRectFilled(first, last, IM_COL32_BLACK);
+
+    const float frame = static_cast<float>(nv2a_frames_shown() - g_legal.frame);
+    // 26 x 26 squares every 30 on the movie's 640 wide stage, each pulsing red every 32 frames, in a repeating order.
+    const auto square = [&](int column, int row) {
+        constexpr int kPhase[4] = {31, 26, 21, 1}, kShift[3] = {3, 0, 1};
+        const int phase = kPhase[(column + 1 + kShift[row % 3]) % 4];
+        const int red = static_cast<int>(std::lround(22 + 22 * std::cos(6.2831853f * (frame - phase) / 32)));
+        const float x = 20.0f + 30 * column, y = 132.5f + 30 * row;
+        const float scale = frame_width / 640;
+        list->AddRectFilled(window(x * scale, y), window((x + 26) * scale, y + 26), IM_COL32(red, 0, 0, 255));
     };
-    const auto page = [&](float size, float y, bool draw) {
-        const float logo_h = std::min(size * 5.5f, w * 0.8f / 4), logo_w = logo_h * 4;  // the logo is 4:1
-        const float in = draw ? enter() : 1, logo_y = y - size * 1.5f * (1 - in);
-        if (draw && logo_) {
-            list->AddImage(ImTextureRef(reinterpret_cast<ImTextureID>(logo_.Get())), ImVec2((w - logo_w) / 2, logo_y),
-                           ImVec2((w + logo_w) / 2, logo_y + logo_h), ImVec2(0, 0), ImVec2(1, 1), fade(IM_COL32_WHITE, in));
-        } else if (draw) {
-            const float name = black_->CalcTextSizeA(logo_h * 0.5f, FLT_MAX, 0, "MIDNIGHT CLUB 3").x;
-            list->AddText(black_, logo_h * 0.5f, ImVec2((w - name) / 2, logo_y + logo_h * 0.25f), fade(kInk, in), "MIDNIGHT CLUB 3");
-        }
-        y += logo_h + size * 1.2f;
-        for (const std::string& words : paragraphs) y = block(size, words, kInk, y, draw);
-        y += size * 0.35f;
-        if (draw) {  // the red rule widens from its middle
-            const float half = size * 2.5f * enter();
-            list->AddRectFilled(ImVec2(w / 2 - half, y), ImVec2(w / 2 + half, y + std::max(2.0f, size * 0.1f)), fade(kRed));
-        }
-        y += size * 1.1f;
-        y = block(size * 0.9f, t.port_legal, kDim, y, draw);
-        return block(size * 0.9f, t.port_credits, kDim, y, draw) - size * 0.9f * 0.65f;
+    for (int row = 0; row < 11; ++row) {
+        for (int column = -1; column < 21; ++column) square(column, row);
+    }
+
+    const float scrolled = kLegalScrollStart - legal_travel(*page, frame);
+    for (const LegalPage::Letter& letter : page->letters) {
+        const float y = letter.y + scrolled;
+        if (y > 480 || y + letter.height < 140 || letter.atlas >= legal_atlas_.size() || !legal_atlas_[letter.atlas]) continue;
+        list->AddImage(texture(legal_atlas_[letter.atlas]), at(letter.x, y), at(letter.x + letter.width, y + letter.height),
+                       ImVec2(letter.u0, letter.v0), ImVec2(letter.u1, letter.v1),
+                       letter.credit ? IM_COL32(255, 255, 255, 255) : IM_COL32(150, 150, 150, 255));  // the port's line stands out
+    }
+    const auto picture = [&](const ComPtr<ID3D11ShaderResourceView>& view, float x, float y, float width, float height) {
+        if (view) list->AddImage(texture(view), at(x, y), at(x + width, y + height));
     };
-    float size = h / 27;
-    for (int i = 0; i < 20 && page(size, 0, false) > h * 0.92f; ++i) size *= 0.94f;
-    page(size, (h - page(size, 0, false)) / 2, true);
-    g_alpha = 1;
+    picture(legal_star_, page->star_x, page->star_y + scrolled, 17.4f, 19.3f);
+    picture(legal_dolby_, 302.9f, page->dolby_y + scrolled, 126.0f, 65.3f);
+
+    // Black over all of that above 222 and under 420, and the logo on it.
+    constexpr ImU32 kClear = IM_COL32(0, 0, 0, 0);
+    const float left = first.x, right = last.x;
+    list->AddRectFilled(first, ImVec2(right, at(0, 159).y), IM_COL32_BLACK);
+    list->AddRectFilledMultiColor(ImVec2(left, at(0, 159).y), ImVec2(right, at(0, 222).y), IM_COL32_BLACK, IM_COL32_BLACK, kClear, kClear);
+    list->AddRectFilledMultiColor(ImVec2(left, at(0, 420).y), ImVec2(right, at(0, 468).y), kClear, kClear, IM_COL32_BLACK, IM_COL32_BLACK);
+    list->AddRectFilled(ImVec2(left, at(0, 468).y), last, IM_COL32_BLACK);
+    square(-1, 0), square(0, 0);  // the game leaves these two out of the dark
+    picture(legal_logo_, 118.5f, 33.1f, 479.3f, 145.0f);
+
+    const float level =
+        std::clamp(frame / kLegalFadeFrames, 0.0f, 1.0f) * std::clamp((page->end - frame) / kLegalFadeFrames, 0.0f, 1.0f);
+    list->AddRectFilled(first, last, IM_COL32(0, 0, 0, static_cast<int>(std::lround((1 - level) * 255))));
+    list->PopClipRect();
 }
 
 constexpr float kMenuHintEnd = 10;  // seconds after the game's first frame
@@ -4832,6 +5125,7 @@ void Launcher::overlay(ID3D11Device* device, ID3D11DeviceContext* context, ID3D1
         visible_ = true;
         resuming_ = false;
         page_ = Page::kPlay;
+        confirm_ = Confirm::kNone;
         page_since_ = start_time_ = now;
         rebinding_ = -1;
         menu_has_focus_ = true;
@@ -4855,8 +5149,8 @@ void Launcher::overlay(ID3D11Device* device, ID3D11DeviceContext* context, ID3D1
     const bool hint_on = now < kMenuHintEnd;  // how to open the menu, for the first seconds of the game
     hud_settings_refresh();  // hud_style 0/1 and hud_aspect changed in the menu apply from this frame
     const bool hud_on = hud_enabled() || hud_song_title_shown();
-    const float legal_alpha = legal_screen_alpha();
-    if (!visible_ && !counter_on && !hint_on && !hud_on && legal_alpha <= 0) return;
+    const std::shared_ptr<const LegalPage> legal = legal_page_up();
+    if (!visible_ && !counter_on && !hint_on && !hud_on && !legal) return;
 
     width_ = width;
     height_ = height;
@@ -4869,8 +5163,8 @@ void Launcher::overlay(ID3D11Device* device, ID3D11DeviceContext* context, ID3D1
         ImGui_ImplWin32_NewFrame();
         poll_gamepads(now);
         ImGui::NewFrame();
-        if (hud_on) hud_draw(ImGui::GetBackgroundDrawList(), HudFonts{heading_, body_bold_, game_title_});  // under the menu
-        if (legal_alpha > 0) draw_legal_screen(legal_alpha);
+        if (hud_on) hud_draw(ImGui::GetBackgroundDrawList(), HudFonts{heading_, body_bold_});  // under the menu
+        if (legal) draw_legal_screen(legal);
         if (visible_) {
             frame_in_game(now);
         } else {
@@ -4892,11 +5186,21 @@ std::optional<GameDisc> Launcher::run() {
         return open_game_disc(exe_directory_);
     }
     nv2a_set_window_hook(window_hook);
+    system_ = detect_system(window_);
+    if (system_.height > 0) {
+        char line[192];
+        std::snprintf(line, sizeof(line), "%s \xC2\xB7 %dx%d \xC2\xB7 %d Hz", system_.gpu.c_str(), system_.width,
+                      system_.height, system_.hz);  // not the memory: a 32-bit process is told 3 GB at most
+        system_line_ = line;
+    }
+    if (settings_file_new()) apply_auto();  // a first start: fitted to this PC
     disc_ = find_game_disc(exe_directory_, disc_problem_);
     move_prompt_ = old_data_in_use();
     wizard_ = !disc_ || move_prompt_;
     focus_panel_ = wizard_;  // the guide's button already selected: one press of A
     if (disc_) start_art_loader(disc_->path);
+    // Without a disc yet (a first start) mc3port's own logo, which comes with the port: only the name was written.
+    else logo_ = replaced_logo(device_.Get(), context_.Get(), true);
     if (setting("check_updates") != 0) update_thread_ = std::thread(check_for_updates, &updates_);
     std::error_code no_helper;
     if (std::filesystem::exists(program_directory() / L"upscale64.exe", no_helper)) {
@@ -4907,6 +5211,8 @@ std::optional<GameDisc> Launcher::run() {
     char page[16] = {};  // MC3_LAUNCHER_PAGE=settings|controls|cheats|codes|about: test screenshots
     if (GetEnvironmentVariableA("MC3_LAUNCHER_PAGE", page, sizeof(page)) && !wizard_) {
         cheats_tab_ = !std::strcmp(page, "codes") ? 1 : 0;
+        char tab[4] = {};  // MC3_LAUNCHER_TAB=0..4: the settings tab
+        if (GetEnvironmentVariableA("MC3_LAUNCHER_TAB", tab, sizeof(tab))) settings_tab_ = std::clamp(std::atoi(tab), 0, 4);
         page_ = !std::strcmp(page, "settings") ? Page::kSettings : !std::strcmp(page, "controls") ? Page::kControls
                 : !std::strcmp(page, "about") ? Page::kAbout : !std::strcmp(page, "cheats") || cheats_tab_ ? Page::kCheats : Page::kPlay;
     }
@@ -4944,6 +5250,10 @@ std::optional<GameDisc> Launcher::run() {
         draw_background(time);
         ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
         swap_chain_->Present(1, 0);
+        if (install_requested_) {  // outside the lock, like the dialogs
+            install_requested_ = false;
+            install_update();
+        }
         if (choose_disc_requested_) {  // outside the lock: see choose_disc
             choose_disc_requested_ = false;
             run_disc_dialog();
@@ -4973,6 +5283,7 @@ std::optional<GameDisc> Launcher::run() {
 }
 
 Launcher* g_game_menu = nullptr;  // start_game_menu; lives as long as the game
+bool g_game_window_was_active = false;  // the game window has been in front (game_window_hook)
 
 // The game window's messages: F1 opens and closes the menu, the window going to the background opens it (setting
 // pause_in_background); while it is open, the launcher's input handling.
@@ -4982,7 +5293,11 @@ bool game_window_hook(HWND window, UINT message, WPARAM wparam, LPARAM lparam, L
         *result = 0;
         return true;
     }
-    if (message == WM_ACTIVATEAPP && !wparam && setting("pause_in_background") != 0) g_game_menu->request_open();
+    // Only once the window has been in front: under Wine/XWayland it may open without focus and be told so at once,
+    // which paused the game before it was ever shown (mc3port issue 49).
+    if (message == WM_ACTIVATEAPP && wparam) g_game_window_was_active = true;
+    if (message == WM_ACTIVATEAPP && !wparam && g_game_window_was_active && setting("pause_in_background") != 0)
+        g_game_menu->request_open();
     return g_game_menu->visible() && window_hook(window, message, wparam, lparam, result);
 }
 
@@ -5001,6 +5316,7 @@ std::optional<GameDisc> run_launcher(HWND window, const std::filesystem::path& e
 void start_game_menu(HWND window, const std::filesystem::path& disc_path) {
     g_game_menu = new Launcher(window, program_directory(), true);
     g_game_menu->set_disc_path(disc_path);
+    g_game_window_was_active = GetForegroundWindow() == window;  // the launcher's window, often already in front
     nv2a_set_window_hook(game_window_hook);
     renderer_set_overlay(draw_game_menu);
 }
@@ -5009,15 +5325,20 @@ void game_menu_open() {
     if (g_game_menu) g_game_menu->request_open();
 }
 
-void legal_screen_opened(const uint8_t* file, size_t size) {
-    std::vector<std::string> paragraphs = legal_paragraphs(file, size);
-    log_line("legal screen: %zu paragraphs of the game's notices read%s", paragraphs.size(),
-             paragraphs.empty() ? "; the game's own screen stays" : ", mc3port's screen over the game's");
-    if (paragraphs.empty()) return;
-    for (const std::string& text : paragraphs) log_line("legal screen: %s", text.c_str());
+void legal_screen_opened(const std::string& path, const std::vector<uint8_t>& file) {
+    std::shared_ptr<LegalPage> page;
+    std::string why = "legal_screen 0";
+    if (setting("legal_screen") != 0) {
+        page = std::make_shared<LegalPage>();
+        why = "a mod's file";
+        if (file.empty() || !legal_page_read(path, file, *page, why)) page.reset();
+    }
+    if (page) log_line("legal screen: opened, drawn by mc3port with its credit");
+    else log_line("legal screen: opened, the game's own (%s)", why.c_str());
     std::lock_guard<std::mutex> lock(g_legal.mutex);
-    g_legal.paragraphs = std::move(paragraphs);
+    g_legal.page = std::move(page);
     g_legal.closed = 0;
+    g_legal.frame = nv2a_frames_shown();
     g_legal.opened = GetTickCount64();
 }
 

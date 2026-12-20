@@ -24,6 +24,7 @@ struct HudQuad {
 };
 
 bool hud_enabled();
+bool hud_redrawn();  // hud_style 2: the game's HUD with its pictures redrawn sharp
 // hud_style 1 and hud_aspect as they are now (they apply at once); refreshed once a frame by hud_settings_refresh.
 bool hud_aspect_on();
 void hud_settings_refresh();
@@ -33,7 +34,7 @@ const char* hud_replacement_folder(int style);
 bool hud_reading();
 // The draw is one of the dials the new HUD replaces: it is then not drawn (with hud_style only).
 bool hud_take_quad(const HudQuad& quad);
-// Where the game's dials were in the last frame read (surface pixels): each face, the gear, the slipstream's arc
+// Where the game's dials were in the last frame read, none when it no longer draws them (surface pixels): each face, the gear, the slipstream's arc
 // and the red bar.
 struct HudBox {
     float left, top, right, bottom;
@@ -46,9 +47,11 @@ void hud_frame_shown();
 struct HudFonts {
     ImFont* numbers;  // dial numbers, the gear
     ImFont* labels;   // units and captions
-    ImFont* title;    // the song's title with the game's HUDs, wide and squared as the game's letters
 };
 void hud_draw(ImDrawList* list, const HudFonts& fonts);
+// The nitrous of a player's car, as the game's gauge is about to draw it (hle_patches.cpp, on the game's thread):
+// the bottles the car can hold (1 to 5) and how many are left, the burning one's rest as a fraction.
+void hud_nitro(uint32_t player, int bottles, float left);
 // The game set the song's title it shows on a song change (its text, UTF-8): mc3port's HUD draws it in its own style.
 void hud_song_title(const char* text);
 // A title is on screen now: hud_draw is needed with the game's HUDs too.

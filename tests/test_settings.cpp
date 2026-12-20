@@ -52,5 +52,12 @@ int main() {
     CHECK(same(setting("sharpen"), 0.75f));
     CHECK(same(setting("frame_rate"), 30));
 
+    // A file from before 0.4.4 (no settings_revision) gets revision 1; its port_logo line, a choice gone since, is
+    // not read.
+    write_file(file, std::string("port_logo = 0\n"));
+    settings_load(file);
+    CHECK(read_file(file).find("settings_revision = 1") != std::string::npos);
+    CHECK(same(setting("port_logo"), 0));
+
     return test_result();
 }

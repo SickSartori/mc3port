@@ -1,5 +1,307 @@
 # Changelog
 
+## 0.4.4 (2026-12-20)
+
+### Added
+
+- **The game's reverb** (setting `reverb`, on by default; a row in the launcher's Audio page): the game picks one of
+  ten kinds of room for its echo (concert hall, alley, stone corridor and others) and turns it on and off as you drive
+  through the city, which the Xbox's sound chip played and mc3port ignored. Now Windows' own I3DL2 reverb plays that
+  part, inside mc3port's mixer, on the sounds the game sends to it (the cars' engines, the traffic, the wind), with the
+  game's own values. Heard against a console or xemu: not yet. The log says every 10 seconds how loud the reverb was
+  next to the effects (`reverb peak`, `effects peak`); `MC3_AUDIO_FX=1` logs what the game asks of the sound chip's
+  effects and saves the effects program it loads (`logs/effects-image.bin`).
+
+- **Automatic setup in the launcher**: at the first start, and with Apply in Settings > Display, the launcher fits the
+  settings to the screen its window is on and to the graphics card the game draws with: the internal resolution of
+  the screen (720p on integrated graphics), its shape when wider than 16:9, 120 fps on a screen of 120 Hz or more with
+  a card of its own. A line says what it found and what it set; the rest stays as you or the style left it. The
+  first-run guide applies it after a style other than Original.
+
+### Changed
+
+- **The wider aspect ratio is always offered, and follows the screen the game is on**: the launcher showed the third
+  shape (21:9, 32:9) only when it opened on a screen wider than 16:9, and the game then took the shape of the primary
+  screen. With a 16:9 screen and a wider second one, the choice is there and the game takes the shape of the screen
+  its window is on when it starts. On a 16:9 screen the choice draws as 16:9. Not tried with two screens.
+
+- **New launcher backgrounds**: four night streets of the game's cities (San Diego, Atlanta, Detroit, Tokyo), drawn
+  for mc3port in the look of the game's own graphics and sharp at any window size, in place of the disc's small
+  artwork enlarged (the folder `backgrounds_port`). Pictures of your own in `launcher_backgrounds` are still shown
+  instead.
+
+- **The launcher's choices follow your PC**: the internal resolution list marks the ones above your screen's lines
+  as "supersampling" (all of them can still be chosen, for a sharper picture or a bigger second screen); the third
+  shape is named as your screen is when it is wider than 16:9 (21:9 or 32:9); the frame rate row says how many Hz
+  your screen runs at and what suits it.
+
+- **Quit and Back to the launcher ask first**, in the launcher and in the in-game menu, and so do the default keys in
+  Controls: Cancel is selected, and B or Esc cancels. Esc or B on the launcher's first page asks too.
+- **The launcher and the in-game menu are tidier**: the menu on the left is split into three groups, the Display,
+  Graphics and Game settings into named sections, the style's three choices take the whole width under its name, the
+  controls line up on the right, and the effects' values fade while Modern effects is off. The selected row, tab and
+  choice slide to the next one, a tab's content comes in from its own side, and a row lights up under the mouse.
+  LB and RB (Q and E) change the tab on every page that has tabs; on About and Cheats they changed the page too.
+- **Smaller touches in the launcher**: a "Your PC" card on the Play page (graphics card and screen, with Edit to
+  the automatic setup); the Cheats page lists mc3port's cheats outside the game too, with where to use them;
+  sliders show how far along they are; the mods folder's line fits beside its button; a garbled Spanish word fixed.
+
+- **Compiled shaders come with mc3port again** (the `shader_cache` folder next to `mc3.exe`, 1.7 MB): the first drive
+  through a city no longer compiles them while you play. In a test drive from a clean install, the city's first
+  seconds compiled 105 shaders and about 5,500 draws waited for them or were left out for a frame; with the shipped
+  ones, none. A shader not among them is still compiled in the background and kept in your own `shader_cache`.
+- **A little less work for each thing the game draws**: its vertices go from the game's memory straight into the
+  queue for the thread that draws (one copy instead of two), and its matrices, lights and vertex-program values are
+  copied only when they changed. Measured on a laptop (i7-1360P) driving through the city at 120 fps: 3 to 5% less
+  time on the GPU thread for each draw, a few tenths of a millisecond a frame at most. On a PC that drops frames in the
+  city at 120 fps, 60 fps is still the setting that holds.
+- **The drawing thread no longer keeps a processor core busy while it waits for work** (xport 0.2.34): it spun for a
+  while each time it ran out of draws, which in the city was a good part of its time. It now sleeps sooner and is woken
+  in batches, when it has a processor core of its own (from three cores up). Measured alternating both in one drive
+  on a laptop (i7-1360P): a quarter to a third fewer processor cycles on that thread, and the graphics thread waits
+  about as long as before when it needs the frame finished. With two cores and four threads it shares a core with the
+  graphics thread and waits as before: asleep there it fell behind and more frames were late.
+- **The window remembers where it was and how big**, and whether it was maximized: at the next start it opens there
+  (settings `window_left`, `window_top`, `window_width`, `window_height`, `window_maximized`). If that place is on a
+  monitor no longer connected, it opens centred as before; if it is larger than the monitor's usable area, it is
+  made to fit. If a monitor is unplugged or its resolution lowered while playing, the window comes back into view.
+- **Full screen without a border, better kept**: F11 and Alt+Enter now remember the mode for the next start (they did
+  not; only the launcher did). Started in full screen, the framed window no longer shows for an instant first. In
+  full screen the mouse pointer hides after two seconds without moving and comes back with the mouse. If the
+  resolution or the monitors change while in full screen, the window covers its monitor again. Back to the window, it
+  returns as it was, also if it had been minimized.
+- **Updating from the launcher without the browser**: in a copy installed with the setup, Update downloads the new
+  installer, keeps it only if its SHA-256 is the release's and it is signed by the same publisher as the running
+  program, and starts it when you press Install. If that cannot be done, your browser downloads it as before. The
+  portable and Linux packages are updated as before. It shows from the update after this one.
+- **The nitrous gauge of mc3port's HUD is cut into the car's bottles**, as many as it holds, so what is left is seen
+  at a look. It sits on the speedometer's inner side as the special ability's bar on the radar's, at the same height,
+  its N2O mark at the top end as the SP.
+- **The log records each press of the D-pad's left and right in the city and races** (they change the song), and each
+  song the game picks at random with what its music player read just before, to look into songs that change by
+  themselves (issue 43).
+- **The map, the pause menu, the garage and the loading screens keep their shape in 16:9** (issue 36): their letters
+  and icons are as wide as in 4:3, no longer a third wider, nor are the replay's controls or the "To Skip" hint in the camera before a race (issue 34). The pause and replay menus,
+  their confirmation boxes and a tournament's standings keep to the right side, a little narrower. With `hud_aspect = 0`
+  they stay as before. In 16:9 the garage is laid over the whole screen as the game lays it in 4:3: its frame reaches
+  both sides (it left a black band on the left and ran off the right), what is on the left stays on the left, the money
+  and the buttons on the right, the titles in the middle. On wider screens it is shown whole as on a 16:9 screen in
+  the middle, the scene behind it over the whole screen; its frame runs off the right of that as the game lays it, and
+  the black panel and grey squares left of it are widened to the screen's left side.
+- **The films fill the picture's width in 16:9**: the game draws its films (cutscenes, tutorials and rewards, all 4:3
+  pictures) 640 pixels wide on a frame of 720, which left a black bar down each side. They are now enlarged, the shape
+  the game gives them kept, until they reach the sides; a little of their top and bottom is cut. The black bands of the
+  few films that have their own (the intro's, the last tournament's) stay. On a screen wider than 16:9 the films stay
+  16:9, with bars at the sides of the screen as before. `film_fill = 0` in `mc3port.ini` brings back the bars.
+  The tutorials' subtitles, written by the game over the red band of the film's own picture, move with the enlarged
+  film: they had stayed in place, in the band's upper part. Seen in the navigation system's tutorial, against the
+  same film with `film_fill = 0`.
+- **The game's legal screen again, with the port's credit** (issue 40): its scrolling notices, its squares and the fade
+  to black, as on the Xbox. mc3port draws it again from the pieces on your disc (its letters, its squares, its
+  pictures), with one more paragraph at the end of the scroll, "Unofficial PC port by SickSartori." in the game's
+  language. The game's own, without it, is a choice in the launcher (Legal screen) or `legal_screen = 0`, and is what
+  shows with the USA disc or a mod's legal screen. The still one of 0.4.3 is gone.
+- **The logo on the legal and title screens** is always mc3port's, with PC Port under: the choice of 0.4.2 and 0.4.3
+  (the launcher's Logo, `port_logo`) is gone, and a `port_logo = 0` left in the settings file is not read. A logo of
+  your own in `textures_replace` still wins. mc3port's is redrawn too: "PC Port" is now a
+  small tag under "REMIX", in the same style.
+- **The game's HUD keeps its shape in 16:9** (with `hud_aspect`, on by default): the times, the
+  lap and the place, the arrow and the side arcs are no longer stretched, each goes towards its side as the radar
+  and the dials already did, as far from the screen's edges, for the same height of picture, as in 4:3. The
+  nitrous arc now ends beside the rev counter instead of behind it, the two side arcs are as far from their sides,
+  and the "To Skip" prompt before a race goes to its corner too. Wider than 16:9 the HUD stays where the narrowing
+  puts it. Lines across the middle of the screen keep the game's place, and so does a race's prompt floating over its car.
+- **The port's line on the legal screen stands out**: drawn white among the game's grey notices, and the scroll slows
+  down at the end so the line stays up, above the dark at the foot, until the fade (in English it went by in half a
+  second).
+- **The menus on the city's buildings come a little nearer on a wide screen**: their camera's angle is 87% of the
+  game's, so the main menu, Arcade and the others fill more of the width, with less empty city beside them. The
+  city, races, the garage and 4:3 keep their view.
+- **The pause menu is a little larger on a wide screen**: the panel on the right (pause, options, confirmations) is
+  15% larger, across and down alike, its right side kept.
+
+### Improved
+
+- **Enlarging the pictures (setting `sharp_2d`) takes about a third of the time.** In the city a picture the game
+  redraws every few seconds (probably a car's stickers: 256x256, a size that is enlarged four times; not checked) kept
+  the enlarging thread busy almost all the time. The work is now two to three times faster in a test of its own
+  (128x128: 105 to 36 ms, 256x256: 373 to 136 ms), and the thread's busy time in the city fell from hundreds of
+  milliseconds a second to about a hundred. The enlarged pictures are the same but for one level of 255 in some
+  values, where a calculation fell exactly between two. The picture is still enlarged again each time it changes.
+- **The graphics thread no longer reads the clock and does an atomic exchange for every draw** (a check for the debug
+  window that is nearly always off): it was about 3% of its samples before.
+- **The shader constants are queued for the drawing thread only when the game changed them** (xport 0.2.25): each draw
+  copied 2.4 to 3.6 KB of them, almost always the same as the draw before.
+
+### Fixed
+
+- **Some cars' vinyls stayed coarse in the city even with Sharp pictures on**: mc3port draws a vinyl from the garage's
+  larger picture only when the colours it works out for it match what the game shows, and for some vinyls (seen with
+  a white one on a Scion tC) the opacity it worked out was wrong, so it kept the game's coarse picture. It now tries
+  again with opaque colours, which a vinyl's always are. Seen on the tC in the city, now sharp; the other cars were
+  not checked, and vinyls that exist only in the city's size stay as the game draws them.
+
+- **No sound device no longer freezes the game**: with no speakers or headphones plugged in (or all disabled),
+  the game froze when a race or the career started, waiting for sounds that never played. The sounds now move on in
+  time, silently. Seen in a scripted Arcade race with the device check forced off: before, frozen at the race's start;
+  after, it ran on at 50-60 fps.
+- **The music no longer changes when someone speaks** (issue 43): after a few songs were changed with the D-pad or
+  stopped, every pedestrian's or rival's line cut the song and the radio jumped to another. A stopped song kept the
+  last pieces XACT sent it, so XACT never got that song's voice back; with all of them gone, a voice line took the
+  music's. Those pieces now go back to XACT as played at the next audio update. Seen in a scripted drive: before, the
+  three lines after twelve song changes each skipped the song; now none of sixteen did, at the same frame rate.
+- **One game at a time**: starting mc3port again while it was already running (a second click on the shortcut,
+  a script run twice) opened a second game on the same settings, saves and log, and the two halved each other's
+  frame rate. The second start now says that mc3port is already running and closes. A copy in another folder still
+  starts; restarting from the in-game menu is not affected.
+- **The rewards screen frames the whole reward**: after a race, the panels of a key, a club or an item ended under
+  the picture, with the text and the OK button on the bare scene, while the money panel was framed down to its button.
+  The game hands each reward its layout for 5 frames, and the reward sets its height from its text only from its
+  fourth frame: at the port's 60 fps the 5 frames ran out first (they lasted twice as long at the Xbox's 30). It now
+  hands it for 10 frames, the same time as on the Xbox. Seen with a key and a club challenge.
+- **Hitches of a tenth of a second while driving**: a stream the game reads as you drive is filled a block ahead by its
+  own thread; when the game caught up with it, it waited 100 ms before looking again, and the picture stopped for that
+  long (twice: 200 ms). It now looks again after 1 ms. Found with a log of where the game's threads were during such a
+  hitch; not yet checked over a long session.
+- **No pause at start when the window opens behind others** (issue 49): with `pause_in_background = 1`, a window
+  that opened without focus (Wine under XWayland) was told so at once and paused the game before it was ever shown.
+  The game now pauses in the background only after its window has been in front once. On Windows a window going to
+  the background pauses as before; not tried under Wine.
+
+- **The camera shake no longer jitters several times too fast above 30 fps** (issue 41): with the game's camera shake
+  on, driving near top speed (from 75% of the car's) shakes the camera, part of it with a random offset that the game
+  drew anew every frame: 30 times a second in a race on the Xbox, 120 at 120 fps. It now changes once every Xbox
+  frame of time, at any frame rate; the steady part of the shake already followed time. Tried with the shake forced on
+  at 120 fps (30 changes a second, as on the Xbox); not compared by eye with the Xbox, and not tried in the player's
+  own setup.
+
+- **The launcher's problem report opens GitHub's form again** (discussion 44): it filled in the system from the log,
+  where Windows' own version texts ("Microsoft® Windows®") are not written as UTF-8, and GitHub answered that address
+  with HTTP ERROR 400 on every Windows PC. They are made UTF-8 first.
+
+- **Black car paint, films and menu text on Linux (Wine, Proton)** (issue 49): Wine's own shader compiler makes some of
+  the shaders mc3port writes for the game wrong. The packages now hold Microsoft's compiler, from the Windows SDK, as
+  `d3dcompiler_47_microsoft.dll`; mc3port uses it only under Wine (the log says which compiler it uses) and, the first
+  time, removes the shaders cached with the other one. On Windows nothing changes. Not tried under Wine yet.
+
+- **The launcher opens about 1.7 seconds sooner on laptops with a dedicated graphics card asleep**: for the log,
+  mc3port asked Windows how much of the card's memory programs may use, and that question woke the card first (1.7 s
+  on an RTX A500). It is now asked aside and written to the log when the answer comes.
+
+- **Garbled or missing drawing after a load, and the log's "unknown push buffer command"**: when Direct3D waited for
+  the GPU to free room in its command buffer, the wait could end on a wake-up meant for an earlier wait, before the
+  GPU had read the commands there, and the game wrote new ones over them. The wait now also waits for its own
+  marker. In a test leaving the garage for the city, 5 runs in 12 showed the error before, none in 7 after.
+
+- **The installer now installs mc3port's logo** (the folder `textures_port`): from 0.4.2 it was only in the zip, so
+  an installed mc3port showed the game's own logo whatever the Logo setting said.
+
+- **The launcher's logo at the first start**: before a disc was chosen only the game's name was written; mc3port's
+  logo, which comes with the port, is now shown there too.
+
+- **The garage in 16:9, laid where the game draws it**: its menus were narrowed from the pieces seen on screen, so
+  the first frames in the garage, a text coming in, an icon sliding or the help panel opening showed pieces out of
+  place for a frame. The narrowing is now done in the game's own menu player, from the menu's objects themselves
+  before they are drawn: each group (a title, a list, an icon with its label) keeps its size and place as in 4:3
+  from the first frame, the frame and the panels still reach both sides. Seen in scripted garage runs in 16:9 (entry,
+  vehicle options, help, the exit dialog, customize vehicle); 16:10, the song change and leaving the garage not yet
+  looked at frame by frame.
+
+- **The garage's stats and confirmations lined up in 16:9**: the titles of the acceleration, top speed and handling
+  bars (one clip) were narrowed towards the first while each bar kept its place, so "Handling" came over the top
+  speed bar; in a confirmation the highlight moved right of its arrow and its text. What lies within half the
+  screen's width is now narrowed as one. Seen in a scripted garage run in 16:9 (Buy Vehicles, the exit question);
+  the buy question itself not, the save used owns every car.
+
+- **The garage's left side in 16:9 covered again**: the black panel between the screen's left side and the garage's
+  frame was narrowed towards its far end, off the screen, so a column of the scene showed there down to the lower
+  corner. It is now laid as the game lays it. Seen in a scripted garage run in 16:9 (vehicle options, vehicle
+  changes, help).
+
+- **The garage's grey squares flashing on a wide screen**: the game now and then draws a frame without them, and on
+  the next one they were taken for letters and narrowed, for a frame. They are now told by the frame before too.
+
+- **From the loading screen to the garage, no more jumps**: the loading screen's picture narrowed for its last
+  second (the garage's screens load while it is still up and it was taken for the garage), and on screens wider
+  than 16:9 the garage's first frame was laid as the loading screen before it. Both are now told by the frame being
+  drawn. Seen in dumps of scripted runs at 16:9 and 21:9.
+
+- **The iris out of a menu keeps the screen's shape** (screens wider than 16:9): on the way to a loading screen the
+  game stops drawing the city and closes an iris over the last picture; that picture was squeezed into a 16:9 box in
+  the middle for those frames. It now stays as wide as the screen until the iris has closed to black, and the
+  loading screen after it opens at 16:9 as before. Seen in dumps of a scripted run at 21:9.
+
+- **The pause menu no longer jumps** (seen on screens wider than 16:9): now and then, for a frame,
+  its panel was drawn further left and wider, as the game lays it. A menu's frames were told apart by the frames
+  shown, but the game starts the next frame before the last one is shown, so a frame could hold only part of the
+  menu. They are now told apart by the buffer each is drawn into. Seen in dumps of a scripted run at 21:9: a jump every
+  4 to 8 frames before, none in about 1000 frames after.
+
+- **Smoke at 60 and 120 fps**: the game's smoke faded and changed its pictures by whole steps a frame, written for the
+  Xbox's frame rate. At 120 fps (and at times at 60) the fading step rounded to nothing, so the smoke of the tyres,
+  the burnouts and the surfaces could stay solid and vanish at once at the end of its life (read in the game's code),
+  and its pictures turned two or four times too fast. One kind of tyre smoke was also emitted once a frame, twice or
+  four times as much as on the Xbox. These now follow the game's time: measured in the log, the smoke systems take the
+  same number of steps a second at 30, 60 and 120 fps. Not yet looked at on screen next to the Xbox; that tyre smoke
+  was not seen in the runs, only its switch. `MC3_TRACE_SMOKE=1` logs the counts every 10 seconds.
+
+- **A stray word in the GPU's commands no longer stops the game** (issue 47, "GPU generated an error", a stop at
+  0041B77A; reported on Linux with Wine or Proton, and seen once in 18 starts on Windows): the game's Direct3D stops
+  with that error when a software method of a kind it has no code for reaches it, which it never sends itself, so the
+  port's reading of the commands was probably out of step. Such a method is now skipped, and `mc3port.log` says where
+  the GPU was reading and the words around it. This is a safeguard, not a fix: the cause of the stream going out of
+  step is not found yet (not reproduced in 40 test starts, nor with a slowed-down drawing thread), so if the game
+  still misbehaves after one of those log lines, send the log. The same words are now written when the commands are
+  read out of step in another way (a call inside a call, a command the GPU does not know, a jump outside the memory):
+  once in a test drive at 21:9 that made the game freeze, with lines like these in the log since November.
+- **On screens wider than 16:9 the menus, the race's texts and the loading screens keep the shape they have in
+  16:9** (21:9 setting): their letters and icons were as much wider as the screen. The map and the garage are laid
+  as in 16:9 in the middle of the picture, the pause and options menus stay at the right side, the race's prompts,
+  time and place come in towards the middle, and the loading and legal screens, shown 16:9 with bars at the sides,
+  are narrowed as there. The radar and the dials stay at the sides. With `hud_aspect = 0` all stay as before; in
+  16:9 the legal screen with the port's credit now keeps the game's width then, as the game's own does.
+- **The map opens with its texts and buttons whole** in 16:9 (issue 36 again). With the game's own dials, the words
+  low on the right and the OK button stayed narrowed for 30 frames (a second at 30 fps). With any HUD, those on the
+  left were split for more frames the higher the frame rate. Both now end a frame or two after the map opens.
+  The same happened as a tournament's standings opened: a few digits showed aside for a moment (issue 45).
+- **Crashes no longer make the music jump and the volume pump**: in a pile-up dozens of effect voices add up to four
+  to six times full scale, and the one limiter on the whole mix took the music down with them, by up to 14 dB,
+  bringing it back over a fifth of a second. The effects now have a limiter of their own, and the songs, the voices'
+  lines and the videos' sound do not go through it: in a scripted race the music goes down by 2 dB at most, briefly.
+  A crash's loudest peaks are a little softer than before, to leave it room.
+- **The nitrous no longer shows full after a pause**: the gauge of mc3port's HUD took what was left when the game
+  came back for a full one.
+- **mc3port's HUD goes away with the game's** when the pause menu or another screen opens, not half a second (a
+  second at 30 fps) later.
+- **A sound bank that failed to load no longer ends the game** (a crash seen in the garage, at 00407027): the game
+  unloaded it as if it had loaded. Its sounds are missing until it loads again. Why loading fails is not known yet:
+  the log now says when it does, with XACT's voice counts.
+- **The game no longer quits at start when its hard disk file cannot be opened** (issue 42): when another program
+  holds `Partition0.raw` (cloud sync of the Documents folder, an antivirus) or it is read-only, mc3port waits a moment
+  and then uses an empty one for that session. The log says which Windows error it was.
+- **No halo round what the headlights light** (issue 32): since 0.4.3 the headlights' light spilled past lit pedestrians,
+  lamp posts and railings as a soft white halo. It is now enlarged from the game's own size as on the Xbox, with
+  almost no blur: smooth on the road above 1x, and kept on what it lights.
+- **No more pale lines down the right edge of the screen at speed** (issue 32): the game keeps its glow in a half-size
+  copy of the picture, 384 pixels across of which it uses 360. Since 0.4.3 mc3port's blur of that copy also took in
+  the unused strip on its right, where light gathered from frame to frame, and brought it into the picture's right
+  edge, which the speed blur then streaked into white vertical lines. The blurs now stop at the picture the game uses
+  and fill the strip with its edge. Seen in a drive at 180-220 km/h with the motion blur on, the old and the new blur
+  taking turns every 10 seconds: the lines with the old one, none with the new.
+- **The song's title in the game's own lettering again** (issue 34): with the game's HUD the game writes the title and
+  artist itself, as on the Xbox and with its proportions, as in the replays, a little smaller (0.9). A long line no
+  longer runs over the radar or the speedometer, nor leaves letters behind there: it is then made a little smaller,
+  alike across and down. mc3port's own title is now only with mc3port's HUD.
+- **The nitrous and ability meters as on the Xbox with the game's HUD** (issue 40): their size is the game's again.
+  They sit a little higher than there, clear of the gear's dial and the radar's ring.
+- **A press of Start or Back no longer lost now and then** (issue 35): 0.4.3 covered quick taps, but a press a little
+  longer than the moment mc3port waits to tell it from Back+Start reached the game for a few milliseconds only, and
+  one let go while the game was busy could be over before it looked. The press now waits for the game to read
+  it, for up to a second.
+- **The keyboard works with a controller connected** (issue 48): it was controller 1 only while no controller was
+  there, so a pad left plugged in, a wheel or a virtual pad from Steam Input made the keyboard do nothing. Keys and
+  controller 1 now work together.
+
 ## 0.4.3 (2026-12-02)
 
 ### Added

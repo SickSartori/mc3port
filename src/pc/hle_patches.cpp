@@ -7,6 +7,8 @@
 #include <cstdint>
 #include <algorithm>
 #include <atomic>
+#include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <map>
 #include <mutex>
@@ -14,8 +16,10 @@
 #include <vector>
 
 #include "pc/exec_memory.h"
+#include "pc/flash_narrow.h"
 #include "pc/frame_step.h"
 #include "pc/game_pause.h"
+#include "pc/input_hle.h"
 #include "pc/log.h"
 #include "pc/nv2a.h"
 #include "pc/renderer_d3d11.h"
@@ -37,8 +41,14 @@ constexpr uint32_t kHalfDegreeSite = 0x002D4B24;   // fmul dword ptr [0x476EBC]
 constexpr float kHalfDegree = 0.0087266462f;        // pi / 360
 volatile float g_half_degree = kHalfDegree;
 
+// The menus drawn on the city's buildings, on a screen wider than 4:3: the camera a little nearer (the angle 87%, about
+// 15% larger), so the menu fills more of the width and less empty city shows beside it (asked 8 Dec 2026). Not in the
+// city, races or the garage, whose camera keeps field_of_view alone.
+constexpr float kMenuView = 0.87f;
+
 void scale_field_of_view() {
-    g_half_degree = kHalfDegree * std::clamp(setting("field_of_view"), 50.0f, 150.0f) / 100;
+    const bool menus = !input_in_world() && !input_in_garage() && renderer_aspect() > 1.34f;
+    g_half_degree = kHalfDegree * std::clamp(setting("field_of_view"), 50.0f, 150.0f) / 100 * (menus ? kMenuView : 1);
 }
 
 void patch_shape_and_field_of_view() {
@@ -159,7 +169,14 @@ void use_fixed_step(float step) {
 std::atomic<bool> g_race_starting{false};
 float nominal_step() { return 1.0f / std::clamp(setting_at_start("frame_rate"), 30.0f, 120.0f); }
 
+// The frames a second the game had on the Xbox where it is now (count * rate: 60 in menus, 30 in races), for what it
+// does once a frame (the smoke below).
+float g_xbox_frame_rate = 30;
+
 void __cdecl set_fixed_step(float rate, uint32_t count) {
+    const float xbox_rate = std::clamp(static_cast<float>(count) * rate, 15.0f, 120.0f);
+    if (xbox_rate != g_xbox_frame_rate) log_line("time: %.0f frames a second on the Xbox here", xbox_rate);
+    g_xbox_frame_rate = xbox_rate;
     *g_fixed_rate = rate;
     *g_fixed_count = count;
     *g_fixed_mode = 1;
@@ -311,6 +328,7 @@ __declspec(naked) void read_get_without_trap() {
 // like the patched loop at 0x4166DD).
 // The game's own KeWaitForSingleObject (in edi at the hook) waits on the event as before, so its set wakes the game
 // at once; a timeout of 1 ms looks at the fence. (Polling with Sleep(1) cost frames: up to 15 ms a wait.)
+void __stdcall wait_near_fence(uint32_t device, uint32_t fence);
 using KeWaitForSingleObjectFunction = int32_t(__stdcall*)(uint32_t object, uint32_t reason, uint32_t mode,
                                                           uint32_t alertable, int64_t* timeout);
 void __cdecl wait_fence_or_event(uint32_t device, uint32_t fence, uint32_t wait_function) {
@@ -327,7 +345,11 @@ void __cdecl wait_fence_or_event(uint32_t device, uint32_t fence, uint32_t wait_
     for (;;) {
         int64_t timeout = -10000;  // 1 ms, relative, in 100 ns
         if (wait(device + 0x1DCC, 6, 1, 0, &timeout) == 0) {  // Executive, UserMode, as the game's own call
+            // The event can be one left set by an earlier wait that ended on its fence, and it comes when the GPU
+            // thread reads the method, before that fence is drawn: either way the fence may not be passed yet, and
+            // the caller (0x416710) then hands out the space behind it without reading GET again.
             ++by_event;
+            wait_near_fence(device, fence);
             break;
         }
         // Most waits outlast 1 ms with the event still to come (the GPU is simply far from the fence): sleep on it
@@ -504,11 +526,376 @@ __declspec(naked) void unlock_cache_traced() {  // thiscall (list, notify), ret 
     }
 }
 
+// The nitrous gauge (0xD4440, hudNitro's draw: edi = the car, esi = the widget, its player at +0xC) at 0xD4486, where
+// it takes the car's nitrous (car +0x180): the bottles it holds (+0xE, the game shows 5 at most), those left (+0x12)
+// and, while one burns (+0x20), what is left of that one (+0x1C). mc3port's HUD draws them. The same bytes in the
+// European and USA executables.
+void __stdcall nitro_gauge_drawn(const uint8_t* widget, const uint8_t* car) {
+    const uint8_t* nitrous = *reinterpret_cast<const uint8_t* const*>(car + 0x180);
+    const int bottles = *reinterpret_cast<const int16_t*>(nitrous + 0x0E);
+    const int full = std::min<int>(*reinterpret_cast<const int16_t*>(nitrous + 0x12), 5);
+    const float burning = nitrous[0x20] ? std::clamp(*reinterpret_cast<const float*>(nitrous + 0x1C), 0.0f, 1.0f) : 0;
+    hud_nitro(*reinterpret_cast<const uint32_t*>(widget + 0x0C), bottles, static_cast<float>(full) + burning);
+}
+__declspec(naked) void nitro_gauge_hook() {
+    __asm {
+        pushad
+        push edi
+        push esi
+        call nitro_gauge_drawn
+        popad
+        mov ecx, dword ptr [edi + 180h]  // the 6 bytes the jump covers
+        push 0x000D448C
+        ret
+    }
+}
+
+// XACT in the game. Its engine (the pointer at 0x410FA8) is made with 176 voices, 168 of them 2D, and a wave bank
+// holds one while it is registered. The game ignores a registration that fails, marks the bank loaded anyway and later
+// unregisters the null pointer, which XACT reads (0x40701F): the crash in the garage. Why a registration fails is not
+// known yet, so a failure goes to the log with XACT's counts. The same bytes in the European and USA executables.
+uint32_t xact_list_length(const uint8_t* head) {
+    uint32_t count = 0;
+    for (const uint8_t* node = *reinterpret_cast<const uint8_t* const*>(head); node && node != head && count < 2000;
+         node = *reinterpret_cast<const uint8_t* const*>(node)) {
+        ++count;
+    }
+    return count;
+}
+
+void log_xact_state(const char* what) {
+    const uint8_t* engine = *reinterpret_cast<const uint8_t* const*>(0x410FA8);
+    if (!engine) return;
+    const auto value = [engine](uint32_t at) { return *reinterpret_cast<const uint32_t*>(engine + at); };
+    log_line("xact: %s: %u 2D and %u 3D voices free, %u released voices kept, %u waiting for a read, %u wave banks, "
+             "%u sounds",
+             what, value(0x80), value(0x88), xact_list_length(engine + 0x1C), xact_list_length(engine + 0x24),
+             xact_list_length(engine + 0x44), xact_list_length(engine + 0x5C));
+}
+
+void log_wave_bank_failure(int32_t result) {
+    static uint32_t logged = 0;
+    if (logged++ >= 20) return;
+    char what[64] = {};
+    std::snprintf(what, sizeof(what), "wave bank not registered (error %08X)", static_cast<uint32_t>(result));
+    log_xact_state(what);
+}
+
+// The first instructions of each function, which the jump covers, then on with the rest of it.
+__declspec(naked) void register_wave_bank_original() {
+    __asm {
+        push esi
+        push edi
+        push 0x00407597
+        push 0x00405A80
+        ret
+    }
+}
+__declspec(naked) void register_streamed_wave_bank_original() {
+    __asm {
+        push esi
+        push edi
+        push 0x004075DA
+        push 0x00405A80
+        ret
+    }
+}
+
+int32_t __stdcall register_wave_bank(void* engine, void* data, uint32_t size, void** bank) {
+    using Function = int32_t(__stdcall*)(void*, void*, uint32_t, void**);
+    const int32_t result = reinterpret_cast<Function>(&register_wave_bank_original)(engine, data, size, bank);
+    if (result < 0) log_wave_bank_failure(result);
+    return result;
+}
+
+int32_t __stdcall register_streamed_wave_bank(void* engine, void* parameters, void** bank) {
+    using Function = int32_t(__stdcall*)(void*, void*, void**);
+    const int32_t result =
+        reinterpret_cast<Function>(&register_streamed_wave_bank_original)(engine, parameters, bank);
+    if (result < 0) log_wave_bank_failure(result);
+    return result;
+}
+
+void __cdecl log_null_wave_bank() {
+    static uint32_t logged = 0;
+    if (logged++ < 20) log_line("xact: a wave bank that was never registered is unregistered: skipped");
+}
+
+// IXACTEngine::UnRegisterWaveBank (stdcall (engine, bank)): without a bank there is nothing to do, and 0 is "done".
+__declspec(naked) void unregister_wave_bank() {
+    __asm {
+        cmp dword ptr [esp + 8], 0
+        je no_bank
+        push esi
+        push edi
+        push 0x00407619
+        push 0x00405A80
+        ret
+    no_bank:
+        call log_null_wave_bank
+        xor eax, eax
+        ret 8
+    }
+}
+
+// --- smoke at 60 and 120 fps ---
+//
+// The game's particles move and age by the frame's step (0x4B2D48), but three things in its smoke count frames, made
+// for the frame rate the game had on the Xbox (g_xbox_frame_rate: 60 in menus, 30 in races):
+//  - a tyre smoke (0x79BB0, per car, while [[0x4D6308]] is on): each wheel whose flag says it slips emits one particle
+//    a frame (Emit(1), 0x7A160). Now one an Xbox frame at any frame rate,
+//    a count kept per car and wheel in 1/120 s.
+//  - the second kind of particles (update 0x21E380: surface, skid and burnout smoke) fade and turn by whole steps a
+//    frame, written for 1/60 s and scaled by step * 60, then cut to whole numbers (cvttss2si 0x21E586, 0x21E5DD): at
+//    120 fps a -1 a sixtieth became 0 a frame and the smoke never faded, then vanished at the end of its life. The
+//    scale is now the whole sixtieths a clock kept for the system passed this frame: 2 at 30 fps as before, 1 at 60,
+//    0 or 1 at 120. Its size, a float, keeps growing by step * 60 (0x21E5E8).
+//  - the same system turns its pictures one frame a call (0x21E6B0) and counts [this+0x3C] down by one (0x21E728): now
+//    by the Xbox frames that clock passed.
+// Particles do not move cars, but their emitter may draw the game's random numbers: the counts restart with each
+// race and its replay (race_state_changed), and they follow the replay's steps, so both emit alike.
+
+struct WheelSmoke {
+    uint32_t car;
+    uint32_t ticks[4];  // 1/120 s not yet emitted, per wheel
+};
+WheelSmoke g_wheel_smoke[16] = {};
+uint32_t g_wheel_smoke_next = 0;  // slot taken when no slot has the car
+
+// MC3_TRACE_SMOKE=1: the tyre smoke's calls and particles every 10 s (diagnostic).
+const bool g_trace_smoke = GetEnvironmentVariableA("MC3_TRACE_SMOKE", nullptr, 0) != 0;
+uint32_t g_smoke_calls = 0, g_smoke_emitted = 0, g_smoke_updates = 0, g_smoke_sixtieths = 0;
+
+void trace_smoke() {
+    static uint64_t next = 0;
+    const uint64_t now = GetTickCount64();
+    if (next == 0) next = now + 10000;
+    if (now < next) return;
+    next = now + 10000;
+    const auto* flag = *reinterpret_cast<const uint8_t* const*>(0x4D6308);  // the tyre smoke's switch (0x7A002)
+    log_line("smoke: last 10 s, tyre smoke %u calls, %u particles (switch %d); particle updates %u, %u sixtieths",
+             g_smoke_calls, g_smoke_emitted, flag ? *flag : -1, g_smoke_updates, g_smoke_sixtieths);
+    g_smoke_calls = g_smoke_emitted = g_smoke_updates = g_smoke_sixtieths = 0;
+}
+
+// Particles for this car's wheel (0..3) this frame: one an Xbox frame of game time.
+uint32_t __cdecl tyre_smoke_count(uint32_t car, uint32_t wheel) {
+    WheelSmoke* slot = nullptr;
+    for (WheelSmoke& s : g_wheel_smoke) {
+        if (s.car == car) slot = &s;
+    }
+    if (!slot) {
+        slot = &g_wheel_smoke[g_wheel_smoke_next++ % 16];
+        *slot = {car, {}};
+    }
+    uint32_t& ticks = slot->ticks[wheel & 3];
+    ticks += static_cast<uint32_t>(std::lround(std::clamp(*g_step, 0.0f, 1.0f) * 120));
+    const auto per_particle = static_cast<uint32_t>(std::lround(120 / g_xbox_frame_rate));
+    const uint32_t count = ticks / per_particle;
+    ticks %= per_particle;
+    if (g_trace_smoke) {
+        ++g_smoke_calls;
+        g_smoke_emitted += count;
+        trace_smoke();
+    }
+    return count;
+}
+
+// Replaces "mov ecx,[5018E0h]; mov edx,[ecx]; push 1; call [edx+10h]" at 0x7A160 (esi the car, ebp the wheel times
+// 0x14), back at 0x7A16D.
+__declspec(naked) void tyre_smoke_emit() {
+    __asm {
+        mov eax, ebp
+        mov ecx, 0x14
+        xor edx, edx
+        div ecx
+        push eax
+        push esi
+        call tyre_smoke_count
+        add esp, 8
+        test eax, eax
+        jz done
+        push eax
+        mov ecx, 0x005018E0
+        mov ecx, dword ptr [ecx]
+        mov edx, dword ptr [ecx]
+        call dword ptr [edx + 10h]
+    done:
+        push 0x0007A16D
+        ret
+    }
+}
+
+uint32_t g_particle_frames = 0;  // this call's Xbox frames, for the pictures and the countdown
+float g_particle_growth = 0;     // this call's step * 60 as before, for the size, which grows smoothly
+
+// The scale for the whole steps: sixtieths (and Xbox frames) that pass on this system's clock in this step. The
+// clock is the port's: [this+0x40] starts again every update. Kept under a second, a whole number of both.
+std::map<uint32_t, float> g_particle_clocks;
+
+float __cdecl particle_sixtieths(uint32_t system, float step) {
+    if (g_particle_clocks.size() > 256) g_particle_clocks.clear();  // systems come and go with the places
+    float& clock = g_particle_clocks[system];
+    const uint32_t sixtieths = whole_steps_passed(clock, step, 60);
+    g_particle_frames = whole_steps_passed(clock, step, g_xbox_frame_rate);
+    g_particle_growth = step * 60;
+    if (step > 0) clock = std::fmod(clock + step, 1.0f);
+    if (g_trace_smoke) {
+        ++g_smoke_updates;
+        g_smoke_sixtieths += sixtieths;
+        trace_smoke();
+    }
+    return static_cast<float>(sixtieths);
+}
+
+// Replaces "mulss xmm0,[448DF0h]" (step * 60) at 0x21E392 (ebp the system, xmm0 and xmm5 the step), back at 0x21E39A.
+__declspec(naked) void particle_scale() {
+    __asm {
+        sub esp, 8
+        movss dword ptr [esp + 4], xmm5
+        mov dword ptr [esp], ebp
+        call particle_sixtieths
+        fstp dword ptr [esp]
+        movss xmm0, dword ptr [esp]
+        mov eax, 0x004B2D48
+        movss xmm5, dword ptr [eax]  // the step again, as 0x21E383 read it
+        add esp, 8
+        push 0x0021E39A
+        ret
+    }
+}
+
+// Replaces "movss xmm1,[eax+20h]; lea ecx,[ebx+edx+4]; mulss xmm1,xmm0" at 0x21E5E8, back at 0x21E5F5: the size
+// grows by step * 60 as before, not by whole sixtieths.
+__declspec(naked) void particle_growth() {
+    __asm {
+        movss xmm1, dword ptr [eax + 20h]
+        lea ecx, [ebx + edx + 4]
+        mulss xmm1, g_particle_growth
+        push 0x0021E5F5
+        ret
+    }
+}
+
+// Replaces the picture's next frame at 0x21E6A5 (ecx the first, esi the end, eax free), back at 0x21E6BA:
+// first + (frame - first + Xbox frames) % (end - first).
+__declspec(naked) void particle_picture() {
+    __asm {
+        mov eax, dword ptr [ebp + 10h]
+        lea edi, [ebx + eax]
+        movsx eax, byte ptr [edi]
+        sub eax, ecx
+        add eax, g_particle_frames
+        sub esi, ecx
+        cdq
+        idiv esi
+        add dl, cl
+        mov byte ptr [edi], dl
+        push 0x0021E6BA
+        ret
+    }
+}
+
+// Replaces the countdown at 0x21E721 ("if ([ebp+3Ch] > 0) [ebp+3Ch]--"), back at 0x21E72C; not below 0.
+__declspec(naked) void particle_countdown() {
+    __asm {
+        mov eax, dword ptr [ebp + 3Ch]
+        test eax, eax
+        jle done
+        sub eax, g_particle_frames
+        jge store
+        xor eax, eax
+    store:
+        mov dword ptr [ebp + 3Ch], eax
+    done:
+        push 0x0021E72C
+        ret
+    }
+}
+
+// --- camera shake at 60 and 120 fps (issue 41) ---
+//
+// The camera's shakes (tune/camera/default.camfx: Shake, Rumble and DrivingRumble, the last one on while driving
+// fast) add per axis amp * sin(phase), the phase moving by freq * the frame's time, and a random offset within
+// +-random (0x2C4DB0, called three times a frame by 0x2C4F50). The sine follows time, but the random offset was drawn
+// anew every frame: 30 times a second in a race on the Xbox, 120 here at 120 fps, so the camera shook four times as
+// fast. It now changes once an Xbox frame of the frame's time (g_xbox_frame_rate) and is held in between. The game's
+// random numbers are still drawn on every call, as before, so nothing else that draws them sees a different sequence.
+
+float* const g_frame_time = reinterpret_cast<float*>(0x4B2D70);  // the frame's time, set by the time manager
+uint32_t* const g_random_state = reinterpret_cast<uint32_t*>(0x4B2D04);
+
+struct ShakeHold {
+    float clock = 0;  // under a second, a whole number of Xbox frames
+    float offset[3] = {};
+    bool drawn = false;
+};
+std::map<const float*, ShakeHold> g_shake_holds;  // by the wave's phase, three a shake
+
+// MC3_TRACE_SHAKE=1: the waves computed and the random offsets taken every 10 s (diagnostic).
+const bool g_trace_shake = GetEnvironmentVariableA("MC3_TRACE_SHAKE", nullptr, 0) != 0;
+uint32_t g_shake_calls = 0, g_shake_taken = 0;
+
+void __cdecl camera_shake_wave(float* phase, const float* random, float* out, const float* frequency,
+                               const float* amplitude, float rate, float scale) {
+    const float time = *g_frame_time;
+    if (g_shake_holds.size() > 256) g_shake_holds.clear();  // cameras come and go
+    ShakeHold& hold = g_shake_holds[phase];
+    const bool take = !hold.drawn || whole_steps_passed(hold.clock, time, g_xbox_frame_rate) > 0;
+    for (int i = 0; i < 3; ++i) {
+        phase[i] += frequency[i] * (time * rate);
+        *g_random_state = *g_random_state * 214013 + 2531011;
+        const float drawn = static_cast<float>((*g_random_state >> 16) & 0x7FFF);
+        const float low = 0 - random[i];
+        if (take) hold.offset[i] = (random[i] - low) * drawn * (1.0f / 32768) + low;
+        out[i] = (hold.offset[i] + amplitude[i] * static_cast<float>(std::sin(phase[i]))) * scale;
+    }
+    hold.drawn = true;
+    if (time > 0) hold.clock = std::fmod(hold.clock + time, 1.0f);
+    if (g_trace_shake) {
+        ++g_shake_calls;
+        g_shake_taken += take;
+        static uint64_t next = 0;
+        const uint64_t now = GetTickCount64();
+        if (next == 0) log_line("camera shake: the first wave");
+        if (next == 0) next = now + 10000;
+        if (now >= next) {
+            next = now + 10000;
+            log_line("camera shake: last 10 s, %u waves, %u random offsets taken (%.0f Xbox frames a second)",
+                     g_shake_calls, g_shake_taken, g_xbox_frame_rate);
+            g_shake_calls = g_shake_taken = 0;
+        }
+    }
+}
+
+// Replaces the wave at 0x2C4DB0: ecx the phase, edx the random range, eax the result (returned in eax), then on the
+// stack the frequency, the amplitude, the rate and the scale (the caller removes them). After "push eax" each
+// argument in turn is 0x14 above esp.
+__declspec(naked) void camera_shake_wave_hook() {
+    __asm {
+        push eax
+        push dword ptr [esp + 14h]  // scale
+        push dword ptr [esp + 14h]  // rate
+        push dword ptr [esp + 14h]  // amplitude
+        push dword ptr [esp + 14h]  // frequency
+        push eax
+        push edx
+        push ecx
+        call camera_shake_wave
+        add esp, 28
+        pop eax
+        ret
+    }
+}
+
 // The race's state (0x1C3B70, thiscall (state), ret 4; called with 2 by 0x273537 for a new race and for its replay):
 // from 2 to the next state the fixed step is the frame rate's (g_race_starting).
 void __stdcall race_state_changed(uint32_t state) {
     if (state == 2) {
         g_race_starting = true;
+        std::fill(std::begin(g_wheel_smoke), std::end(g_wheel_smoke), WheelSmoke{});
+        g_particle_clocks.clear();
+        g_wheel_smoke_next = 0;
         g_frame_period = nominal_step();
         use_fixed_step(g_frame_period);
     } else {
@@ -538,16 +925,26 @@ struct JumpPatch {
 
 // The song's title on a song change: the function at 0x1BDF0 looks the song's text up (or takes a custom soundtrack's
 // name) and gives it to the HUD's message 0x18 with "call 0xB4B10" at 0x1BEDC (ecx = the HUD's messages, then 0x18
-// and the text, UTF-16, on the stack). mc3port takes the text there to draw it itself, with any HUD (hud.cpp), and
-// gives the game an empty one: its own letters are 4:3 wide in 16:9 and narrowing them on screen kept missing some
-// (brackets, the camera before a race, issue 34). The same bytes in the European and the USA executables. (With the
-// pause menu up the text goes to 0x144220 instead, the Flash variable "musicTrack": not taken.)
+// and the text, UTF-16, on the stack). mc3port takes the text there. With its own HUD it draws it itself (hud.cpp)
+// and gives the game an empty one; with the game's HUDs the game writes it, as on the Xbox, narrowed to the right
+// width on screen (renderer_game.cpp; issue 34, asked to stay the game's on 3 Dec 2026). The same bytes in the
+// European and the USA executables. (With the pause menu up the text goes to 0x144220 instead, the Flash variable
+// "musicTrack": not taken.) A pick whose song the game did not take shows no title (song_pick_dropped).
 const wchar_t kNoTitle[1] = {};
+const wchar_t* g_title_for_game = nullptr;  // what the game's HUD is given: the text, or kNoTitle
+
+bool song_pick_dropped();
 
 void __cdecl song_title_set(const wchar_t* text) {
+    if (song_pick_dropped()) {
+        log_line("music: the song picked was not taken (the one that just ended, or not found): its title not shown");
+        g_title_for_game = kNoTitle;
+        return;
+    }
     char utf8[512] = {};
     if (text) WideCharToMultiByte(CP_UTF8, 0, text, -1, utf8, sizeof(utf8) - 1, nullptr, nullptr);
     hud_song_title(utf8);
+    g_title_for_game = hud_enabled() ? kNoTitle : text;
 }
 
 __declspec(naked) void song_title_hook() {
@@ -557,14 +954,302 @@ __declspec(naked) void song_title_hook() {
         call song_title_set
         add esp, 4
         popad
-        mov dword ptr [esp + 4], offset kNoTitle
+        push eax
+        mov eax, dword ptr [g_title_for_game]
+        mov dword ptr [esp + 8], eax  // the text's place, past the pushed eax
+        pop eax
         push 0x0001BEE1  // as the call did: its return address, then the function
         push 0x000B4B10
         ret
     }
 }
 
+// The garage's menus on a screen wider than 4:3 and up to 16:9, narrowed in the game's SWF player (flash_narrow.h).
+// A movie is drawn by 0x64A20: it builds an identity state for the root and calls the root's Render (0x659D0,
+// thiscall, the parent's state on the stack, ret 4). Render writes an instance's world matrix (0x65ABC: esi the
+// instance, nothing drawn yet) and then draws its character, a leaf (0x65B98: "mov ecx,[esi+4]; mov edx,[ecx];
+// push eax; push ebp; call [edx+4]"), or its children. The garage's movies are drawn twice: once to measure, the
+// leaves' draws skipped, then for real, each group's world narrowed. The same bytes in the European and USA executables.
+// Wider than 16:9 the renderer lays the garage as on a 16:9 screen in the middle (renderer_game.cpp).
+struct FlashWorld {
+    float m[6];
+};
+struct FlashFrame {
+    FlashExtents counted;
+    std::map<const uint8_t*, FlashWorld> wide;
+    std::map<const uint8_t*, bool> unseen;
+    FlashAnchors anchors;
+    float factor = 1;
+    bool measuring = false, narrowing = false;
+};
+FlashFrame g_flash;
+
+// Measuring: the leaf's extent, its draw skipped. Drawing: a wide piece as laid, an unseen one skipped.
+bool __stdcall flash_leaf_drawn(uint8_t* instance) {
+    float* w = reinterpret_cast<float*>(instance + kFlashWorld);
+    if (!g_flash.measuring) {
+        if (!g_flash.narrowing) return false;
+        if (const auto wide = g_flash.wide.find(instance); wide != g_flash.wide.end()) {
+            std::memcpy(w, wide->second.m, sizeof(wide->second.m));
+        }
+        return g_flash.unseen.count(instance) != 0;
+    }
+    const uint8_t* character = flash_at<const uint8_t*>(instance, kFlashCharacter);
+    FlashExtent e;
+    if (character && character[4] == kFlashShape) {
+        e = flash_shape_extent(character, w);
+    } else if (character && character[4] == kFlashEditText) {
+        const float point = flash_text_point(character, w);
+        e.take(point, point);
+    } else {
+        e.take(w[4], w[4]);  // a static text or a button: where it is placed
+    }
+    if (!e.any()) return true;
+    switch (flash_piece(e)) {
+    case FlashPiece::unseen:
+        g_flash.unseen[instance] = true;
+        break;
+    case FlashPiece::wide:
+        std::memcpy(g_flash.wide[instance].m, w, sizeof(FlashWorld::m));
+        break;
+    case FlashPiece::counted:
+        g_flash.counted[instance] = e;
+        break;
+    }
+    return true;
+}
+__declspec(naked) void flash_leaf_hook() {
+    __asm {
+        pushad
+        push esi
+        call flash_leaf_drawn
+        test al, al
+        popad
+        jnz skip
+        mov ecx, dword ptr [esi + 4]  // the 5 bytes the jump covers
+        mov edx, dword ptr [ecx]
+        push 0x00065B9D
+        ret
+    skip:
+        push 0x00065BA2  // past "push eax; push ebp; call [edx+4]"
+        ret
+    }
+}
+
+// Drawing: a group's world narrowed, before its children take it.
+void __stdcall flash_instance_placed(uint8_t* instance) {
+    if (!g_flash.narrowing) return;
+    const auto found = g_flash.anchors.find(instance);
+    if (found != g_flash.anchors.end()) {
+        flash_narrow_world(reinterpret_cast<float*>(instance + kFlashWorld), g_flash.factor, found->second);
+    }
+}
+__declspec(naked) void flash_instance_hook() {
+    __asm {
+        pushad
+        push esi
+        call flash_instance_placed
+        popad
+        lea eax, [edi + 38h]  // the 7 bytes the jump covers
+        push eax
+        lea ecx, [esi + 38h]
+        push 0x00065AC3
+        ret
+    }
+}
+
+// The garage's two movies: one holds the clip "garage" (its menus), the other "bot2" (its frame, prompts and help).
+bool flash_is_garage(const uint8_t* root) {
+    for (const uint8_t* c = flash_at<const uint8_t*>(root, kFlashChild); c; c = flash_at<const uint8_t*>(c, kFlashNext)) {
+        const char* name = flash_at<const char*>(c, 0x7C);
+        if (name && (!std::strcmp(name, "garage") || !std::strcmp(name, "bot2"))) return true;
+    }
+    return false;
+}
+__declspec(naked) void __stdcall flash_render(const uint8_t* /*root*/, const void* /*state*/) {
+    __asm {
+        mov ecx, dword ptr [esp + 4]
+        push dword ptr [esp + 8]
+        mov eax, 0x000659D0
+        call eax
+        ret 8
+    }
+}
+void __stdcall flash_movie_drawn(const void* state, const uint8_t* root) {
+    g_flash.narrowing = false;
+    // The game's 4:3 stage over the picture: narrowed by 4:3 over the picture's shape (16:9: 0.75).
+    const float aspect = renderer_aspect();
+    if (!hud_aspect_on() || aspect < 1.34f || aspect > 16.0f / 9.0f + 0.01f) return;
+    if (!root || !input_in_garage() || !flash_is_garage(root)) return;
+    g_flash.counted.clear(), g_flash.wide.clear(), g_flash.unseen.clear();
+    g_flash.measuring = true;
+    flash_render(root, state);
+    g_flash.measuring = false;
+    g_flash.anchors = flash_groups(root, g_flash.counted);
+    g_flash.factor = 4.0f / 3.0f / aspect;
+    g_flash.narrowing = true;
+}
+__declspec(naked) void flash_movie_hook() {
+    __asm {
+        pushad
+        push dword ptr [esp + 84h]  // the root: [esp+64h] here, read as [esp+68h] after the push below
+        lea eax, [esp + 28h]        // the root's state: [esp+4] here
+        push eax
+        call flash_movie_drawn
+        popad
+        lea ecx, [esp + 4]  // the 5 bytes the jump covers
+        push ecx
+        push 0x00064A86
+        ret
+    }
+}
+
+// A song picked at random (issue 43: songs that change by themselves). The game's music update (0x1D190) jumps to
+// 0x1CA60 when its player's stream reads as not playing: the end of a song, an event's start, or a stream cut short.
+// The D-pad goes through 0x1CB10 instead. Logged: who jumped there, how long since the last pick, and the player's two
+// slots as the update read them (+0x0C state, +0x1C, the stream's state at +0x0C and its "playing" method, vtable
+// +0x48), to tell a status gap right after a start from a song cut short. The same bytes in the European and the USA
+// executables.
+template <typename T>
+bool read_game(uint32_t address, T& value) {
+    if (address < 0x10000) return false;  // contiguous memory lies above 0x80000000
+    __try {
+        value = *reinterpret_cast<const T*>(address);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+// The pick of a song at random (0x1CA60) asks for it (0x60350), then shows its title (0x1BDF0). The ask is dropped
+// when the song is the one that just ended (the slot's +0x18) or is not found, and the next frame picks again: two
+// titles came one over the other (issue 43). The slot's song and request before the pick, to tell at the title.
+uint32_t g_pick_slot = 0, g_pick_song = 0, g_pick_request = 0;
+uint64_t g_pick_at = 0;  // the title follows the pick in the same call; 0 once read
+
+void __cdecl song_picked(uint32_t music, uint32_t caller) {
+    static uint64_t last = 0;
+    const uint64_t now = GetTickCount64();
+    {
+        uint32_t player = 0;
+        g_pick_slot = g_pick_song = g_pick_request = 0;
+        if (read_game(0x005364B4, player) && player && read_game(player + 8, g_pick_slot) && g_pick_slot) {
+            read_game(g_pick_slot + 0x18, g_pick_song);
+            read_game(g_pick_slot + 0x1C, g_pick_request);
+        }
+        g_pick_at = now;
+    }
+    char line[512];
+    int used = std::snprintf(line, sizeof(line), "music: song picked at random, from %08X, %llu ms after the last",
+                             caller, last ? static_cast<unsigned long long>(now - last) : 0ull);
+    last = now;
+    uint32_t player = 0, guard = 0;
+    read_game(0x005364B4, player);
+    read_game(music + 0xC, guard);
+    float guard_s = 0;
+    std::memcpy(&guard_s, &guard, 4);
+    used += std::snprintf(line + used, sizeof(line) - used, "; guard %.2f s", guard_s);
+    for (uint32_t i = 0; i < 2; ++i) {
+        uint32_t slot = 0, kind = 0, state = 0, id = 0, preparing = 0, stream = 0, stream_state = 0, vtable = 0,
+                 playing = 0;
+        if (!read_game(player + 8 + 4 * i, slot) || !slot) {
+            used += std::snprintf(line + used, sizeof(line) - used, "; slot %u: none", i);
+            continue;
+        }
+        read_game(slot + 8, kind);
+        read_game(slot + 0xC, state);
+        read_game(slot + 0x10, id);
+        read_game(slot + 0x1C, preparing);
+        if (read_game(slot + 0x14, stream) && stream) {
+            read_game(stream + 0xC, stream_state);
+            if (read_game(stream, vtable)) read_game(vtable + 0x48, playing);
+        }
+        used += std::snprintf(line + used, sizeof(line) - used,
+                              "; slot %u: kind %u state %u id %u +1C %u, stream %08X state %u playing() at %08X", i,
+                              kind, state, id, preparing, stream, stream_state, playing);
+    }
+    log_line("%s", line);
+}
+
+// At the title after a pick: whether its ask was dropped (the slot's song and request as before it).
+bool song_pick_dropped() {
+    const bool due = g_pick_at && GetTickCount64() - g_pick_at < 100;
+    g_pick_at = 0;
+    if (!due) return false;
+    uint32_t song = 0, request = 0;
+    if (!g_pick_slot || !read_game(g_pick_slot + 0x18, song) || !read_game(g_pick_slot + 0x1C, request)) return false;
+    return song == g_pick_song && request == g_pick_request;
+}
+
+__declspec(naked) void song_pick_hook() {
+    __asm {
+        pushad
+        push dword ptr [esp + 32]  // who jumped here: the return address left by the update's caller
+        push ecx                   // the music object
+        call song_picked
+        add esp, 8
+        popad
+        sub esp, 40h               // the 6 bytes the jump covers
+        push esi
+        mov esi, ecx
+        push 0x0001CA66
+        ret
+    }
+}
+
+// A music slot's stream started (0x21A430, vtable +0x08; the slot update 0x60970 calls it when it swaps in the next
+// song). It returns without starting when its volume (own +0x24 times its group's +0x0C) is under 0.005, when it has
+// no sound (+0x04 and +0x1C both 0), when its sound answers neither 0 nor 1 (vtable +0x10), or when no voice is free
+// (+0x14 0 and the pool empty). Logged, to tell these apart when a song just picked does not start (issue 43).
+void __cdecl music_stream_started(uint32_t stream) {
+    uint32_t player = 0, music_stream = 0;
+    read_game(0x005364B4, player);
+    bool music = false;
+    for (uint32_t i = 0; i < 2 && !music; ++i) {
+        uint32_t slot = 0;
+        music = read_game(player + 8 + 4 * i, slot) && slot && read_game(slot + 0x14, music_stream) &&
+                music_stream == stream;
+    }
+    if (!music) return;
+    float own = 0, group_volume = 0;
+    uint32_t group = 0, sound = 0, wave = 0, voice = 0, state = 0, pool = 0;
+    read_game(stream + 0x24, own);
+    if (read_game(stream + 8, group) && group) read_game(group + 0xC, group_volume);
+    read_game(stream + 4, sound);
+    read_game(stream + 0x1C, wave);
+    read_game(stream + 0x14, voice);
+    read_game(stream + 0xC, state);
+    read_game(0x004B2E20, pool);
+    log_line("music: stream %08X started: volume %.3f x group %08X %.3f, sound %08X, +1C %08X, voice %08X, state %u, "
+             "free voices %s",
+             stream, own, group, group_volume, sound, wave, voice, state, pool == 0x004B2E18 ? "none" : "some");
+}
+
+__declspec(naked) void music_stream_start_hook() {
+    __asm {
+        pushad
+        push ecx
+        call music_stream_started
+        add esp, 4
+        popad
+        sub esp, 10h  // the 6 bytes the jump covers
+        push esi
+        mov esi, ecx
+        push 0x0021A436
+        ret
+    }
+}
+
 const JumpPatch kJumpPatches[] = {
+    {"Song picked at random, logged", 0x0001CA60, {0x83, 0xEC, 0x40, 0x56, 0x8B, 0xF1},
+     reinterpret_cast<const void*>(&song_pick_hook)},
+    {"music stream started, logged", 0x0021A430, {0x83, 0xEC, 0x10, 0x56, 0x8B, 0xF1},
+     reinterpret_cast<const void*>(&music_stream_start_hook)},
+    {"garage menus, the movie drawn", 0x00064A81, {0x8D, 0x4C, 0x24, 0x04, 0x51},
+     reinterpret_cast<const void*>(&flash_movie_hook)},
+    {"garage menus, an object placed", 0x00065ABC, {0x8D, 0x47, 0x38, 0x50, 0x8D, 0x4E, 0x38},
+     reinterpret_cast<const void*>(&flash_instance_hook)},
+    {"garage menus, a piece drawn", 0x00065B98, {0x8B, 0x4E, 0x04, 0x8B, 0x11}, reinterpret_cast<const void*>(&flash_leaf_hook)},
     {"Song title drawn by mc3port",0x0001BEDC, {0xE8, 0x2F, 0x8C, 0x09, 0x00},
      reinterpret_cast<const void*>(&song_title_hook)},
     {"D3D fence wait, near: sleeps", 0x004166CD, {0x8B, 0x56, 0x30, 0x8B, 0x76, 0x2C},
@@ -588,6 +1273,26 @@ const JumpPatch kJumpPatches[] = {
      reinterpret_cast<const void*>(&race_state_set)},
     {"time manager fixed step in replays", 0x0020B942, {0xF3, 0x0F, 0x10, 0x05, 0x58, 0x2D, 0x4B, 0x00},
      reinterpret_cast<const void*>(&replay_fixed_step)},
+    {"nitrous bottles, for the HUD", 0x000D4486, {0x8B, 0x8F, 0x80, 0x01, 0x00, 0x00},
+     reinterpret_cast<const void*>(&nitro_gauge_hook)},
+    {"XACT RegisterWaveBank", 0x00407590, {0x56, 0x57, 0xE8, 0xE9, 0xE4, 0xFF, 0xFF},
+     reinterpret_cast<const void*>(&register_wave_bank)},
+    {"XACT RegisterStreamedWaveBank", 0x004075D3, {0x56, 0x57, 0xE8, 0xA6, 0xE4, 0xFF, 0xFF},
+     reinterpret_cast<const void*>(&register_streamed_wave_bank)},
+    {"XACT UnRegisterWaveBank", 0x00407612, {0x56, 0x57, 0xE8, 0x67, 0xE4, 0xFF, 0xFF},
+     reinterpret_cast<const void*>(&unregister_wave_bank)},
+    {"tyre smoke, by Xbox frames", 0x0007A160, {0x8B, 0x0D, 0xE0, 0x18, 0x50, 0x00, 0x8B, 0x11, 0x6A, 0x01, 0xFF, 0x52, 0x10},
+     reinterpret_cast<const void*>(&tyre_smoke_emit)},
+    {"particle fade, whole sixtieths", 0x0021E392, {0xF3, 0x0F, 0x59, 0x05, 0xF0, 0x8D, 0x44, 0x00},
+     reinterpret_cast<const void*>(&particle_scale)},
+    {"particle size, by the step", 0x0021E5E8, {0xF3, 0x0F, 0x10, 0x48, 0x20, 0x8D, 0x4C, 0x13, 0x04, 0xF3, 0x0F, 0x59, 0xC8},
+     reinterpret_cast<const void*>(&particle_growth)},
+    {"particle pictures, by Xbox frames", 0x0021E6A5, {0x8B, 0x45, 0x10, 0x8D, 0x3C, 0x03, 0x0F, 0xBE, 0x07},
+     reinterpret_cast<const void*>(&particle_picture)},
+    {"camera shake, random by Xbox frames", 0x002C4DB0, {0x83, 0xEC, 0x0C, 0xF3, 0x0F, 0x10, 0x05, 0x70, 0x2D, 0x4B, 0x00},
+     reinterpret_cast<const void*>(&camera_shake_wave_hook)},
+    {"particle countdown, by Xbox frames", 0x0021E721, {0x8B, 0x45, 0x3C, 0x85, 0xC0, 0x7E, 0x04, 0x48, 0x89, 0x45, 0x3C},
+     reinterpret_cast<const void*>(&particle_countdown)},
     {"D3D kick-off", 0x004163E7, {0x8B, 0x88, 0x10, 0x04, 0x10}, reinterpret_cast<const void*>(&kick_off_without_trap)},
     {"D3D read of GET", 0x00416260, {0x8B, 0x81, 0x20, 0x1C, 0x00}, reinterpret_cast<const void*>(&read_get_without_trap)},
 };
@@ -621,12 +1326,38 @@ const Patch kPatches[] = {
     // the interrupt, two threads here where the Xbox had one, so a blank can be counted twice and skip the target: the
     // flip then waits for the count to come round. Retire at or past the target (jl: not yet while count < target).
     {"D3D flip retirement at or past the target", 0x0041B1B4, {0x75, 0x7F, 0xC7, 0x01, 0x00, 0x00}, {0x7C, 0x7F}},
+    // A stream the game reads while driving (0x130D80, its blocks decoded at 0x132330) is filled by its own thread a
+    // block ahead (0x130C60, which looks again every millisecond). When the reader catches up it sleeps 100 ms before
+    // looking again: a 100 ms hitch on screen (two of them, 200), seen in the hitch log of a city drive with the game's
+    // thread in that sleep and the filling thread idle. It looks again after 1 ms. The same bytes in the European and
+    // the USA executables.
+    {"stream reader's wait for its next block, 1 ms", 0x00130DFD, {0x6A, 0x64, 0xE8, 0xDC, 0x0D, 0x07, 0x00}, {0x6A, 0x01}},
+    // The rewards screen hands each reward movie its layout (targetMenuHeight from the movie's FlashHeight, offsets)
+    // for a count of 5 frames after loading it, then stops. An item reward's movie sets FlashHeight from the length of
+    // its text only from its fourth frame: 5 frames at 30 fps covered that, at the port's 60 fps the count ran out
+    // first and the frame kept the movie's starting 70, ending under the picture with the text and OK bare. 10
+    // frames, the same sixth of a second as at 30 fps.
+    {"rewards screen layout count, after loading a reward", 0x0018937E, {0xC7, 0x87, 0x20, 0x02, 0x00, 0x00, 0x05},
+     {0xC7, 0x87, 0x20, 0x02, 0x00, 0x00, 0x0A}},
+    {"rewards screen layout count, on showing", 0x001891C8, {0xC7, 0x86, 0x20, 0x02, 0x00, 0x00, 0x05},
+     {0xC7, 0x86, 0x20, 0x02, 0x00, 0x00, 0x0A}},
+    {"rewards screen layout count, on creation", 0x00189919, {0xC7, 0x86, 0x20, 0x02, 0x00, 0x00, 0x05},
+     {0xC7, 0x86, 0x20, 0x02, 0x00, 0x00, 0x0A}},
     {"XACT reads in flight", 0x0040B5B0,
      {0xFF, 0x76, 0x40, 0x8B, 0x0D, 0xA8, 0x0F, 0x41, 0x00, 0xE8, 0x7E, 0xAA, 0xFF, 0xFF, 0x85, 0xC0, 0x75, 0x03, 0x80, 0x26, 0xF7},
      {0x83, 0x7E, 0x4C, 0x00, 0x74, 0x0F, 0x80, 0x26, 0xF7, 0xEB, 0x0A}},  // cmp; je 40B5C5; and; jmp 40B5C5
 };
 
 }  // namespace
+
+// MC3_TRACE_XACT=1: XACT's counts every 10 s (diagnostic), from DirectSoundDoWork on the game's thread.
+void trace_xact() {
+    static const bool enabled = GetEnvironmentVariableA("MC3_TRACE_XACT", nullptr, 0) != 0;
+    static uint64_t next = 0;
+    if (!enabled || GetTickCount64() < next) return;
+    next = GetTickCount64() + 10000;
+    log_xact_state("now");
+}
 
 // On the GPU thread, for each new frame shown: `vblanks` since the previous one. The average over the last frames sets
 // the fixed step, so that game time follows real time even when frames come late now and then.

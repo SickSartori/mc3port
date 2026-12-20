@@ -18,4 +18,7 @@ int32_t* career_money();
 // follows how long its frames really stay on screen (see hle_patches.cpp, frame step).
 void time_frame_shown(uint32_t vblanks);
 
+// MC3_TRACE_XACT=1: logs XACT's voice counts every 10 s.
+void trace_xact();
+
 }  // namespace xport::pc

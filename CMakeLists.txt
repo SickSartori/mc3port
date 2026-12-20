@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(mc3port VERSION 0.4.3 LANGUAGES C CXX)
+project(mc3port VERSION 0.4.4 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -60,6 +60,7 @@ if(WIN32)
         ${XPORT_RUNTIME_SOURCES}
         src/pc/archive_mods.cpp
         src/pc/audio_mixer.cpp
+        src/pc/audio_reverb.cpp
         src/pc/decal_pages.cpp
         src/pc/dsound_hle.cpp
         src/pc/game_disc.cpp
@@ -71,6 +72,7 @@ if(WIN32)
         src/pc/keyboard_bindings.cpp
         src/pc/launcher_art.cpp
         src/pc/launcher_ui.cpp
+        src/pc/legal_screen.cpp
         src/pc/loading_music.cpp
         src/pc/nv2a.cpp
         src/pc/nv2a_kelvin.cpp
@@ -110,7 +112,7 @@ if(WIN32)
     )
     # The pictures and translation the game looks for beside mc3.exe, as the packages have them: without them a build
     # started from its own folder showed the game's radar with mc3port's HUD, the game's logo without PC Port, and had no HD HUD nor Português.
-    foreach(folder textures_port hud_mc3port hud_redrawn translations)
+    foreach(folder textures_port backgrounds_port hud_mc3port hud_redrawn translations)
         add_custom_command(TARGET mc3 POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/${folder} $<TARGET_FILE_DIR:mc3>/${folder})
     endforeach()
@@ -129,10 +131,16 @@ if(WIN32)
             add_test(NAME ${name} COMMAND ${name})
         endfunction()
         mc3_test(test_direction_pace)
+        mc3_test(test_menu_combo)
+        mc3_test(test_menu_shape)
+        mc3_test(test_flash_narrow)
+        mc3_test(test_software_method)
+        mc3_test(test_legal_screen src/pc/legal_screen.cpp)
         mc3_test(test_frame_step)
         mc3_test(test_soundtracks src/pc/soundtracks.cpp)
         target_link_libraries(test_soundtracks PRIVATE mf mfplat mfreadwrite mfuuid ole32 shell32)
         mc3_test(test_audio_gains)
+        mc3_test(test_audio_limiter)
         mc3_test(test_vcdiff src/pc/vcdiff.cpp)
         mc3_test(test_decal_pages src/pc/decal_pages.cpp ${XPORT_DIR}/src/pc/log.cpp ${XPORT_DIR}/src/pc/paths.cpp)
         xport_identity(test_decal_pages mc3port MC3PORT MC3_)

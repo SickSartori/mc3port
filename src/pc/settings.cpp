@@ -29,13 +29,20 @@ const Setting kSettings[] = {
     {"vsync", 0, "Wait for the screen before showing a frame: 1 = the picture never tears (on a slow PC the game may drop to 30 fps), 0 = more frames per second."},
     {"widescreen", 1, "Picture shape: 1 = 16:9, the game's own widescreen mode (wider view, no black bars); 0 = 4:3 like a classic TV; 2 = your screen's shape when it is wider than 16:9 (21:9, 32:9: the view widens to the sides, films and loading screens stay 16:9)."},
     {"field_of_view", 100, "Field of view, in percent of the game's own: 100 = like the Xbox, more = wider (75 to 130 in the launcher)."},
-    {"hud_aspect", 1, "In 16:9, keep the HUD's round shapes round (radar, dials): 1 = yes, 0 = stretched as on the Xbox."},
-    {"sharp_2d", 1, "The HUD's pictures (radar map, icons, letters) and the cars' stickers enlarged with their edges kept: 1 = sharper at high resolutions, 0 = as the game's."},
+    {"hud_aspect", 1, "In 16:9, keep the HUD's round shapes round (radar, dials) and the letters of the map, the menus and the loading screens their shape: 1 = yes, 0 = stretched as on the Xbox."},
+    {"film_fill", 1, "In 16:9 and wider, the films (cutscenes, tutorials, rewards) are enlarged a little to fill the picture's width, with no black bars at their sides: 1 = yes (a little of their top and bottom is cut), 0 = as the Xbox shows them."},
+    {"sharp_2d", 1,"The HUD's pictures (radar map, icons, letters) and the cars' stickers enlarged with their edges kept: 1 = sharper at high resolutions, 0 = as the game's."},
     {"sharp_textures", 0, "The textures of the 3D scene (roads, buildings, cars) enlarged two times with their edges kept, as sharp_2d does for the HUD: 1 = sharper from close, 0 = as the game's. Needs more graphics memory; they sharpen a few seconds after a place loads."},
-    {"hud_style", 1, "HUD: 0 = the game's, 1 = mc3port's (a new HUD, sharp at any resolution), 2 = the game's with its pictures redrawn sharp (the folder hud_redrawn)."},
+    {"hud_style", 1, "HUD: 0 = the game's, 1 = mc3port's (a new HUD, sharp at any resolution)."},
     {"hud_units", 0, "Speed in mc3port's HUD: 0 = mph, 1 = km/h."},
     {"fullscreen", 0, "Start in full screen, without a border (Alt+Tab is instant): 1 = yes, 0 = in a window (Alt+Enter or F11 switches while playing)."},
+    {"window_left", 0, "The window's left edge at the last use, in screen pixels (kept by the game, with the next four)."},
+    {"window_top", 0, "The window's top edge at the last use."},
+    {"window_width", 0, "The window's width at the last use; 0 = the game's own size, centred. Used if the window still fits a monitor."},
+    {"window_height", 0, "The window's height at the last use."},
+    {"window_maximized", 0, "1 = the window was maximized at the last use."},
     {"volume", 100, "Overall volume, 0 to 100."},
+    {"reverb", 1, "The game's reverb, in the places where the game turns it on, as the Xbox's audio chip plays it: 1 = on, 0 = off (the sound is drier)."},
     {"launcher_music", 70, "Volume of the launcher's background music, 0 to 100 (0 = off)."},
     {"launcher_mute", 0, "1 = the launcher's background music is off (the speaker button in its bottom bar)."},
     {"fps_counter", 0, "Frames per second shown in a corner while playing: 1 = yes, 0 = no."},
@@ -63,6 +70,8 @@ const Setting kSettings[] = {
     {"loading_music_fade_seconds", 0.75f, "Fade out PS2 loading music over this many seconds near the end of playback."},
     {"loading_screen_seconds", 0, "The game's loading screens stay at least this many seconds, any number; never less than 2 (0 = the shortest)."},
     {"skip_intro", 1, "Skip the films at start (Rockstar logos and the game's intro): 1 = yes, 0 = show them."},
+    {"settings_revision", 1, "Which of mc3port's one-time changes to older settings files are done; leave it as it is."},
+    {"legal_screen", 1, "Legal screen at start: 1 = the game's own drawn by mc3port, with its credit as the last lines (European disc); 0 = the game's own, as on the Xbox."},
     {"rumble", 100, "How strongly the controllers rumble, in percent of what the game asks: 100 = like the Xbox, 0 = never."},
     {"pause_in_background", 1, "Pause the game (in-game menu) when its window goes to the background: 1 = yes, 0 = no."},
     {"check_updates", 1, "Look for a newer mc3port release on GitHub when the launcher opens: 1 = yes, 0 = no."},
@@ -86,6 +95,8 @@ const Setting kSettings[] = {
     {"effects_advanced", 0, "Effects style Custom, with every effect's value in the settings: 1 = yes, 0 = Original or Enhanced."},
     {"ambient_occlusion", 0.6f, "Ambient occlusion (darker corners and contact areas): 0 = off, 1 = strong."},
     {"ambient_occlusion_radius", 1, "Ambient occlusion size: 0.5 = tight, 2 = wide."},
+    {"system_link", 0, "System Link (Networking > System Link in the game), experimental: 1 = on, the game sends the Xbox network traffic of its System Link menus (matches of other copies of this port) over your local network or a tunnel program; 0 = off, nothing is opened on the network. Tried so far only with two copies on one PC. Windows may ask to allow the game on the private network."},
+    {"system_link_transport", 0, "How System Link's traffic travels when it is on: 0 = on your local network (UDP broadcast on port 9376), 1 = to a tunnel program such as XLink Kai at system_link_remote (UDP Tunnel, as in xemu). On the local network the game takes frames only from private addresses, through a tunnel only from the tunnel program's address."},
 };
 
 struct TextSetting {
@@ -97,6 +108,8 @@ const TextSetting kTextSettings[] = {
     {"disc_image", "Your Midnight Club 3: DUB Edition Remix disc image (.iso or .cci; of an image split in parts, any part). Filled in when you choose it; empty = ask."},
     {"custom_style", "The launcher's Custom style, kept while another style is on; the launcher fills it in."},
     {"keyboard", "Keyboard keys for controller 1 (Windows virtual-key codes); change them in the launcher. Empty = defaults."},
+    {"system_link_remote", "Where the tunnel program listens when system_link_transport is 1, as address:port (XLink Kai: 127.0.0.1:34523). Empty = that."},
+    {"system_link_local", "Where the game listens for the tunnel program when system_link_transport is 1, as address:port. Empty = port 9368 (on this PC only if the tunnel program is on this PC); set it to give two copies on one PC a port each."},
 };
 
 std::filesystem::path g_file;
@@ -141,9 +154,15 @@ void write_defaults(const std::filesystem::path& file) {
     if (!out) return;
     out << "# mc3port settings. Change the values, then restart the game.\n"
            "# Any key can also be given as an environment variable MC3_<KEY> (for example MC3_BLOOM=0).\n\n";
-    for (const TextSetting& s : kTextSettings) out << "# " << s.comment << "\n" << s.key << " =\n\n";
+    // System Link is still being developed: its keys work when written by hand but are not offered in a new file.
+    const auto in_development = [](const char* key) { return std::strncmp(key, "system_link", 11) == 0; };
+    for (const TextSetting& s : kTextSettings) {
+        if (!in_development(s.key)) out << "# " << s.comment << "\n" << s.key << " =\n\n";
+    }
     for (const Setting& s : kSettings) {
-        if (is_track_weight(s.key)) continue;
+        if (is_track_weight(s.key) || in_development(s.key)) continue;
+        // Upscaling is experimental and needs upscale64.exe, which the release packages do not have: not offered.
+        if (std::strncmp(s.key, "upscaler", 8) == 0 && !std::filesystem::exists(program_directory() / "upscale64.exe")) continue;
         char value[32];
         std::snprintf(value, sizeof(value), "%g", s.value);
         out << "# " << s.comment << "\n" << s.key << " = " << value << "\n\n";
@@ -178,18 +197,25 @@ bool write_weights() {
 
 }  // namespace
 
+static bool g_file_new = false;
+
+bool settings_file_new() { return g_file_new; }
+
 void settings_load(const std::filesystem::path& file) {
     g_file = file;
     for (const Setting& s : kSettings) g_values[s.key] = s.value;
-    if (!std::filesystem::exists(file)) {
+    g_file_new = !std::filesystem::exists(file);
+    if (g_file_new) {
         write_defaults(file);
         log_line("settings: %s written with the defaults", file.string().c_str());
     }
     std::ifstream in(file);
     std::string line;
+    bool has_revision = false;  // files from before 0.4.4 have no settings_revision line
     while (std::getline(in, line)) {
         const std::string key = line_key(line);
         if (key.empty()) continue;
+        if (key == "settings_revision") has_revision = true;
         const std::string value = trim(line.substr(line.find('=') + 1));
         if (is_track_weight(key)) continue;  // Never load weights from mc3port.ini.
         if (g_values.count(key)) {
@@ -223,6 +249,14 @@ void settings_load(const std::filesystem::path& file) {
         setting_save("motion_blur", 0);
         log_line("settings: motion_blur 0.5 (the old default) is now 0");
     }
+    // The HD HUD (hud_style 2, the game's with its pictures redrawn) is out of the choice for now (8 Dec 2026): who had it
+    // gets the game's own.
+    if (g_values["hud_style"] == 2) {
+        setting_save("hud_style", 0);
+        log_line("settings: hud_style 2 (HD, set aside for now) is now 0");
+    }
+    // Revision 1 (0.4.4): files from before have none (they held port_logo, a choice gone since: always mc3port's logo).
+    if (!has_revision) setting_save("settings_revision", 1);
     for (auto& [key, value] : g_values) {
         char text[32] = {};
         if (GetEnvironmentVariableA(environment_name(key.c_str()).c_str(), text, sizeof(text))) {

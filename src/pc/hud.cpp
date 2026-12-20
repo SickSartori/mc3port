@@ -36,7 +36,8 @@ struct Player {
     Dial speed, rpm;
     int gear = 0;  // 1-6; 0 none seen, -1 reverse, -2 neutral, -3 a cell not known yet
     float slipstream = -1;  // the slipstream turbo's charge, 0 to 1; -1 none seen
-    float nitro = -1;    // what is left of the nitrous, 0 to 1; -1 none seen (a car without it)
+    float nitro = -1;    // nitrous bottles left, the burning one's rest as a fraction; -1 none seen (no nitrous)
+    int bottles = 1;     // the nitrous bottles the car holds
     float nitro_colour[3] = {};
     std::vector<std::pair<float, float>> damage;  // the damage meter's lit pieces: (degrees clockwise from up around
                                                   // the speedometer, alpha)
@@ -109,9 +110,14 @@ int gear_of_cell(float u, float v) {
 }
 
 // The nitrous gauge: one quad up and to the right of the speedometer (77,-47 and 80 x 40 on a face of 108), whose top
-// comes down as the nitrous burns, to a height of 0, still drawn. Only a car with nitrous has it.
+// comes down as the nitrous burns, to a height of 0, still drawn. Only a car with nitrous has it. Its height says
+// what is left, not what the car can hold: both come from the game's gauge itself (hud_nitro).
 constexpr float kNitroLeft = 77.0f / 108, kNitroBottom = -7.0f / 108, kNitroWidth = 80.0f / 108, kNitroHeight = 40.0f / 108;
-float g_nitro_full = 0;          // the tallest seen since the dials last showed
+struct NitroState {
+    std::atomic<int> bottles{0};
+    std::atomic<float> left{0};
+};
+NitroState g_nitro[2];  // by the game's player
 // The HUD colour the player chose in the garage: the game tints only the nitrous gauge (and the radar's ring) with it,
 // so it is read there and kept for cars without nitrous. Orange until one is seen, the game's default.
 float g_hud_colour[3] = {1.0f, 0.54f, 0.0f};
@@ -188,9 +194,12 @@ void publish(Reading& r) {
     }
     for (const Reading::Nitro& nitro : r.nitros) {
         if (Player* p = nearest((nitro.left + nitro.right) / 2, nitro.bottom)) {
-            // Relative to the fullest seen on this car: upgrades give it more, and 40 lines are only what was measured.
-            g_nitro_full = std::max(g_nitro_full, nitro.height);
-            p->nitro = g_nitro_full > 0 ? std::clamp(nitro.height / g_nitro_full, 0.0f, 1.0f) : 0;
+            // shortcut: in split screen the upper speedometer is taken as the game's first player (not seen in play)
+            const bool lower = players.size() == 2 &&
+                               p->speed.top > std::min(players[0].speed.top, players[1].speed.top);
+            const NitroState& state = g_nitro[lower ? 1 : 0];
+            p->bottles = std::max(1, state.bottles.load());
+            p->nitro = state.left.load();
             std::copy(nitro.colour, nitro.colour + 3, p->nitro_colour);
             std::copy(nitro.colour, nitro.colour + 3, g_hud_colour);
         }
@@ -254,6 +263,10 @@ bool starts_next_frame(const Reading& r, uint32_t texture, float left, float top
 }
 
 int g_presents_without = 0;  // presents since the last dial was read
+// What the game has not drawn for this many frames is no longer drawn here either: a pause or a menu took it away.
+// A frame or two without them are allowed for (one seen as a drive starts); what was read is forgotten much later
+// (hud_frame_shown), so a frame cut short loses nothing.
+constexpr int kGoneAfter = 3;
 
 }  // namespace
 
@@ -278,14 +291,27 @@ bool hud_enabled() {
     return g_live_hud_style == 1;
 }
 
+bool hud_redrawn() {
+    if (g_live_hud_style < 0) hud_settings_refresh();
+    return g_live_hud_style == 2;
+}
+
 bool hud_aspect_on() {
     if (g_live_hud_style < 0) hud_settings_refresh();
     return g_live_hud_aspect;
 }
 
-bool hud_reading() { return hud_enabled() || (setting_at_start("widescreen") != 0 && hud_aspect_on()); }
+bool hud_reading() {
+    static const bool widescreen = setting_at_start("widescreen") != 0;  // asked on every draw: no lookup by name
+    return hud_enabled() || (widescreen && hud_aspect_on());
+}
 
-const std::vector<HudBox>& hud_boxes() { return g_boxes; }
+// None once the game has stopped drawing its dials: kept until the reading was forgotten, they narrowed what the map
+// or a menu drew in their place for 30 frames (issue 36: the OK button and the words low on the right).
+const std::vector<HudBox>& hud_boxes() {
+    static const std::vector<HudBox> none;
+    return g_presents_without < kGoneAfter ? g_boxes : none;
+}
 
 bool hud_take_quad(const HudQuad& q) {
     if (!hud_reading()) return false;
@@ -470,6 +496,12 @@ bool hud_take_quad(const HudQuad& q) {
     return false;
 }
 
+void hud_nitro(uint32_t player, int bottles, float left) {
+    if (player >= 2) return;
+    g_nitro[player].bottles = std::clamp(bottles, 0, 5);
+    g_nitro[player].left = std::clamp(left, 0.0f, 5.0f);
+}
+
 void hud_frame_shown() {
     if (g_special.presents_since < 1000) ++g_special.presents_since;
     for (Radar& radar : g_radars) {
@@ -479,7 +511,6 @@ void hud_frame_shown() {
     if (hud_reading() && ++g_presents_without > 30 && !g_players.empty()) {
         g_players.clear();
         g_boxes.clear();
-        g_nitro_full = 0;  // perhaps another car
         g_special = Special{};
         log_line("hud: no dials for 30 presents, the HUD is hidden");
     }
@@ -555,63 +586,10 @@ std::mutex g_song_mutex;
 std::string g_song_text;
 ULONGLONG g_song_at = 0;
 
-// One line as the game writes its title: small capitals (a lower-case letter is a smaller capital), gold with a dark
-// edge, centred on centre_x. Letters outside ASCII are drawn as they are, at the smaller size. Returns the line's
-// width.
-float draw_small_caps(ImDrawList* list, ImFont* font, float size, float centre_x, float top, const std::string& text,
-                     float fade) {
-    struct Run {
-        std::string text;
-        bool low;
-    };
-    std::vector<Run> runs;
-    for (const char c : text) {
-        const unsigned char u = static_cast<unsigned char>(c);
-        const bool low = (u >= 'a' && u <= 'z') || u >= 0x80;
-        if (runs.empty() || runs.back().low != low) runs.push_back({"", low});
-        runs.back().text += u >= 'a' && u <= 'z' ? static_cast<char>(u - 32) : c;
-    }
-    const float small_size = size * 0.78f;
-    float width = 0;
-    for (const Run& run : runs) width += font->CalcTextSizeA(run.low ? small_size : size, FLT_MAX, 0, run.text.c_str()).x;
-    const ImU32 gold = IM_COL32(232, 176, 84, static_cast<int>(255 * fade));
-    const ImU32 edge = IM_COL32(20, 12, 4, static_cast<int>(230 * fade));
-    const float e = std::max(1.0f, size / 14);
-    // For contrast over a bright car or road, a soft dark halo around the letters instead of a plate behind them (the
-    // plate was not liked, 30 Nov 2026): a faint wide ring, then the dark edge, then the gold, each over the whole line.
-    const ImU32 halo = IM_COL32(0, 0, 0, static_cast<int>(24 * fade));  // 24 copies overlap
-    for (int pass = 0; pass < 3; ++pass) {
-        float x = centre_x - width / 2;
-        for (const Run& run : runs) {
-            const float run_size = run.low ? small_size : size;
-            // shortcut: the baseline taken at 0.8 of the size, near enough for Michroma; read the font's ascent if it changes
-            const ImVec2 at(x, top + (size - run_size) * 0.8f);
-            if (pass < 2) {
-                // Copies all round, twelve to a circle: eight far apart showed as doubled outlines (a grain).
-                const float radii[2] = {pass == 0 ? e * 1.6f : e, pass == 0 ? e * 2.4f : 0};
-                for (const float r : radii) {
-                    for (int k = 0; r > 0 && k < 12; ++k) {
-                        const float angle = k * 0.5235988f;  // 30 degrees
-                        list->AddText(font, run_size, ImVec2(at.x + std::cos(angle) * r, at.y + std::sin(angle) * r),
-                                      pass == 0 ? halo : edge, run.text.c_str());
-                    }
-                }
-            } else {
-                list->AddText(font, run_size, at, gold, run.text.c_str());
-                // Michroma has one weight: written again a little to the right, it reads as the game's bold letters.
-                list->AddText(font, run_size, ImVec2(at.x + run_size / 22, at.y), gold, run.text.c_str());
-            }
-            x += font->CalcTextSizeA(run_size, FLT_MAX, 0, run.text.c_str()).x;
-        }
-    }
-    return width;
-}
-
 // The title in a dark band low between the radar and the dials: the song in white (without its quotes), the rest
-// (the artist's line) smaller in the HUD's colour. With no dials too (the camera before a race).
-// With the game's HUDs (like_game) it is written as the game writes it, in the same place: two gold lines in small
-// capitals, the song in its quotes, between the radar and the dials.
-void draw_song_title(ImDrawList* list, const HudFonts& fonts, const ShownPicture& pic, ImU32 accent, bool like_game) {
+// (the artist's line) smaller in the HUD's colour. With no dials too (the camera before a race). Only with mc3port's
+// HUD: with the game's the game writes it (hle_patches.cpp).
+void draw_song_title(ImDrawList* list, const HudFonts& fonts, const ShownPicture& pic, ImU32 accent) {
     constexpr ULONGLONG kShown = 6000, kFade = 400;  // kShown as in hud_song_title_shown
     std::string text;
     ULONGLONG age;
@@ -623,16 +601,6 @@ void draw_song_title(ImDrawList* list, const HudFonts& fonts, const ShownPicture
     }
     const float fade = std::min({1.0f, age / static_cast<float>(kFade), (kShown - age) / static_cast<float>(kFade)});
     const size_t line_end = text.find('\n');
-    if (like_game) {
-        const float size = pic.window_height * 0.034f, centre_x = pic.window_left + pic.window_width / 2;
-        const std::string first = text.substr(0, line_end);
-        const std::string second = line_end == std::string::npos ? "" : text.substr(line_end + 1);
-        // The second line ends at 0.88, above the game's rear-view mirror (from 0.91).
-        const float top = pic.window_top + pic.window_height * 0.80f, pitch = pic.window_height * 0.042f;
-        draw_small_caps(list, fonts.title, size, centre_x, top, first, fade);
-        if (!second.empty()) draw_small_caps(list, fonts.title, size, centre_x, top + pitch, second, fade);
-        return;
-    }
     std::string song = text.substr(0, line_end);
     if (song.size() > 2 && song.front() == '"' && song.back() == '"') song = song.substr(1, song.size() - 2);
     const std::string rest = line_end == std::string::npos ? "" : text.substr(line_end + 1);
@@ -670,15 +638,18 @@ bool hud_song_title_shown() {
     return !g_song_text.empty() && GetTickCount64() - g_song_at < 6000;
 }
 
+// The special ability's arc round the radar, in degrees clockwise from up, and its mark; the nitrous's on the
+// speedometer is its mirror image.
+constexpr float kSpecialTop = 30, kSpecialBottom = 150, kSpecialMark = kSpecialTop - 14;
+
 void hud_draw(ImDrawList* list, const HudFonts& fonts) {
     const ShownPicture pic = renderer_shown_picture();
     if (pic.surface_width <= 0 || pic.window_width <= 0) return;
-    // The title with the game's HUDs too, there written as the game's own.
+    if (!hud_enabled()) return;  // with the game's HUDs the game writes the title itself
     draw_song_title(list, fonts, pic, colour(static_cast<int>(std::clamp(g_hud_colour[0], 0.0f, 1.0f) * 255),
                                              static_cast<int>(std::clamp(g_hud_colour[1], 0.0f, 1.0f) * 255),
-                                             static_cast<int>(std::clamp(g_hud_colour[2], 0.0f, 1.0f) * 255)),
-                    !hud_enabled());
-    if (!hud_enabled() || g_players.empty()) return;
+                                             static_cast<int>(std::clamp(g_hud_colour[2], 0.0f, 1.0f) * 255)));
+    if (g_players.empty() || g_presents_without >= kGoneAfter) return;
     const float scale_x = pic.window_width / pic.surface_width, scale_y = pic.window_height / pic.surface_height;
     // Where a surface pixel shows: with hud_aspect the game's HUD is narrowed towards the right (renderer_d3d11.cpp).
     const float full_width = pic.surface_width + 2 * pic.surface_left;
@@ -702,7 +673,7 @@ void hud_draw(ImDrawList* list, const HudFonts& fonts) {
     // Each radar's; radar_c and radar_r stay the lower one's, the only one with one player (the special ability's
     // arc and the speedometer's place are measured from it).
     for (const Radar& radar : g_radars) {
-        if (radar.presents_since >= 30) continue;
+        if (radar.presents_since >= kGoneAfter) continue;
         // The radar is the game's, its ring texture drawn again in mc3port's style (hud_mc3port). Over it, here, what
         // that texture cannot do (its palette is not coloured by the game): the N in a disc of the HUD's colour on the
         // tab. No line in that colour round the map: the opponents and checkpoints sit on the band's edge and any line
@@ -723,11 +694,11 @@ void hud_draw(ImDrawList* list, const HudFonts& fonts) {
         list->AddCircleFilled(n, 7 * texel, see_through, 32);
         centred_text(list, fonts.numbers, 9 * texel, n, colour(17, 17, 17, 0.8f), "N");
     }
-    if (g_special.presents_since < 30 && radar_r > 0) {
+    if (g_special.presents_since < kGoneAfter && radar_r > 0) {
         // The special ability's charge, a bar of its own beside the radar (asked for 28 Nov 2026): an arc hugging the
         // radar's right side, filling from the bottom up in the HUD's colour as the car goes, on a dark band, SP above
         // its top, lit when a charge is stored; the stored charges are dashes along it, one each.
-        constexpr float kBottom = 150, kTop = 30;  // degrees, clockwise from up
+        constexpr float kBottom = kSpecialBottom, kTop = kSpecialTop;
         const float r = radar_r * 1.16f, width = 0.08f * radar_r;
         arc(list, radar_c, r, kTop - 2, kBottom + 2, colour(11, 11, 13, 0.85f), width + 0.04f * radar_r);
         arc(list, radar_c, r, kTop, kBottom, colour(255, 255, 255, 0.28f), width);
@@ -741,7 +712,7 @@ void hud_draw(ImDrawList* list, const HudFonts& fonts) {
             arc(list, radar_c, stack_r, from, to, accent, stack_w);
         }
         const bool ready = g_special.stacks > 0;
-        const ImVec2 m = polar(radar_c, r, kTop - 14);
+        const ImVec2 m = polar(radar_c, r, kSpecialMark);
         const float mr = 0.11f * radar_r;
         list->AddCircleFilled(ImVec2(m.x, m.y + 0.02f * radar_r), mr + 0.01f * radar_r, colour(0, 0, 0, 0.45f), 32);
         list->AddCircleFilled(m, mr, ready ? accent : colour(43, 44, 49), 32);
@@ -790,7 +761,7 @@ void hud_draw(ImDrawList* list, const HudFonts& fonts) {
             if (!text) std::snprintf(digit, sizeof(digit), "%d", p.gear), text = digit;
             centred_text(list, fonts.numbers, 34 * s, ImVec2(c.x - 1 * s, c.y), colour(17, 17, 17), text);
         }
-        // The outer ring, apart from the face: nitrous lower left, slipstream lower right. Each meter on a dark band of
+        // The outer ring, apart from the face: nitrous on the left, slipstream lower right. Each meter on a dark band of
         // its own (so it stands out from the scene and from the next one), and a mark at its end: N2O, >>.
         const float outer = 142 * s, thick = 8 * s;
         const auto meter = [&](float from, float to, float fill_from, float fill_to, ImU32 fill) {
@@ -803,11 +774,20 @@ void hud_draw(ImDrawList* list, const HudFonts& fonts) {
                          text);
         };
         if (p.nitro >= 0) {
-            // shortcut: one arc for all the bottles; drawn as the game's separate bottles once their count is read
+            // A piece of the arc for each bottle the car holds, filled from the bottom: what is left is seen at a look.
+            // The special ability's arc mirrored (asked for 7 Dec 2026): the same height on the other side, its mark at
+            // the top end as the SP's.
             const ImU32 nitro = colour(channel(p.nitro_colour[0]), channel(p.nitro_colour[1]), channel(p.nitro_colour[2]));
-            meter(205, 295, 205, 205 + 90 * p.nitro, nitro);
+            constexpr float kFrom = 360 - kSpecialBottom, kSpan = kSpecialBottom - kSpecialTop;
+            const float piece = kSpan / static_cast<float>(p.bottles);
+            constexpr float kGap = 5;  // degrees between two bottles, the dark bands' edges in it
+            for (int i = 0; i < p.bottles; ++i) {
+                const float from = kFrom + piece * i + (i ? kGap / 2 : 0);
+                const float to = kFrom + piece * (i + 1) - (i + 1 < p.bottles ? kGap / 2 : 0);
+                meter(from, to, from, from + (to - from) * std::clamp(p.nitro - i, 0.0f, 1.0f), nitro);
+            }
             // its mark at the top end, in a disc like the gear's, in the nitrous's colour while some is left
-            const ImVec2 m = polar(speed_centre, outer, 305);
+            const ImVec2 m = polar(speed_centre, outer, 360 - kSpecialMark);
             list->AddCircleFilled(ImVec2(m.x, m.y + 2 * s), 17 * s, colour(0, 0, 0, 0.45f), 32);
             list->AddCircleFilled(m, 16 * s, p.nitro > 0.01f ? nitro : colour(43, 44, 49), 32);
             list->AddCircle(m, 16 * s, colour(11, 11, 13), 32, 2 * s);

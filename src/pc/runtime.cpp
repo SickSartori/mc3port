@@ -23,6 +23,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "core/xbe.h"
@@ -41,6 +42,7 @@
 #include "pc/keyboard_bindings.h"
 #include "pc/launcher_ui.h"
 #include "pc/log.h"
+#include "pc/nic.h"
 #include "pc/mmio.h"
 #include "pc/nv2a.h"
 #include "pc/paths.h"
@@ -385,53 +387,9 @@ void map_kernel_image_header() {
     std::memcpy(section->Name, ".data", 5);
 }
 
-// MC3_TRACE_NIC=<n> (diagnosis for System Link): the network controller's registers trap instead of being plain
-// memory. They behave the same (a read gives the last value written there, zero at first), and the first n accesses
-// (5000 when n is 1) go to the log with the offset, the size, the value and the game code's address: what the game's
-// network stack does with the adapter at start and in Networking > System Link.
-constexpr uint32_t kNicBase = 0xFEF00000, kNicSize = 0x1000;
-uint8_t g_nic_registers[kNicSize];
-bool g_nic_traced = false;     // the registers trap (the variable is set and they could be reserved)
-long g_nic_trace_left = 0;     // accesses still to log
-thread_local DWORD g_nic_eip;  // the faulting instruction, for the log line
-
-void log_nic_access(const char* kind, uint32_t address, uint32_t size, uint32_t value) {
-    if (InterlockedDecrement(&g_nic_trace_left) < 0) return;
-    log_line("nic: %s %u at +%03X = %08X (code %08lX)", kind, size, address - kNicBase, value, g_nic_eip);
-}
-
-uint32_t nic_read(uint32_t address, uint32_t size) {
-    uint32_t value = 0;
-    std::memcpy(&value, g_nic_registers + (address - kNicBase), size);
-    log_nic_access("read", address, size, value);
-    return value;
-}
-
-void nic_write(uint32_t address, uint32_t size, uint32_t value) {
-    std::memcpy(g_nic_registers + (address - kNicBase), &value, size);
-    log_nic_access("write", address, size, value);
-}
-
-const MmioDevice kNicDevice{nic_read, nic_write};
-
-bool nic_handle_access_violation(CONTEXT* context, uint32_t address) {
-    if (!g_nic_traced || address < kNicBase || address >= kNicBase + kNicSize) return false;
-    g_nic_eip = context->Eip;
-    const uint32_t offset = address - kNicBase;
-    if (offset + 4 <= kNicSize && emulate_mmio_access(context, address, kNicDevice)) return true;
-    // An instruction the decoder does not know (a string copy, say): plain memory again, holding what was written.
-    const auto* code = reinterpret_cast<const uint8_t*>(static_cast<uintptr_t>(context->Eip));
-    log_line("nic: cannot emulate the access at %08lX (address %08X, code %02X %02X %02X %02X): plain memory from now",
-             context->Eip, address, code[0], code[1], code[2], code[3]);
-    void* base = reinterpret_cast<void*>(static_cast<uintptr_t>(kNicBase));
-    if (!VirtualAlloc(base, kNicSize, MEM_COMMIT, PAGE_READWRITE)) return false;
-    std::memcpy(base, g_nic_registers, kNicSize);
-    g_nic_traced = false;
-    return true;
-}
-
 // MCPX devices the port does not emulate. DirectSound is replaced (dsound_hle.cpp), but its hardware stays
-// mapped as plain memory for any leftover access; the network stack sees an adapter without a link.
+// mapped as plain memory for any leftover access. The network controller is xport's (nic.h): an adapter without a link
+// as plain memory, or System Link when it is on.
 void map_audio_placeholder() {
     struct Region {
         uint32_t base;
@@ -440,18 +398,9 @@ void map_audio_placeholder() {
     constexpr Region kRegions[] = {
         {0xFE800000, 0x80000},  // APU
         {0xFEC00000, 0x1000},   // AC97
-        {0xFEF00000, 0x1000},   // network controller: the port is offline, the network stack only initialises
     };
-    wchar_t trace[16] = {};
-    if (GetEnvironmentVariableW(L"MC3_TRACE_NIC", trace, 16)) {
-        const long count = _wtol(trace);
-        g_nic_trace_left = count > 1 ? count : 5000;
-        g_nic_traced = VirtualAlloc(reinterpret_cast<void*>(static_cast<uintptr_t>(kNicBase)), kNicSize, MEM_RESERVE,
-                                    PAGE_NOACCESS) != nullptr;
-        log_line("nic: %s", g_nic_traced ? "registers traced (MC3_TRACE_NIC)" : "cannot reserve the registers, not traced");
-    }
+    nic_map_registers();
     for (const Region& region : kRegions) {
-        if (region.base == kNicBase && g_nic_traced) continue;
         if (!VirtualAlloc(reinterpret_cast<void*>(static_cast<uintptr_t>(region.base)), region.size,
                           MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE)) {
             fatal("cannot map the audio placeholder at %08X (error %lu)", region.base, GetLastError());
@@ -571,22 +520,25 @@ void log_host() {
         adapter->GetDesc1(&desc);
         LARGE_INTEGER driver{};
         adapter->CheckInterfaceSupport(__uuidof(IDXGIDevice), &driver);  // the user-mode driver's version
-        // The description's memory sizes are SIZE_T, so a 32-bit process sees large ones cut short (an 8 GB card
-        // showed 3072 MB). Such a card gets the budget of its own memory instead, which is 64-bit: what Windows lets
-        // a program use of it. Integrated graphics keep their dedicated size, since for them "their own memory" is
-        // the system memory they share.
-        uint64_t video_memory = desc.DedicatedVideoMemory;
-        Microsoft::WRL::ComPtr<IDXGIAdapter3> adapter3;
-        DXGI_QUERY_VIDEO_MEMORY_INFO budget{};
-        if (video_memory >= (2ull << 30) && SUCCEEDED(adapter.As(&adapter3)) &&
-            SUCCEEDED(adapter3->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &budget)) &&
-            budget.Budget > video_memory) {
-            video_memory = budget.Budget;
-        }
+        const uint64_t video_memory = desc.DedicatedVideoMemory;
         log_line("host: adapter %u: %ls, %llu MB video memory, driver %u.%u.%u.%u%s", i, desc.Description,
                  static_cast<unsigned long long>(video_memory >> 20), HIWORD(driver.HighPart), LOWORD(driver.HighPart),
                  HIWORD(driver.LowPart), LOWORD(driver.LowPart),
                  (desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) ? " (software)" : "");
+        // The description's memory sizes are SIZE_T, so a 32-bit process sees large ones cut short (an 8 GB card
+        // showed 3072 MB). Such a card also gets the budget of its own memory, which is 64-bit: what Windows lets a
+        // program use of it. Asked aside, since the question wakes a sleeping laptop GPU (1.7 s on an RTX A500).
+        Microsoft::WRL::ComPtr<IDXGIAdapter3> adapter3;
+        if (video_memory >= (2ull << 30) && SUCCEEDED(adapter.As(&adapter3))) {
+            std::thread([adapter3, i, video_memory] {
+                DXGI_QUERY_VIDEO_MEMORY_INFO budget{};
+                if (SUCCEEDED(adapter3->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &budget)) &&
+                    budget.Budget > video_memory) {
+                    log_line("host: adapter %u: %llu MB of its own memory for programs", i,
+                             static_cast<unsigned long long>(budget.Budget >> 20));
+                }
+            }).detach();
+        }
     }
 }
 
@@ -682,11 +634,24 @@ extern "C" __declspec(dllexport) __declspec(noreturn) void __cdecl mc3_run(void*
     const std::filesystem::path exe_directory = program_directory();
     // Restarted from the in-game menu: the old process first lets go of the log, the settings and the saves.
     wchar_t restart_from[16] = {};
-    if (GetEnvironmentVariableW(L"MC3_RESTART_FROM", restart_from, 16)) {
+    const bool restarted = GetEnvironmentVariableW(L"MC3_RESTART_FROM", restart_from, 16) != 0;
+    if (restarted) {
         SetEnvironmentVariableW(L"MC3_RESTART_FROM", nullptr);
         if (HANDLE old = OpenProcess(SYNCHRONIZE, FALSE, static_cast<DWORD>(std::wcstoul(restart_from, nullptr, 10)))) {
             WaitForSingleObject(old, 10000);
             CloseHandle(old);
+        }
+    }
+    {  // One game at a time per data folder: a second start shared the log, the settings and the saves with the first,
+       // and the two halved each other's frame rate. Kept open until the process ends; other folders are not affected.
+        const std::wstring name =
+            L"Local\\mc3port-" + std::to_wstring(std::hash<std::wstring>{}(data_directory().lexically_normal().wstring()));
+        CreateMutexW(nullptr, FALSE, name.c_str());
+        if (GetLastError() == ERROR_ALREADY_EXISTS && !restarted) {  // a restart waited for the old process above
+            if (!GetEnvironmentVariableW(L"MC3_NO_DIALOG", nullptr, 0)) {
+                MessageBoxW(nullptr, L"mc3port is already running.", L"mc3port", MB_OK | MB_ICONINFORMATION);
+            }
+            end_process(0);
         }
     }
     {  // Older versions kept these in the data folder itself.

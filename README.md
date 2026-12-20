@@ -56,8 +56,8 @@
 | ![A race in Tokyo, 16:9](docs/screenshots/race-16x9.jpg) | ![The launcher](docs/screenshots/launcher.jpg) |
 | ![Launcher settings: the style above the tabs, then the Display tab](docs/screenshots/launcher-settings.jpg) | ![Launcher controls: what each button does, rebindable keys](docs/screenshots/launcher-controls.jpg) |
 
-<sub>The launcher speaks English or Italian, following Windows; these captures come from an Italian Windows. Its logo
-and pictures are read from the player's disc. The game content in the screenshots belongs to its owners.</sub>
+<sub>The launcher speaks English, Italian, Portuguese and Spanish, following Windows. The game content in the screenshots
+belongs to its owners.</sub>
 
 ## Features
 
@@ -121,7 +121,7 @@ be switched off, see [Privacy](#privacy)). Without an audio device the game simp
 | Way | How | Updates |
 |---|---|---|
 | **[RecompLauncher](https://recomplauncher.com/game/mc3port)** (easiest) | Find mc3port in the catalog and install it. The launcher checks your disc, keeps the main settings on the game's page and starts the game straight away. | Automatic |
-| **Installer** | Download `mc3port-<version>-windows-setup.exe` from the [latest release](https://github.com/SickSartori/mc3port/releases/latest) and run it. It installs for your user only (no administrator rights), with Start menu and desktop shortcuts. | The launcher tells you; its Update button has your browser download the new installer |
+| **Installer** | Download `mc3port-<version>-windows-setup.exe` from the [latest release](https://github.com/SickSartori/mc3port/releases/latest) and run it. It installs for your user only (no administrator rights), with Start menu and desktop shortcuts. | The launcher tells you; its Update button downloads and checks the new installer, then you press Install |
 | **Portable** | Download `mc3port-<version>-windows-portable.zip`, extract it anywhere and start `mc3port\mc3.exe`. | Extract the new version over the old one |
 | **Linux (Wine)** | Download `mc3port-<version>-linux-wine.tar.gz`: see [Linux](#linux-experimental). | Run `install.sh` again |
 
@@ -159,8 +159,9 @@ mc3port is a Windows program that also runs on Linux through **Wine**. There is 
 package, `-linux-wine.tar.gz`, holds the same Windows build as the zip, with a script that installs and starts it
 under Wine; RecompLauncher runs the Windows zip through Proton instead. It has been tested on one machine with Wine 11
 under WSL2, where the whole game worked, sound included, and a player has reported it working well through
-RecompLauncher. **Not tested yet**: real Linux graphics drivers, Proton and DXVK, controllers, the Steam Deck, the
-installer and the update check. If something goes wrong, please
+RecompLauncher. Players have since reported it working through Proton and DXVK, from RecompLauncher and from Steam,
+with NVIDIA cards; since 0.4.4 mc3port compiles its shaders with Microsoft's compiler there too (see below). **Not
+tested by me yet**: real Linux graphics drivers, controllers, the Steam Deck, the installer and the update check. If something goes wrong, please
 [open an issue](https://github.com/SickSartori/mc3port/issues).
 
 <details>
@@ -178,6 +179,8 @@ installer and the update check. If something goes wrong, please
   asking) or choose it in the launcher, then run `wine mc3.exe` from that folder. Your files are then in
   `~/.wine/drive_c/users/<you>/Documents/mc3port`. With Steam, "Add a non-Steam game" pointing at `mc3.exe` starts
   it through Proton (not tested yet).
+- **Keep `d3dcompiler_47_microsoft.dll` next to `mc3.exe`**: it is Microsoft's shader compiler, which mc3port uses
+  under Wine because Wine's own makes some shaders wrong (black car paint, films and menu text, issue 49).
 
 </details>
 
@@ -185,8 +188,8 @@ installer and the update check. If something goes wrong, please
 
 Xbox controllers (360, One and Series) work as on the console, on ports 1 to 4. PlayStation (DualShock 4, DualSense),
 Switch and most other USB or Bluetooth pads work too, with the buttons in the Xbox positions (the bottom face button
-is A): no Steam Input or DS4Windows needed. Without a controller, the keyboard is controller 1, and every key can be
-changed in the launcher's **Controls** page.
+is A): no Steam Input or DS4Windows needed. The keyboard is controller 1 too, with or without a controller, and every
+key can be changed in the launcher's **Controls** page.
 
 | Key | Xbox controller |
 |---|---|
@@ -202,7 +205,7 @@ changed in the launcher's **Controls** page.
 | PC key | Action |
 |---|---|
 | F1 (controller: Back+Start) | in-game menu: settings, controls, resume, exit; the game pauses meanwhile |
-| F11 or Alt+Enter | full screen (without a border, so Alt+Tab is instant) on and off |
+| F11 or Alt+Enter | full screen (without a border, so Alt+Tab is instant) on and off; the mode is kept for the next start |
 | F10 | modern effects on and off |
 
 <details>
@@ -212,7 +215,7 @@ changed in the launcher's **Controls** page.
 |---|---|---|
 | D-pad or left stick | arrow keys | up and down through the menu; right into the page, left back out |
 | A / B | Enter / Esc | select / back |
-| LB / RB | Q / E | previous and next tab (Settings) or page |
+| LB / RB | Q / E | previous and next tab, or page from Play |
 | Start | | launcher: play; in-game menu: resume |
 
 </details>
@@ -220,8 +223,8 @@ changed in the launcher's **Controls** page.
 ## Settings
 
 Everything is in the launcher's **Settings** page, in the in-game menu (F1), and in `mc3port.ini`, where each key is
-explained. Language, frame rate, aspect ratio, resolution and the HD HUD apply the next time the game starts; the
-others at once.
+explained. Language, frame rate, aspect ratio and resolution apply the next time the game starts; the others at
+once.
 
 The quickest choice is the **style**, above the tabs:
 
@@ -238,7 +241,7 @@ The quickest choice is the **style**, above the tabs:
 | Setting | What it does |
 |---|---|
 | Game language | English, French, German, Spanish, Italian or Português (Brasil); by default like Windows. Português (Brasil) is refresh's translation: the first time, mc3port makes its files from your disc (about 1.1 GB in `translations\pt-br` in the data folder, some seconds) |
-| Frames per second | 60, or 30 like the Xbox |
+| Frames per second | 60, 30 like the Xbox, or 120 for a fast processor and a screen of 120 Hz or more |
 | VSync | off by default: more frames per second, but the picture can tear (a horizontal line where two frames meet). On: it never tears, but a PC that cannot keep up may drop to 30 fps |
 | Aspect ratio | 16:9 (the game's widescreen mode), 4:3, or 21:9: your screen's own shape when it is wider than 16:9 (21:9, 32:9), with the view widened to the sides; films and loading screens stay 16:9, with bars at the sides |
 | Field of view | how wide the camera sees, 75% to 130% of the game's own (100%, the default); it changes at once, also from the in-game menu |
@@ -248,15 +251,17 @@ The quickest choice is the **style**, above the tabs:
 | Modern effects | glow, sharpening, colour, vignette and ambient occlusion, on or off (F10 while playing); under them every value by itself, speed blur and light streaks too |
 | Gamma and brightness | the 3D scene's, with the modern effects on or off (the HUD, menus and films stay as they are): gamma 0.8 to 1.4 (1, the default, is the game's), brightness 80 to 120% (more lifts the dark parts) |
 | Volume | the game's sound, 0 to 100; even at 100 there is room for many sounds at once without distortion |
+| Reverb | the game's echo, in the places of the city where the game sets one (it picks a kind of room, from a concert hall to an alley, and turns it on and off as you drive), as the Xbox's sound chip plays it; on by default, off for the drier sound of earlier versions |
 | Frame counter | frames per second in a corner while playing; off by default |
-| HUD | the game's; HD, the game's redrawn (its pictures drawn again sharp, in the folder `hud_redrawn` beside mc3port; some dials and the fonts stay the game's); or mc3port's: speedometer, rev counter, gear, nitrous, slipstream, special ability, damage and the radar's ring drawn again, sharp at any resolution, in mph or km/h (the radar's map stays the game's) |
+| HUD | the game's, or mc3port's: speedometer, rev counter, gear, nitrous, slipstream, special ability, damage and the radar's ring drawn again, sharp at any resolution, in mph or km/h (the radar's map stays the game's) |
 | Sharp pictures | the radar's map, the icons, the letters and the cars' stickers enlarged with clean edges; on by default |
 | Sharp textures | the textures of roads, buildings and cars enlarged two times with clean edges, for when you see them from close: nothing is added that the game does not have, and from afar the picture is the game's own. They sharpen a few seconds after a place loads and take more graphics memory; off by default |
 | Pause in the background | opens the in-game menu (and pauses) when you switch to another window; on by default |
 | Controller rumble | how strongly the controllers rumble, 0 to 100% of what the game asks (100%, the default); 0 turns it off |
 | Skip the opening films | the Rockstar logos and the game's intro, straight to the title screen; on by default |
 | Loading screens | how long the game waits before loading, with the screen animating: 2 seconds (off, the default), or 4, 8 or 12; any other number in `mc3port.ini` (`loading_screen_seconds`), never less than 2 |
-| `hud_aspect` (ini only) | in 16:9, the HUD keeps its shape (1, the default) or is stretched as on a widescreen TV (0) |
+| `hud_aspect` (ini only) | in 16:9 and wider, the HUD, the map, the menus and the loading screens keep their shape (1, the default) or are stretched as on a widescreen TV (0) |
+| `film_fill` (ini only) | in 16:9 and wider, the films (cutscenes, tutorials, rewards) are enlarged to fill the picture's width, a little of their top and bottom cut (1, the default), or keep the black bars at their sides as on the Xbox (0) |
 
 </details>
 
@@ -295,15 +300,16 @@ processor does mostly on one thread. **One fast processor core matters more than
 game is not smooth on your PC, choose 30 fps, a lower internal resolution or the **Original** style, and please tell
 us how it runs.
 
-The first time each graphics shader is needed it is compiled, which can cause a short pause, for example on entering
-a city. The results are kept in the `shader_cache` folder, so later runs do not pause for them.
+The graphics shaders seen while mc3port was tested come compiled with it (`shader_cache` next to `mc3.exe`). One it
+has not seen is compiled the first time it is needed, which can cause a short pause, and kept in your own
+`shader_cache` folder, so later runs do not pause for it.
 
 ## Known issues
 
 - Only the European and USA releases of the Remix are supported.
 - Online play (Xbox Live) is not available. Split screen works.
-- On screens wider than 16:9, choose 21:9 in the settings: the game's own texts and prompts are then a little wider than they should be, and films and loading screens keep bars at the sides.
-- The Xbox sound chip's own effects, such as reverb, are not reproduced: the sound can be drier than on the console.
+- On screens wider than 16:9, choose 21:9 in the settings: the menus keep their 16:9 shape and the race's texts come in towards the middle, and films and loading screens keep bars at the sides.
+- Of the Xbox sound chip's own effects only the reverb is reproduced (since 0.4.4, with Windows' own reverb taking the chip's place): the others the game loads with it are not, and the sound is in stereo only.
 - Linux (Wine, Proton) is experimental and only partly tested: see [Linux](#linux-experimental).
 
 See the [open issues](https://github.com/SickSartori/mc3port/issues) for anything reported since.
@@ -385,8 +391,6 @@ xemu and other open-source Xbox projects were studied as references only; no cod
 - [Dear ImGui](https://github.com/ocornut/imgui) by Omar Cornut, MIT licence: the launcher's interface.
 - [SDL](https://github.com/libsdl-org/SDL) by Sam Lantinga and contributors, zlib licence: the controllers.
 - [Barlow](https://github.com/jpt/barlow) by Jeremy Tribby, SIL Open Font License: the launcher's font.
-- [Michroma](https://github.com/googlefonts/Michroma-font) by Vernon Adams, SIL Open Font License: the song's title
-  with the game's HUD.
 - The launcher's background music was generated for mc3port with ElevenLabs Music (through Magnific), and is under
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - The Português (Brasil) translation is by **refresh** (translation and romhack, version 3,
@@ -414,8 +418,10 @@ SHA-256 in `SHA256SUMS`. Earlier releases are not signed.
 mc3port collects no personal data and has no telemetry. The only connection it makes on its own is the update check:
 when the launcher opens, it asks `api.github.com` for this project's latest release. You can turn it off in the
 installer, or at any time with `check_updates = 0` in `Documents\mc3port\mc3port.ini`; started from RecompLauncher, it
-is always off. If you accept an update, the launcher opens the new installer's link on this project's GitHub
-releases in your browser, which downloads it; mc3port itself downloads and starts nothing. **Report a problem** only opens GitHub's bug form in your browser, filled in for you to read and send
+is always off. If you accept an update, an installed copy downloads the new installer and `SHA256SUMS` from this
+project's GitHub releases, keeps the installer only if its SHA-256 is listed there and it is signed by the same
+publisher as the copy you are running, and starts it when you press Install; if that cannot be done, your browser
+downloads it. mc3port installs nothing without that press. **Report a problem** only opens GitHub's bug form in your browser, filled in for you to read and send
 yourself. The game's online play is not available.
 
 ## Supporting the project

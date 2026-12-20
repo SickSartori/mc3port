@@ -160,12 +160,21 @@ bool decal_palette(const uint8_t* city, const uint8_t* shown, const uint8_t* gar
         }
         first[channel] = std::clamp(first[channel], 0.0, 1.0), second[channel] = std::clamp(second[channel], 0.0, 1.0);
     }
-    for (int i = 0; i < 256; ++i) {
-        uint8_t bgra[4];
-        tint(city + 4 * i, first, second, bgra);
-        for (int k = 0; k < 4; ++k) {
-            if (std::abs(bgra[k] - shown[4 * i + k]) > 3) return false;
+    const auto fits = [&] {
+        for (int i = 0; i < 256; ++i) {
+            uint8_t bgra[4];
+            tint(city + 4 * i, first, second, bgra);
+            for (int k = 0; k < 4; ++k) {
+                if (std::abs(bgra[k] - shown[4 * i + k]) > 3) return false;
+            }
         }
+        return true;
+    };
+    // Entries whose two masks add up to more than 1 are clamped by the game, which the fit above does not model: they
+    // can throw the alpha pair off. A vinyl's colours are opaque, so try again with both alphas at 1.
+    if (!fits()) {
+        first[3] = second[3] = 1;
+        if (!fits()) return false;
     }
     for (int i = 0; i < 256; ++i) tint(garage + 4 * i, first, second, out + 4 * i);
     return true;

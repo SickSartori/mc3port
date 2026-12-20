@@ -54,9 +54,10 @@ FIRST START
    Next time the launcher opens on its main page: PLAY, Enter or A starts
    the game.
 
-The first time each graphics shader is needed it is compiled in the
-background, so the first minutes can hitch; the results are kept in the
-shader_cache folder and later runs are smooth from the start.
+The graphics shaders seen while mc3port was tested come compiled with it
+(the shader_cache folder next to mc3.exe). One it has not seen is compiled
+in the background the first time it is needed, which can hitch for a moment,
+and kept in your own shader_cache folder for the next runs.
 
 
 WHERE YOUR FILES ARE
@@ -80,8 +81,10 @@ UPDATING
 --------
 
 Installer: when a new version is out, the launcher says so on its first
-page and offers to update: your browser downloads the new installer, and
-you start it to install the update. Settings and saves are kept.
+page and offers to update: it downloads the new installer, checks its
+checksum and signature, and starts it when you press Install (if that
+cannot be done, your browser downloads it instead). Settings and saves are
+kept.
 
 Portable zip: extract the new version in the same place, replacing the
 files of this folder. Settings and saves are kept.
@@ -162,11 +165,14 @@ Zip, by hand: put your .iso in this folder, then run "wine mc3.exe"
 here. Your files are then in the Wine prefix, under
 drive_c/users/<you>/Documents/mc3port.
 
-It has been tested on one machine only, with Wine 11 under WSL2: the
-launcher, the opening films and the career's menus work, sound included.
-Not tested yet: the speed with a real Linux graphics driver, Proton and
-DXVK, controllers, the Steam Deck. Expect problems, and please report
-them as above.
+Keep d3dcompiler_47_microsoft.dll next to mc3.exe: it is Microsoft's
+shader compiler, which mc3port uses under Wine because Wine's own makes
+some shaders wrong (black car paint, films and menu text).
+
+Players have reported it working through Proton and DXVK, from
+RecompLauncher and from Steam, with NVIDIA cards. Not tested by me yet:
+real Linux graphics drivers, controllers, the Steam Deck. Expect
+problems, and please report them as above.
 
 
 KNOWN ISSUES
@@ -174,7 +180,8 @@ KNOWN ISSUES
 
 - Only the European and USA releases of the Remix are supported.
 - Online play (Xbox Live) is not available. Split screen works.
-- On monitors wider than 16:9 there are thin black bars at the sides.
+- On monitors wider than 16:9, choose 21:9 in the settings: films and
+  loading screens keep bars at the sides.
 - The Xbox sound chip's own effects, such as reverb, are not reproduced.
 - Linux (Wine, Proton) is experimental and only partly tested.
 - On some PCs the game stays on "Checking for saved files" after Start.

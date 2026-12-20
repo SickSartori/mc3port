@@ -17,6 +17,8 @@
 #include <vector>
 
 #include "pc/audio_gains.h"
+#include "pc/audio_limiter.h"
+#include "pc/audio_reverb.h"
 #include "pc/game_pause.h"
 #include "pc/handles.h"
 #include "pc/kernel_internal.h"
@@ -50,65 +52,17 @@ struct MixStatistics {
     float peak = 0;
     uint32_t most_voices = 0;
     uint32_t completed_packets = 0;
-    uint32_t limited_samples = 0;  // frames the limiter turned down
+    uint32_t limited_samples = 0;  // frames the final limiter turned down: the music went down with them
+    uint32_t limited_effects = 0;  // frames the effects' own limiter turned down
     uint32_t underruns = 0;        // times XAudio2 ran out of chunks: a gap in the sound
     float longest_lock_wait = 0;   // ms mix() waited for the voices' lock held by game code
+    float effects_peak = 0;        // the effects alone, before the volume and without the reverb (to compare with it)
 };
 MixStatistics g_statistics;
 
-// Look-ahead limiter. The mix of many voices often goes past full scale while driving; clipping each sample (even
-// softly) bends the waveform and sounds harsh. Instead the output is delayed by kLookAhead frames, and the gain
-// comes down smoothly over that time to just what the coming peak needs, then recovers over kRelease: only the
-// level moves, the waveform stays intact. Output thread only.
-class Limiter {
-public:
-    Limiter() {
-        std::fill(std::begin(required_), std::end(required_), 1.0f);
-        std::fill(std::begin(window_), std::end(window_), 1.0f);
-    }
-
-    // Returns how many frames were turned down.
-    uint32_t process(float* samples, uint32_t frames) {
-        uint32_t limited = 0;
-        for (uint32_t n = 0; n < frames; ++n) {
-            float* frame = samples + n * 2;
-            // The gain this frame needs to stay under the ceiling, and the lowest one over the last kWindow frames
-            // (this one back to the one about to go out).
-            const float magnitude = std::max(std::abs(frame[0]), std::abs(frame[1]));
-            required_[cursor_] = magnitude > kCeiling ? kCeiling / magnitude : 1.0f;
-            float lowest = 1.0f;
-            for (const float gain : required_) lowest = std::min(lowest, gain);
-            // A moving average of those minimums: each of them covers the outgoing frame, so the average never asks
-            // for more than that frame allows, and it has no steps.
-            sum_ += lowest - window_[cursor_];
-            window_[cursor_] = lowest;
-            cursor_ = (cursor_ + 1) % kWindow;
-            const float attack = static_cast<float>(sum_ / kWindow);
-            gain_ = attack < gain_ ? attack : std::min(attack, gain_ + (1.0f - gain_) * kRelease);
-            // Out goes the frame from kLookAhead frames ago.
-            float* delayed = delay_[delay_cursor_];
-            const float left = delayed[0], right = delayed[1];
-            delayed[0] = frame[0];
-            delayed[1] = frame[1];
-            delay_cursor_ = (delay_cursor_ + 1) % kLookAhead;
-            frame[0] = std::clamp(left * gain_, -1.0f, 1.0f);
-            frame[1] = std::clamp(right * gain_, -1.0f, 1.0f);
-            if (gain_ < 0.99f) ++limited;
-        }
-        return limited;
-    }
-
-private:
-    static constexpr uint32_t kLookAhead = kOutputRate / 500;  // 2 ms
-    static constexpr uint32_t kWindow = kLookAhead + 1;
-    static constexpr float kCeiling = 0.9f;
-    static inline const float kRelease = 1.0f - std::exp(-1.0f / (0.15f * kOutputRate));  // 150 ms
-    float required_[kWindow], window_[kWindow], delay_[kLookAhead][2] = {};
-    double sum_ = kWindow;  // double: a running sum in float would drift over hours
-    float gain_ = 1;
-    uint32_t cursor_ = 0, delay_cursor_ = 0;
-};
-Limiter g_limiter;
+LimitedBuses g_buses;
+std::array<float, kFramesPerChunk * 2> g_effects;  // the effects bus of the chunk being mixed
+std::array<float, kFramesPerChunk * 2> g_reverb_in;  // what the voices send to the I3DL2 reverb (mix bin 10)
 
 // --- Xbox ADPCM (IMA ADPCM, 36-byte blocks per channel, 64 samples per block) ---
 
@@ -261,22 +215,36 @@ void finish_release(Voice& voice) {
 // Per-chunk gain ramp: from the previous chunk's gains to the new ones.
 struct GainRamp {
     float start[2][2], delta[2][2];
+    float send_start[2], send_delta[2];  // each channel's send to the reverb
     GainRamp(Voice& voice, uint32_t frames) {
-        float target[2][2];
+        float target[2][2], sends[2];
         channel_gains(voice, target);
+        reverb_sends(voice, sends);
         const float level = advance_envelope(voice, frames);
-        for (int c = 0; c < 2; ++c) target[c][0] *= level, target[c][1] *= level;
-        if (!voice.has_last_gains) std::memcpy(voice.last_gains, target, sizeof(target));
+        for (int c = 0; c < 2; ++c) target[c][0] *= level, target[c][1] *= level, sends[c] *= level;
+        if (!voice.has_last_gains) {
+            std::memcpy(voice.last_gains, target, sizeof(target));
+            std::memcpy(voice.last_reverb_sends, sends, sizeof(sends));
+        }
         for (int c = 0; c < 2; ++c) {
             for (int s = 0; s < 2; ++s) {
                 start[c][s] = voice.last_gains[c][s];
                 delta[c][s] = (target[c][s] - start[c][s]) / static_cast<float>(frames);
             }
+            send_start[c] = voice.last_reverb_sends[c];
+            send_delta[c] = (sends[c] - send_start[c]) / static_cast<float>(frames);
         }
         std::memcpy(voice.last_gains, target, sizeof(target));
+        std::memcpy(voice.last_reverb_sends, sends, sizeof(sends));
         voice.has_last_gains = true;
     }
     float at(uint32_t channel, uint32_t side, uint32_t n) const { return start[channel][side] + delta[channel][side] * n; }
+    // Adds a channel's sample to the reverb's input, on both sides: the reverb is diffuse.
+    void send(uint32_t channel, uint32_t n, float sample) const {
+        const float value = sample * (send_start[channel] + send_delta[channel] * n);
+        g_reverb_in[n * 2] += value;
+        g_reverb_in[n * 2 + 1] += value;
+    }
 };
 
 // --- mixing ---
@@ -324,6 +292,7 @@ void mix_buffer_voice(Voice& voice, float* out, uint32_t frames) {
             const float sample = filtered(voice, channel, value);
             out[n * 2] += sample * gains.at(channel, 0, n);
             out[n * 2 + 1] += sample * gains.at(channel, 1, n);
+            gains.send(channel, n, sample);
         }
         voice.position += step;
         if (voice.position >= end) {
@@ -375,6 +344,7 @@ void mix_stream_voice(Voice& voice, float* out, uint32_t frames) {
                 const float sample = filtered(voice, channel, value);
                 out[n * 2] += sample * gains.at(channel, 0, n);
                 out[n * 2 + 1] += sample * gains.at(channel, 1, n);
+                gains.send(channel, n, sample);
             }
             if (voice.stream_fraction + step >= 1) {
                 for (uint32_t channel = 0; channel < channels; ++channel) {
@@ -399,7 +369,11 @@ void mix_stream_voice(Voice& voice, float* out, uint32_t frames) {
 }
 
 void mix(float* out, uint32_t frames) {
+    frames = std::min(frames, kFramesPerChunk);
     std::memset(out, 0, frames * 2 * sizeof(float));
+    float* const effects = g_effects.data();
+    std::memset(effects, 0, frames * 2 * sizeof(float));
+    std::memset(g_reverb_in.data(), 0, frames * 2 * sizeof(float));
     const auto before_lock = std::chrono::steady_clock::now();
     std::lock_guard<std::mutex> lock(g_mutex);
     g_statistics.longest_lock_wait = std::max(
@@ -421,17 +395,25 @@ void mix(float* out, uint32_t frames) {
             mix_stream_voice(*voice, out, frames);
         } else if (voice->playing) {
             ++active, ++voice->active_chunks;
-            mix_buffer_voice(*voice, out, frames);
+            mix_buffer_voice(*voice, is_effects_voice(*voice) ? effects : out, frames);
         }
         if (voice->envelope_stage == EnvelopeStage::kDone) finish_release(*voice);
     }
+    // The reverb's output joins the effects it comes from (only they send to it), before the volume and the limiters.
+    for (uint32_t i = 0; i < frames * 2; ++i) g_statistics.effects_peak = std::max(g_statistics.effects_peak, std::abs(effects[i]));
+    reverb_process(g_reverb_in.data(), effects, frames);
     loading_music_mix(out, frames, kOutputRate);
-    // Master level, then the look-ahead limiter (Limiter) for the moments when many voices add up past full scale.
-    // With headroom and mix-in voices applied the game's own levels leave room, so little is taken off here.
-    // Read every chunk: the in-game menu changes it.
+    // Master level, then the effects' limiter on their own, then both added and the last limiter (LimitedBuses) for
+    // the moments when a loud effect and a loud music peak fall together. With headroom and mix-in voices applied the
+    // game's own levels leave room, so little is taken off. Read every chunk: the in-game menu changes it.
     const float master_gain = kFullVolumeGain * std::clamp(setting("volume"), 0.0f, 100.0f) / 100.0f;
-    for (uint32_t i = 0; i < frames * 2; ++i) out[i] *= master_gain;
-    g_statistics.limited_samples += g_limiter.process(out, frames);
+    for (uint32_t i = 0; i < frames * 2; ++i) {
+        out[i] *= master_gain;
+        effects[i] *= master_gain;
+    }
+    const LimitedBuses::Turned turned = g_buses.combine(out, effects, frames);
+    g_statistics.limited_effects += turned.effects;
+    g_statistics.limited_samples += turned.mix;
     float peak = 0;
     for (uint32_t i = 0; i < frames * 2; ++i) peak = std::max(peak, std::abs(out[i]));
     MixStatistics& statistics = g_statistics;
@@ -440,10 +422,11 @@ void mix(float* out, uint32_t frames) {
     statistics.peak = std::max(statistics.peak, peak);
     statistics.most_voices = std::max(statistics.most_voices, active);
     if (statistics.chunks == 1000) {  // every 10 s
-        log_line("audio: last 10 s: %u%% audible, peak %.2f, %u frames turned down, up to %u voices, %u stream packets "
-                 "completed, %zu voices, %u gaps, lock waited up to %.1f ms",
-                 statistics.audible_chunks / 10, statistics.peak, statistics.limited_samples, statistics.most_voices,
-                 statistics.completed_packets, g_voices.size(), statistics.underruns, statistics.longest_lock_wait);
+        log_line("audio: last 10 s: %u%% audible, peak %.2f, %u frames turned down (%u of the effects alone), up to %u "
+                 "voices, %u stream packets completed, %zu voices, %u gaps, lock waited up to %.1f ms, effects peak %.3f, reverb peak %.3f",
+                 statistics.audible_chunks / 10, statistics.peak, statistics.limited_samples, statistics.limited_effects,
+                 statistics.most_voices, statistics.completed_packets, g_voices.size(), statistics.underruns,
+                 statistics.longest_lock_wait, statistics.effects_peak, take_reverb_peak());
         statistics = MixStatistics{};
         // MC3_AUDIO_VOICES=1: which voices are playing and how loud (for overlaps).
         static const bool list_voices = GetEnvironmentVariableA("MC3_AUDIO_VOICES", nullptr, 0) != 0;
@@ -558,7 +541,17 @@ void output_thread(HANDLE ready, bool* ok) {
     *ok = SUCCEEDED(hr);
     if (!*ok) log_line("audio: XAudio2 initialisation failed (%08lX), the game will be silent", hr);
     SetEvent(ready);
-    if (!*ok) return;
+    if (!*ok) {
+        // No device (none plugged in, or all disabled): the voices still move on in time, into nothing. Without the
+        // mix a stream's packets were never played, and XACT waited for them for good when a race started.
+        std::array<float, kFramesPerChunk * 2> chunk;
+        auto due = std::chrono::steady_clock::now();
+        for (;;) {
+            if (!game_paused()) mix(chunk.data(), kFramesPerChunk);
+            due += std::chrono::milliseconds(kFramesPerChunk * 1000 / kOutputRate);
+            std::this_thread::sleep_until(due);
+        }
+    }
     log_line("audio: XAudio2 output, stereo %u Hz, %u ms chunks", kOutputRate, kFramesPerChunk * 1000 / kOutputRate);
 
     std::vector<std::array<float, kFramesPerChunk * 2>> ring(kChunkRing);

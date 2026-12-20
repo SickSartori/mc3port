@@ -24,6 +24,7 @@
 #include "pc/keyboard_bindings.h"
 #include "pc/launcher_ui.h"
 #include "pc/log.h"
+#include "pc/menu_combo.h"
 #include "pc/mouse_stick.h"
 #include "pc/settings.h"
 
@@ -237,10 +238,9 @@ void apply_script(XboxGamepad& pad, uint32_t port) {
     }
 }
 
-// Controller 1 without a pad: the keyboard (only while the game window is in front) and the test script.
-bool virtual_pad(XboxGamepad& pad) {
-    pad = {};
-    apply_script(pad, 0);
+// The keyboard on controller 1, only while the game window is in front: added to a pad's state when one is connected
+// (issue 48: a connected pad, even one not used, made the keyboard do nothing).
+void add_keyboard(XboxGamepad& pad) {
     if (game_has_focus()) {
         const auto down = [](PadInput input) { return key(bound_key(input)); };
         if (down(PadInput::kDpadUp)) pad.buttons |= kDpadUp;
@@ -267,6 +267,13 @@ bool virtual_pad(XboxGamepad& pad) {
         if (down(PadInput::kLookUp)) pad.thumb_ry = 32767;
         if (down(PadInput::kLookDown)) pad.thumb_ry = -32768;
     }
+}
+
+// Controller 1 without a pad: the keyboard and the test script.
+bool virtual_pad(XboxGamepad& pad) {
+    pad = {};
+    apply_script(pad, 0);
+    add_keyboard(pad);
     return true;  // controller 1 is always there
 }
 
@@ -288,48 +295,11 @@ XboxGamepad from_xinput(const XINPUT_GAMEPAD& in) {
     return pad;
 }
 
-// Back+Start opens the in-game menu; the game sees neither. The two are watched from every frame the port shows
-// (input_menu_combo_poll) as well as from the game's own polls, so a tap is seen whatever the game's pace: the menu
-// opens when both are down, or when one goes down within kComboMs of the other. Meanwhile the game gets neither
-// button for up to kComboMs after it went down; a lone tap reaches the game afterwards, held for kReplayMs: one poll
-// long was lost now and then, when the poll that got it was not the one the game's menus read (issue 35, a tap of Start
-// that did nothing). A longer hold reaches it as usual.
-constexpr ULONGLONG kComboMs = 150, kReplayMs = 80;
-struct Combo {
-    ULONGLONG back_at = 0, start_at = 0;  // when each went down (0: never)
-    bool back_down = false, start_down = false;
-    bool fired = false;                   // the menu was opened; until both are let go
-    ULONGLONG back_replay = 0, start_replay = 0;  // a lone tap is shown to the game until then (0: none)
-};
-Combo g_combo[kPorts];
+// Back+Start (menu_combo.h), per controller.
+MenuCombo g_combo[kPorts];
 
-void combo_track(uint32_t index, WORD buttons, ULONGLONG now) {
-    Combo& c = g_combo[index];
-    const bool back = (buttons & XINPUT_GAMEPAD_BACK) != 0, start = (buttons & XINPUT_GAMEPAD_START) != 0;
-    if (back && !c.back_down) c.back_at = now;
-    if (start && !c.start_down) c.start_at = now;
-    if (!back && c.back_down && !c.fired && now - c.back_at < kComboMs) c.back_replay = now + kReplayMs;
-    if (!start && c.start_down && !c.fired && now - c.start_at < kComboMs) c.start_replay = now + kReplayMs;
-    c.back_down = back;
-    c.start_down = start;
-    const bool back_recent = c.back_at != 0 && now - c.back_at < kComboMs;
-    const bool start_recent = c.start_at != 0 && now - c.start_at < kComboMs;
-    if (!c.fired && ((back && start) || (start && back_recent) || (back && start_recent))) {
-        c.fired = true;
-        c.back_replay = c.start_replay = 0;
-        game_menu_open();
-    }
-    if (c.fired && !back && !start) c.fired = false;
-}
-
-// What the game sees of Back and Start.
-WORD combo_filter(uint32_t index, WORD buttons, ULONGLONG now) {
-    Combo& c = g_combo[index];
-    if (c.fired || (c.back_down && now - c.back_at < kComboMs)) buttons &= ~XINPUT_GAMEPAD_BACK;
-    if (c.fired || (c.start_down && now - c.start_at < kComboMs)) buttons &= ~XINPUT_GAMEPAD_START;
-    if (now < c.back_replay && !c.back_down && !c.fired) buttons |= XINPUT_GAMEPAD_BACK;
-    if (now < c.start_replay && !c.start_down && !c.fired) buttons |= XINPUT_GAMEPAD_START;
-    return buttons;
+void track_combo(uint32_t index, WORD buttons, ULONGLONG now) {
+    if (combo_track(g_combo[index], buttons, now)) game_menu_open();
 }
 
 }  // namespace
@@ -342,7 +312,7 @@ void input_menu_combo_poll() {
     for (uint32_t i = 0; i < kPorts; ++i) {
         if (!g_host_connected[i]) continue;
         XINPUT_STATE state{};
-        if (g_xinput_get_state(i, &state) == ERROR_SUCCESS) combo_track(i, state.Gamepad.wButtons, now);
+        if (g_xinput_get_state(i, &state) == ERROR_SUCCESS) track_combo(i, state.Gamepad.wButtons, now);
     }
 }
 
@@ -359,6 +329,7 @@ bool read_host(uint32_t index, XboxGamepad& pad) {
         if (g_host_connected[index]) {
             pad = from_xinput(state.Gamepad);
             apply_script(pad, index);
+            if (index == 0) add_keyboard(pad);
             return true;
         }
     }
@@ -369,6 +340,7 @@ bool read_host(uint32_t index, XboxGamepad& pad) {
     return true;
 }
 
+std::atomic<bool> g_in_world{false};  // input_in_world
 bool g_in_garage = false;  // pace_directions (direction_pace.h) applies only there
 DirectionPace g_pace[kPorts];
 
@@ -485,11 +457,19 @@ uint32_t __stdcall XInputGetState(uint32_t handle, XboxInputState* state) {
     // The Back+Start combo, only on the read the game sees: host_mask's reads threw the replayed tap away.
     if (g_host_connected[port->index]) {
         const ULONGLONG now = GetTickCount64();
-        combo_track(port->index, pad.buttons, now);
-        pad.buttons = combo_filter(port->index, pad.buttons, now);
+        track_combo(port->index, pad.buttons, now);
+        pad.buttons = combo_filter(g_combo[port->index], pad.buttons, now);
     }
     if (g_in_garage) pace_garage_directions(port->index, pad);
     if (g_in_garage && port->index == 0) garage_mouse_drag(pad);
+    // In the city and in races the D-pad's left and right change the song (issue 43): the log keeps each press the
+    // game is given, to tell a controller's presses from songs that change by themselves.
+    const uint16_t pressed = static_cast<uint16_t>(pad.buttons & ~port->last.buttons & (kDpadLeft | kDpadRight));
+    static uint32_t logged = 0;  // a bouncing D-pad would fill the log
+    if (pressed && g_in_world && !g_in_garage && logged < 300) {
+        ++logged;
+        log_line("input: D-pad %s to the game (controller %u)", pressed & kDpadLeft ? "left" : "right", port->index + 1);
+    }
     if (std::memcmp(&pad, &port->last, sizeof(pad)) != 0) {
         port->last = pad;
         ++port->packet_number;
@@ -548,6 +528,9 @@ const Redirect kRedirects[] = {
 
 }  // namespace
 
+bool input_in_world() { return g_in_world; }
+bool input_in_garage() { return g_in_garage; }
+
 void input_note_file_opened(const std::string& path) {
     std::string lower = path;
     for (char& c : lower) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
@@ -561,6 +544,8 @@ void input_note_file_opened(const std::string& path) {
         g_in_garage = false;
         log_line("input: out of the garage");
     }
+    if (lower.find("flash\\loadscreen") != std::string::npos) g_in_world = true;
+    if (lower.find("flash\\bg_") != std::string::npos) g_in_world = false;
     const ULONGLONG now = GetTickCount64() - g_start_ms;
     for (auto& [name, times] : g_events) {
         if (lower.find(name) != std::string::npos) times.push_back(now);
