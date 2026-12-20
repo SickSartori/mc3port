@@ -35,8 +35,15 @@
   shape is named as your screen is when it is wider than 16:9 (21:9 or 32:9); the frame rate row says how many Hz
   your screen runs at and what suits it.
 
-- **Smaller touches in the launcher**: a "Your PC" card on the Play page (graphics card, its memory, the screen, with
-  Edit to the automatic setup); the Cheats page lists mc3port's cheats outside the game too, with where to use them;
+- **Quit and Back to the launcher ask first**, in the launcher and in the in-game menu, and so do the default keys in
+  Controls: Cancel is selected, and B or Esc cancels. Esc or B on the launcher's first page asks too.
+- **The launcher and the in-game menu are tidier**: the menu on the left is split into three groups, the Display,
+  Graphics and Game settings into named sections, the style's three choices take the whole width under its name, the
+  controls line up on the right, and the effects' values fade while Modern effects is off. The selected row, tab and
+  choice slide to the next one, a tab's content comes in from its own side, and a row lights up under the mouse.
+  LB and RB (Q and E) change the tab on every page that has tabs; on About and Cheats they changed the page too.
+- **Smaller touches in the launcher**: a "Your PC" card on the Play page (graphics card and screen, with Edit to
+  the automatic setup); the Cheats page lists mc3port's cheats outside the game too, with where to use them;
   sliders show how far along they are; the mods folder's line fits beside its button; a garbled Spanish word fixed.
 
 - **Compiled shaders come with mc3port again** (the `shader_cache` folder next to `mc3.exe`, 1.7 MB): the first drive

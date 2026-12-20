@@ -215,7 +215,7 @@ key can be changed in the launcher's **Controls** page.
 |---|---|---|
 | D-pad or left stick | arrow keys | up and down through the menu; right into the page, left back out |
 | A / B | Enter / Esc | select / back |
-| LB / RB | Q / E | previous and next tab (Settings) or page |
+| LB / RB | Q / E | previous and next tab, or page from Play |
 | Start | | launcher: play; in-game menu: resume |
 
 </details>

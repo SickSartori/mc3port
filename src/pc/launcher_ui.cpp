@@ -154,7 +154,7 @@ const Texts kEnglish = {
     "The form on GitHub, already filled in, and the log to attach", "Update to %s",
     "Midnight Club is a trademark of Take-Two Interactive / Rockstar Games. This project is not affiliated with them.",
     "Licences, credits and how to contribute: on GitHub",
-    "Translated by refresh (version 3), used with his permission",
+    "Translated by refresh (version 3)",
     "Credits",
     "Update", "Downloads and checks the installer; then you start it with one click",
     "Your browser downloads the installer; open it to update", "Downloading the update...",
@@ -167,7 +167,7 @@ const Texts kEnglish = {
     "WELCOME", "You need your own copy: a disc image (ISO) of the Xbox Midnight Club 3: DUB Edition Remix, Europe or USA.",
     "NEXT", "STYLE", "Original is the game as it was on the Xbox, Enhanced the best this port can show. You can change it any time in the settings.",
     "Disc", "Xbox \xC2\xB7 Europe or USA", "none", "Controller", "connected", "not connected", "Version", "Select", "Back",
-    "RESUME", "BACK TO GAME", "PAUSED", "The game is paused. F1 or Esc takes you back.", "EXIT GAME",
+    "RESUME", "BACK TO GAME", "PAUSED", "The game is paused. F1 or Esc takes you back.", "EXIT THE GAME?",
     "Progress since the last save will be lost.", "EXIT", "Applies the next time the game starts", "In-game menu",
     "Frame counter", "In a corner while playing", "Pause in the background",
     "Opens the menu when you switch windows", "Resume", "Tabs", "Play",
@@ -197,7 +197,7 @@ const Texts kEnglish = {
     "Converting %zu of %zu: %s", "Saving", "Something did not work: %s", "New playlist", "Import folder",
     "%zu songs, %s", "Open", "Back", "Add songs", "Rename", "Delete", "Sure?", "OK", "Page %d of %d", "Previous",
     "Next", "Choose your music folder: each subfolder becomes a playlist", "Choose the songs to add", "Playlist %d",
-    "BACK TO THE LAUNCHER",
+    "BACK TO THE LAUNCHER?",
     "The game closes and the launcher opens again, as at the start: every setting, the disc and your music can be changed there. Progress since the last save is lost.",
     "OPEN THE LAUNCHER", "LAUNCHER",
     "MUSIC", "Your own songs on the game's radio. Make your playlists here (MP3, FLAC, WAV, WMA, M4A); in the game choose one in Pause > Options > Audio Options, the Music selector.",
@@ -264,14 +264,14 @@ const Texts kItalian = {
     "Tasto? Esc annulla", "Tasti predefiniti", "Tasti del PC", "Schermo intero s\xC3\xAC/no", "Effetti moderni s\xC3\xAC/no",
     "Menu: muoversi, scegliere, tornare",
     "Controller PlayStation, Switch e quasi tutti gli altri funzionano, con i tasti nelle posizioni Xbox.",
-    "Port nativo non ufficiale per Windows. Nessun file del gioco incluso: serve la tua copia.",
+    "Port nativo non ufficiale per Windows. Senza file del gioco: serve la tua copia.",
     "Cerco aggiornamenti...", "Questa \xC3\xA8 l'ultima versione", "\xC3\x88 disponibile la versione %s",
     "Apre la pagina della versione; niente si scarica da solo", "Apri", "Cartella dei log",
     "Per segnalare un problema allega mc3port.log", "Segnala un problema",
     "Il modulo su GitHub, gi\xC3\xA0 compilato, e il log da allegare", "Aggiorna alla %s",
     "Midnight Club \xC3\xA8 un marchio di Take-Two Interactive / Rockstar Games. Progetto non affiliato.",
     "Licenze, crediti e come contribuire: su GitHub",
-    "Tradotto da refresh (versione 3), usato con il suo permesso",
+    "Tradotto da refresh (versione 3)",
     "Crediti",
     "Aggiorna", "Scarica e verifica l'installer, poi lo avvii con un clic",
     "Il browser scarica l'installer: aprilo per aggiornare", "Scarico l'aggiornamento...",
@@ -286,7 +286,7 @@ const Texts kItalian = {
     "AVANTI", "STILE", "Originale \xC3\xA8 il gioco com'era sull'Xbox, Migliorata il meglio che questo port sa mostrare. Potrai cambiarlo quando vuoi nelle impostazioni.",
     "Disco", "Xbox \xC2\xB7 Europa o USA", "nessuno", "Controller", "collegato", "non collegato", "Versione", "Seleziona",
     "Indietro",
-    "RIPRENDI", "TORNA AL GIOCO", "IN PAUSA", "Il gioco \xC3\xA8 in pausa. F1 o Esc per tornare.", "ESCI DAL GIOCO",
+    "RIPRENDI", "TORNA AL GIOCO", "IN PAUSA", "Il gioco \xC3\xA8 in pausa. F1 o Esc per tornare.", "USCIRE DAL GIOCO?",
     "I progressi dall'ultimo salvataggio andranno persi.", "ESCI", "Vale dal prossimo avvio del gioco", "Menu in gioco",
     "Contatore FPS", "In un angolo durante il gioco", "Pausa in secondo piano",
     "Apre il menu se cambi finestra", "Riprendi", "Schede", "Gioca",
@@ -317,7 +317,7 @@ const Texts kItalian = {
     "%zu brani, %s", "Apri", "Indietro", "Aggiungi brani", "Rinomina", "Elimina", "Sicuro?", "OK", "Pagina %d di %d",
     "Precedenti", "Successivi", "Scegli la cartella della musica: ogni sottocartella diventa una playlist",
     "Scegli i brani da aggiungere", "Playlist %d",
-    "TORNA AL LAUNCHER",
+    "TORNARE AL LAUNCHER?",
     "Il gioco si chiude e si riapre il launcher, come all'avvio: l\xC3\xAC si cambiano tutte le impostazioni, il disco e la tua musica. I progressi dall'ultimo salvataggio andranno persi.",
     "APRI IL LAUNCHER", "LAUNCHER",
     "MUSICA", "I tuoi brani alla radio del gioco. Crea qui le tue playlist (MP3, FLAC, WAV, WMA, M4A); nel gioco scegline una in Pausa > Opzioni > Opzioni audio, selettore Musica.",
@@ -390,7 +390,7 @@ const Texts kPortuguese = {
     "O formulário no GitHub, já preenchido, e o log para anexar", "Atualizar para %s",
     "Midnight Club é uma marca da Take-Two Interactive / Rockstar Games. Este projeto não tem ligação com elas.",
     "Licenças, créditos e como contribuir: no GitHub",
-    "Tradução de refresh (versão 3), usada com a permissão dele",
+    "Tradução de refresh (versão 3)",
     "Créditos",
     "Atualizar", "Baixa e verifica o instalador; depois você o inicia com um clique",
     "O navegador baixa o instalador: abra-o para atualizar", "Baixando a atualização...",
@@ -403,7 +403,7 @@ const Texts kPortuguese = {
     "BEM-VINDO", "Você precisa da sua cópia: uma imagem de disco (ISO) do Midnight Club 3: DUB Edition Remix de Xbox, Europa ou EUA.",
     "AVANÇAR", "ESTILO", "Original é o jogo como era no Xbox, Melhorado o melhor que este port consegue mostrar. Você pode mudar quando quiser nas configurações.",
     "Disco", "Xbox · Europa ou EUA", "nenhum", "Controle", "conectado", "não conectado", "Versão", "Selecionar", "Voltar",
-    "CONTINUAR", "VOLTAR AO JOGO", "PAUSADO", "O jogo está pausado. F1 ou Esc para voltar.", "SAIR DO JOGO",
+    "CONTINUAR", "VOLTAR AO JOGO", "PAUSADO", "O jogo está pausado. F1 ou Esc para voltar.", "SAIR DO JOGO?",
     "O progresso desde o último save será perdido.", "SAIR", "Vale a partir do próximo início do jogo", "Menu do jogo",
     "Contador de FPS", "Num canto durante o jogo", "Pausar em segundo plano",
     "Abre o menu quando você troca de janela", "Continuar", "Abas", "Jogar",
@@ -434,7 +434,7 @@ const Texts kPortuguese = {
     "%zu músicas, %s", "Abrir", "Voltar", "Adicionar músicas", "Renomear", "Excluir", "Certeza?", "OK", "Página %d de %d",
     "Anteriores", "Próximas", "Escolha a pasta da sua música: cada subpasta vira uma playlist", "Escolha as músicas para adicionar",
     "Playlist %d",
-    "VOLTAR AO LAUNCHER",
+    "VOLTAR AO LAUNCHER?",
     "O jogo fecha e o launcher abre de novo, como no início: lá se mudam todas as configurações, o disco e a sua música. O progresso desde o último save será perdido.",
     "ABRIR O LAUNCHER", "LAUNCHER",
     "MÚSICA", "Suas próprias músicas no rádio do jogo. Crie aqui as suas playlists (MP3, FLAC, WAV, WMA, M4A); no jogo escolha uma em Pause > Options > Audio Options, seletor Music.",
@@ -506,7 +506,7 @@ const Texts kSpanish = {
     "El formulario en GitHub, ya rellenado, y el registro para adjuntar", "Actualizar a %s",
     "Midnight Club es una marca de Take-Two Interactive / Rockstar Games. Este proyecto no está afiliado a ellas.",
     "Licencias, créditos y cómo contribuir: en GitHub",
-    "Traducido por refresh (versión 3), usado con su permiso",
+    "Traducido por refresh (versión 3)",
     "Créditos",
     "Actualizar", "Descarga y comprueba el instalador; luego lo inicias con un clic",
     "El navegador descarga el instalador: ábrelo para actualizar", "Descargando la actualización...",
@@ -519,7 +519,7 @@ const Texts kSpanish = {
     "BIENVENIDO", "Necesitas tu copia: una imagen de disco (ISO) de Midnight Club 3: DUB Edition Remix de Xbox, Europa o EE. UU.",
     "SIGUIENTE", "ESTILO", "Original es el juego como era en Xbox, Mejorado lo mejor que este port puede mostrar. Puedes cambiarlo cuando quieras en los ajustes.",
     "Disco", "Xbox · Europa o EE. UU.", "ninguno", "Mando", "conectado", "no conectado", "Versión", "Elegir", "Volver",
-    "CONTINUAR", "VOLVER AL JUEGO", "EN PAUSA", "El juego está en pausa. F1 o Esc para volver.", "SALIR DEL JUEGO",
+    "CONTINUAR", "VOLVER AL JUEGO", "EN PAUSA", "El juego está en pausa. F1 o Esc para volver.", "¿SALIR DEL JUEGO?",
     "Se perderá el progreso desde la última partida guardada.", "SALIR", "Se aplica la próxima vez que empiece el juego", "Menú del juego",
     "Contador de FPS", "En una esquina mientras juegas", "Pausa en segundo plano",
     "Abre el menú cuando cambias de ventana", "Continuar", "Pestañas", "Jugar",
@@ -550,7 +550,7 @@ const Texts kSpanish = {
     "%zu canciones, %s", "Abrir", "Volver", "Añadir canciones", "Renombrar", "Eliminar", "¿Seguro?", "OK", "Página %d de %d",
     "Anteriores", "Siguientes", "Elige la carpeta de tu música: cada subcarpeta se convierte en una lista", "Elige las canciones para añadir",
     "Lista %d",
-    "VOLVER AL LAUNCHER",
+    "¿VOLVER AL LAUNCHER?",
     "El juego se cierra y el launcher se abre de nuevo, como al empezar: allí se cambian todos los ajustes, el disco y tu música. Se perderá el progreso desde la última partida guardada.",
     "ABRIR EL LAUNCHER", "LAUNCHER",
     "MÚSICA", "Tus propias canciones en la radio del juego. Crea aquí tus listas (MP3, FLAC, WAV, WMA, M4A); en el juego elige una en Pausa > Opciones > Opciones de audio, el selector de música.",
@@ -901,8 +901,11 @@ float ease_out(float t) {
 // read (very small windows crop).
 float launcher_scale(float width, float height) { return std::max(0.65f, std::min(width / 1230.0f, height / 900.0f)); }
 
+bool g_confirming = false;  // a confirmation is up: the menu, the page and the bar under it take no input
+
 // Any of keys pressed this frame (with key repeat).
 bool key_pressed(std::initializer_list<ImGuiKey> keys) {
+    if (g_confirming) return false;
     for (const ImGuiKey key : keys) {
         if (ImGui::IsKeyPressed(key)) return true;
     }
@@ -911,6 +914,7 @@ bool key_pressed(std::initializer_list<ImGuiKey> keys) {
 
 // Held keys repeat at a menu's pace (0.4 s, then every 0.15 s), not ImGui's 20 a second.
 bool menu_key_pressed(std::initializer_list<ImGuiKey> keys) {
+    if (g_confirming) return false;
     for (const ImGuiKey key : keys) {
         if (ImGui::GetKeyPressedAmount(key, 0.4f, 0.15f) > 0) return true;
     }
@@ -1272,8 +1276,21 @@ public:
     void set_disc_path(const std::filesystem::path& path) { disc_path_ = path; }
 
 private:
-    // In game, kPlay is the pause page and kQuit the page that exits the game.
+    // In game, kPlay is the pause page. kLauncher and kQuit have no page: they ask for confirmation.
     enum class Page { kPlay, kSettings, kControls, kMusic, kCheats, kAbout, kLauncher, kQuit };
+    enum class Confirm { kNone, kLauncher, kQuit, kKeys };
+    Confirm confirm_ = Confirm::kNone;  // what is asked first
+    bool confirm_yes_ = false;          // the button selected; Cancel until moved
+    float confirm_since_ = 0;
+    int confirm_frame_ = 0;
+    bool confirming() const { return confirm_ != Confirm::kNone; }
+    void ask(Confirm what) {
+        confirm_ = what;
+        confirm_yes_ = false;
+        confirm_since_ = static_cast<float>(ImGui::GetTime());
+        confirm_frame_ = ImGui::GetFrameCount();
+    }
+    void confirm_dialog();
 
     bool start_graphics();
     void start_imgui();
@@ -1296,7 +1313,7 @@ private:
     void configure_navigation() {
         constexpr ImGuiConfigFlags kNavigation = ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
         ImGuiIO& io = ImGui::GetIO();
-        if (menu_has_focus_ && !wizard_) {
+        if (confirming() || (menu_has_focus_ && !wizard_)) {
             io.ConfigFlags &= ~kNavigation;
         } else {
             io.ConfigFlags |= kNavigation;
@@ -1312,11 +1329,13 @@ private:
     void focus_ring();              // the launcher's focus look on a standard ImGui widget
     // The selection of keys and controller: one lit row with a leaning mark, drawn under the page's widgets.
     bool nav_selected() const;
-    void focus_frame(ImVec2 a, ImVec2 b);
+    void focus_frame(ImVec2 a, ImVec2 b, bool hover = false);  // hover: the row lights up under the mouse too
     int value_step();  // left or right on the selected row: -1 or 1; 0 for nothing
     bool step_slider(float* value, float minimum, float maximum);  // the same on a slider, by a twentieth
     bool row_marked_ = false, status_keeps_focus_ = false;
-    ImVec2 row_a_{}, row_b_{};
+    ImVec2 row_a_{}, row_b_{}, hover_a_{}, hover_b_{};
+    bool row_hovered_ = false, mark_shown_ = false;
+    ImVec4 mark_{};  // the lit row as drawn, sliding to row_a_ and row_b_; from the page's top
     int value_moved_frame_ = -1;  // left changed a value in this frame: it does not leave the page
     float pad_icon(ImDrawList* list, const char* name, ImVec2 at, float h, bool draw = true);
     void resize_if_needed();
@@ -1331,6 +1350,8 @@ private:
     ImVec2 measure(ImFont* font, float size, const char* str, float wrap = 0) const;
     void skewed_rect(ImDrawList* list, ImVec2 a, ImVec2 b, ImU32 left, ImU32 right, float skew_ratio = 0.21f);
     float anim(ImGuiID id, bool on, float speed = 12.0f);
+    float glide(ImGuiID id, float target);  // a position that slides to its new place, and starts there
+    void section(const char* label);        // a small heading over a group of rows
 
     // Panel content: cursor_ moves down.
     void title(const char* str);
@@ -1379,8 +1400,6 @@ private:
     bool installed_copy();
     void page_wizard();
     void page_paused();
-    void page_exit();
-    void page_launcher();
     void page_music();
     void page_loading_music();
     void refresh_loading_music_cache();
@@ -1482,7 +1501,11 @@ private:
     Page page_ = Page::kPlay;
     float page_since_ = 0;
     int settings_tab_ = 0, controls_tab_ = 0, cheats_tab_ = 0, about_tab_ = 0, entered_page_frame_ = -1;
-    float tab_since_ = 0;                 // the settings tab's content fades in from here
+    struct TabMotion {
+        int shown;
+        float since, from;  // when it changed, and from which side the new content comes
+    };
+    std::unordered_map<const int*, TabMotion> tab_motion_;
     int hover_item_ = -1;                 // side menu: the item the mouse rests on, selected after a short dwell
     float hover_since_ = 0;
     bool hover_armed_ = false;
@@ -1909,6 +1932,19 @@ float Launcher::anim(ImGuiID id, bool on, float speed) {
     return value;
 }
 
+float Launcher::glide(ImGuiID id, float target) {
+    float& value = anims_.try_emplace(id, target).first->second;
+    value += (target - value) * std::min(1.0f, ImGui::GetIO().DeltaTime * 18);
+    return value;
+}
+
+void Launcher::section(const char* label) {
+    enter_item();
+    cursor_ += px(8);
+    text(heading_, px(17), ImVec2(origin_.x, origin_.y + cursor_), IM_COL32(255, 90, 90, 255), label);
+    cursor_ += px(28);
+}
+
 void Launcher::title(const char* str) {
     enter_item();
     text(black_, px(48), ImVec2(origin_.x, origin_.y + cursor_), kInk, str);
@@ -2020,7 +2056,7 @@ bool Launcher::big_button(const char* label, const char* id, bool pulse) {
 
 bool Launcher::tabs(const char* const* labels, int count, int* current) {
     enter_item();
-    float x = origin_.x;
+    float x = origin_.x, line_x = 0, line_w = 0;
     bool changed = false;
     for (int i = 0; i < count; ++i) {
         const ImVec2 size = measure(heading_, px(22), labels[i]);
@@ -2037,33 +2073,46 @@ bool Launcher::tabs(const char* const* labels, int count, int* current) {
         ImGui::PopID();
         const bool on = *current == i;
         text(heading_, px(22), ImVec2(x, origin_.y + cursor_), on ? kInk : mix(kDim, kInk, hot), labels[i]);
-        if (on) list_->AddRectFilled(ImVec2(x, origin_.y + cursor_ + size.y + px(4)), ImVec2(x + size.x, origin_.y + cursor_ + size.y + px(8)), fade(kRed));
+        if (on) line_x = x - origin_.x, line_w = size.x;
         x += size.x + px(28);
     }
+    ImGui::PushID(current);
+    const float a = origin_.x + glide(ImGui::GetID("##line"), line_x), w = glide(ImGui::GetID("##width"), line_w);
+    ImGui::PopID();
+    const float line_y = origin_.y + cursor_ + measure(heading_, px(22), labels[0]).y + px(4);
+    list_->AddRectFilled(ImVec2(a, line_y), ImVec2(a + w, line_y + px(4)), fade(kRed));
     cursor_ += px(48);
+    // Another tab: its content fades in from the side it is on. Until the page's end (panel puts the alpha back).
+    const float now = static_cast<float>(ImGui::GetTime());
+    TabMotion& motion = tab_motion_.try_emplace(current, TabMotion{*current, -1, 0}).first->second;
+    if (motion.shown != *current) motion = {*current, now, *current > motion.shown ? px(28) : -px(28)};
+    const float enter = ease_out((now - motion.since) / 0.3f);
+    page_alpha_ *= enter;
+    g_alpha *= enter;
+    ImGui::GetStyle().Alpha *= enter;
+    origin_.x += motion.from * (1 - enter);
     return changed;
 }
 
 void Launcher::row(const char* heading, const char* detail, bool restart, float control) {
     enter_item();
-    text(body_bold_, px(20), ImVec2(origin_.x, origin_.y + cursor_ + px(4)), kInk, heading);
     const bool next_start = restart && in_game_;
     if (next_start) detail = T().next_start;
+    text(body_bold_, px(20), ImVec2(origin_.x, origin_.y + cursor_ + px(detail ? 4 : 12)), kInk, heading);
     if (!detail) return;
-    // Left of the control (`control` wide), or under a wide one across the whole row (squeezed beside it, it took four
-    // lines): a longer detail wraps, and the row grows by the extra lines.
-    const bool under = control >= 330;
-    const float wrap = under ? panel_width_ : panel_width_ - px(control + 20), top = px(under ? 60 : 29);
-    text(body_, px(17), ImVec2(origin_.x, origin_.y + cursor_ + top), next_start ? kAmber : kDim, detail, wrap);
-    row_extra_ = std::max(0.0f, measure(body_, px(17), detail, wrap).y - px(22) + top - px(29));
+    // Left of the control (`control` wide): a longer detail wraps, and the row grows by the extra lines.
+    const float wrap = panel_width_ - px(control + 20);
+    text(body_, px(17), ImVec2(origin_.x, origin_.y + cursor_ + px(29)), next_start ? kAmber : kDim, detail, wrap);
+    row_extra_ = std::max(0.0f, measure(body_, px(17), detail, wrap).y - px(22));
 }
 
 bool Launcher::segmented(const char* id, const char* const* labels, int count, int* current, const char* const* details,
                          float wide) {
     const float width = px(wide > 0 ? wide : 270), height = px(details ? 50 : 36);
     const ImVec2 a(origin_.x + panel_width_ - width, origin_.y + cursor_ + px(6));
-    skewed_rect(list_, a, ImVec2(a.x + width, a.y + height), IM_COL32(255, 255, 255, 18), IM_COL32(255, 255, 255, 18));
-    const float cell = width / static_cast<float>(count);
+    const float skew = height * 0.21f;  // skewed_rect's: the leaning end stays inside the column, as the sliders do
+    skewed_rect(list_, a, ImVec2(a.x + width - skew, a.y + height), IM_COL32(255, 255, 255, 18), IM_COL32(255, 255, 255, 18));
+    const float cell = (width - skew) / static_cast<float>(count);
     bool changed = false;
     ImGui::PushID(id);
     const float row_top = origin_.y + cursor_;
@@ -2082,17 +2131,17 @@ bool Launcher::segmented(const char* id, const char* const* labels, int count, i
         changed = true;
         value_moved_frame_ = ImGui::GetFrameCount();
     }
-    focus_frame(ImVec2(origin_.x - px(24), row_top), ImVec2(origin_.x + panel_width_ + px(14), row_top + px(details ? 66 : 52) + row_extra_));
+    focus_frame(ImVec2(origin_.x - px(24), row_top), ImVec2(origin_.x + panel_width_ + px(14), row_top + px(details ? 66 : 52) + row_extra_), true);
+    const ImVec2 chosen(a.x + cell * glide(ImGui::GetID("##slide"), static_cast<float>(*current)), a.y);
+    skewed_rect(list_, chosen, ImVec2(chosen.x + cell, a.y + height), fade(kRed), fade(kRedDark));
     for (int i = 0; i < count; ++i) {
         const ImVec2 c(a.x + cell * static_cast<float>(i), a.y);
         ImGui::PushID(i);
         const float hot = anim(ImGui::GetID("##hot"), hovered_cell == i);
         const float on = anim(ImGui::GetID("##on"), *current == i, 16);
         ImGui::PopID();
-        if (on > 0.01f || hot > 0.01f) {
-            skewed_rect(list_, c, ImVec2(c.x + cell, c.y + height), fade(mix(IM_COL32(255, 255, 255, 30), kRed, on), std::max(on, hot)),
-                        fade(mix(IM_COL32(255, 255, 255, 30), kRedDark, on), std::max(on, hot)));
-        }
+        const ImU32 light = fade(IM_COL32(255, 255, 255, 30), hot);
+        if (hot > 0.01f) skewed_rect(list_, c, ImVec2(c.x + cell, c.y + height), light, light);
         const ImVec2 size = measure(body_bold_, px(18), labels[i]);
         const ImU32 ink = mix(kDim, IM_COL32(255, 255, 255, 255), std::max(on, hot));
         if (details && details[i]) {  // a second, smaller line under the label (the lines of a resolution)
@@ -2139,7 +2188,7 @@ bool Launcher::compact_slider(const char* label, const char* id, float* value, f
     claim_focus();
     bool changed = value_slider(id, value, minimum, maximum, "%.2f", px(16));
     focus_ring();
-    focus_frame(ImVec2(at.x - px(14), at.y - px(3)), ImVec2(at.x + width + px(8), at.y + px(50)));
+    focus_frame(ImVec2(at.x - px(14), at.y - px(3)), ImVec2(at.x + width + px(8), at.y + px(50)), true);
     changed |= step_slider(value, minimum, maximum);
     ImGui::PopStyleVar();
     ImGui::PopFont();
@@ -2155,7 +2204,7 @@ bool Launcher::combo(const char* id, const char* const* items, int count, int* c
     claim_focus();
     const bool changed = ImGui::Combo(id, current, items, count);
     focus_ring();
-    focus_frame(ImVec2(origin_.x - px(24), origin_.y + cursor_), ImVec2(origin_.x + panel_width_ + px(14), origin_.y + cursor_ + px(52) + row_extra_));
+    focus_frame(ImVec2(origin_.x - px(24), origin_.y + cursor_), ImVec2(origin_.x + panel_width_ + px(14), origin_.y + cursor_ + px(52) + row_extra_), true);
     ImGui::PopStyleVar();
     ImGui::PopFont();
     ImGui::PopItemWidth();
@@ -2175,11 +2224,11 @@ bool Launcher::slider(const char* id, float* value, float minimum, float maximum
     bool changed = value_slider(id, value, minimum, maximum, format, px(18));
     focus_ring();
     changed |= step_slider(value, minimum, maximum);
-    focus_frame(ImVec2(origin_.x - px(24), origin_.y + cursor_), ImVec2(origin_.x + panel_width_ + px(14), origin_.y + cursor_ + px(46) + row_extra_));
+    focus_frame(ImVec2(origin_.x - px(24), origin_.y + cursor_), ImVec2(origin_.x + panel_width_ + px(14), origin_.y + cursor_ + px(52) + row_extra_), true);
     ImGui::PopStyleVar();
     ImGui::PopFont();
     ImGui::PopItemWidth();
-    cursor_ += px(52) + row_extra_;
+    cursor_ += px(58) + row_extra_;
     row_extra_ = 0;
     list_->AddLine(ImVec2(origin_.x, origin_.y + cursor_ - px(6)), ImVec2(origin_.x + panel_width_, origin_.y + cursor_ - px(6)), fade(IM_COL32(255, 255, 255, 16)));
     return changed;
@@ -2309,9 +2358,14 @@ void Launcher::apply_style(int next) {
 void Launcher::style_row() {
     const Texts& t = T();
     int current = style();
-    row(t.style, current == kStyleOriginal ? t.original_sub : current == kStyleEnhanced ? t.enhanced_sub : t.custom_sub, false, 330);
+    const char* detail = current == kStyleOriginal ? t.original_sub : current == kStyleEnhanced ? t.enhanced_sub : t.custom_sub;
+    enter_item();
+    const float y = origin_.y + cursor_;
+    text(body_bold_, px(20), ImVec2(origin_.x, y), kInk, t.style);
+    text(body_, px(17), ImVec2(origin_.x + measure(body_bold_, px(20), t.style).x + px(14), y + px(3)), kDim, detail);
+    cursor_ += px(26);
     const char* styles[] = {t.original, t.enhanced, t.custom};
-    if (segmented("##style", styles, 3, &current, nullptr, 330)) apply_style(current);
+    if (segmented("##style", styles, 3, &current, nullptr, 560)) apply_style(current);
 }
 
 // The first-run guide's choice: the three styles side by side, each with its name and what it turns on.
@@ -2610,7 +2664,6 @@ void Launcher::page_play() {
 
 void Launcher::page_settings() {
     const Texts& t = T();
-    const float now = static_cast<float>(ImGui::GetTime());
     const int tab_before = settings_tab_;
     title(t.settings);
     // LB and RB (L1 and R1), Q and E: the previous and next tab.
@@ -2627,24 +2680,18 @@ void Launcher::page_settings() {
     const bool to_tabs = focus_panel_ && settings_tab_ != tab_before;
     if (to_tabs) focus_panel_ = false;
     style_row();
+    cursor_ += px(8);
     if (to_tabs) focus_panel_ = true;
     // Five short tabs: the screen's and the graphics' rows were one tab, longer than a 720p window.
     const char* tab_labels[] = {t.tab_display, t.tab_graphics, t.tab_effects, t.tab_game, t.tab_audio};
     tabs(tab_labels, 5, &settings_tab_);
-    if (settings_tab_ != tab_before) tab_since_ = now;
-    // The tab's content comes in like a page: fading, from a little to the right.
-    const float tab_enter = ease_out((now - tab_since_) / 0.3f);
-    const float panel_alpha = page_alpha_, origin_x = origin_.x;
-    page_alpha_ *= tab_enter;
-    g_alpha *= tab_enter;
-    origin_.x += px(24) * (1 - tab_enter);
-    ImGui::PushStyleVar(ImGuiStyleVar_Alpha, g_alpha);
     const char* toggle[] = {t.off, t.on};
     if (settings_tab_ == 0) {
         if (system_.height > 0 &&
             button_row(t.auto_config, auto_line_.empty() ? system_line_.c_str() : auto_line_.c_str(), t.auto_apply, "##auto")) {
             auto_line_ = apply_auto();
         }
+        section(in_language("Picture", "Immagine", "Imagem", "Imagen"));
         row(t.aspect, t.aspect_sub, true);
         // The third shape always, named as the screen is when it is wider than 16:9: the launcher measures only the screen it
         // opened on, and a second, wider screen may be the one played on. On a 16:9 screen it draws as 16:9.
@@ -2655,6 +2702,7 @@ void Launcher::page_settings() {
         row(t.field_of_view, t.field_of_view_sub);
         float view = setting("field_of_view");
         if (slider("##field_of_view", &view, 75, 130, "%.0f%%")) set_setting("field_of_view", std::round(view));
+        section(in_language("Window and smoothness", "Finestra e fluidità", "Janela e fluidez", "Ventana y fluidez"));
         row(t.window_mode, t.window_mode_sub);
         const char* modes[] = {t.windowed, t.fullscreen};
         int mode = nv2a_full_screen() ? 1 : 0;  // the window's own state: Alt+Enter and F11 change it too
@@ -2675,6 +2723,7 @@ void Launcher::page_settings() {
     } else if (settings_tab_ == 1) {
         // Upscaling, as games have it: Off, or DLSS; with DLSS a second row for its profile, which sets the
         // drawn resolution instead of the internal resolution row.
+        section(in_language("Resolution", "Risoluzione", "Resolução", "Resolución"));
         const int ready = dlss_ready_.load();
         int upscaler = setting("upscaler") == 2 && ready == 1 ? 1 : 0;
         if (ready != -2) {
@@ -2715,6 +2764,7 @@ void Launcher::page_settings() {
             }
             if (combo("##scale", names, count, &current)) set_setting("render_scale", kResolutions[shown[current]].scale);
         }
+        section(in_language("Textures", "Texture", "Texturas", "Texturas"));
         row(t.anisotropy, nullptr);
         const char* levels[] = {"1x", "4x", "8x", "16x"};
         static const float kLevels[] = {1, 4, 8, 16};
@@ -2729,6 +2779,7 @@ void Launcher::page_settings() {
         row(t.sharp_textures, t.sharp_textures_sub, true);
         int sharp_scene = setting("sharp_textures") != 0 ? 1 : 0;
         if (segmented("##sharp_textures", toggle, 2, &sharp_scene)) set_setting("sharp_textures", static_cast<float>(sharp_scene));
+        section(in_language("Performance", "Prestazioni", "Desempenho", "Rendimiento"));
         row(t.gpu_vertices, t.gpu_vertices_sub);
         int gpu = setting("gpu_vertices") != 0 ? 1 : 0;
         if (segmented("##gpu", toggle, 2, &gpu)) set_setting("gpu_vertices", static_cast<float>(gpu));
@@ -2758,6 +2809,9 @@ void Launcher::page_settings() {
             {t.motion_blur, "motion_blur", 0, 1},   {t.light_streaks, "light_streaks", 0, 1},
             {t.occlusion, "ambient_occlusion", 0, 1}, {t.occlusion_radius, "ambient_occlusion_radius", 0.5f, 2},
         };
+        cursor_ += px(8);
+        const float alpha = page_alpha_;
+        page_alpha_ *= 1 - 0.6f * anim(ImGui::GetID("##effects_off"), !modern);  // the values count with the effects on
         const float gap = px(28), column = (panel_width_ - gap) / 2;
         for (size_t i = 0; i < std::size(sliders); ++i) {
             const Slider& s = sliders[i];
@@ -2771,8 +2825,10 @@ void Launcher::page_settings() {
                 set_setting(s.key, std::round(value * 100) / 100);
             }
         }
+        g_alpha = page_alpha_ = alpha;
         cursor_ += px(62);
     } else if (settings_tab_ == 3) {
+        section(in_language("Language and HUD", "Lingua e HUD", "Idioma e HUD", "Idioma y HUD"));
         row(t.game_language, t.game_language_sub, true);
         // 7: Português (Brasil), a translation over the game's English (translation.cpp).
         static const int kLanguages[] = {0, 1, 4, 3, 5, 6, 7};
@@ -2794,9 +2850,7 @@ void Launcher::page_settings() {
             int unit = setting("hud_units") != 0 ? 1 : 0;
             if (segmented("##hud_units", units, 2, &unit)) set_setting("hud_units", static_cast<float>(unit));
         }
-        row(t.fps_counter, t.fps_counter_sub);
-        int counter = setting("fps_counter") != 0 ? 1 : 0;
-        if (segmented("##fps_counter", toggle, 2, &counter)) set_setting("fps_counter", static_cast<float>(counter));
+        section(in_language("Start and loading", "Avvio e caricamenti", "Início e carregamentos", "Inicio y cargas"));
         row(t.loading_screens, t.loading_screens_sub);
         const char* durations[] = {t.off, "4 s", "8 s", "12 s"};
         // Another value from the ini file shows as the nearest choice, and stays until one is picked.
@@ -2811,6 +2865,10 @@ void Launcher::page_settings() {
             int legal = setting("legal_screen") != 0 ? 1 : 0;
             if (segmented("##legal_screen", legal_choices, 2, &legal)) set_setting("legal_screen", static_cast<float>(legal));
         }
+        section(in_language("While playing", "Durante il gioco", "Durante o jogo", "Durante el juego"));
+        row(t.fps_counter, t.fps_counter_sub);
+        int counter = setting("fps_counter") != 0 ? 1 : 0;
+        if (segmented("##fps_counter", toggle, 2, &counter)) set_setting("fps_counter", static_cast<float>(counter));
         row(t.background_pause, t.background_pause_sub);
         int pause = setting("pause_in_background") != 0 ? 1 : 0;
         if (segmented("##background_pause", toggle, 2, &pause)) set_setting("pause_in_background", static_cast<float>(pause));
@@ -2838,9 +2896,6 @@ void Launcher::page_settings() {
         if (small_button(t.restart_now, ImVec2(origin_.x, origin_.y + cursor_), "##restart")) restart_game();
         cursor_ += px(48);
     }
-    ImGui::PopStyleVar();
-    g_alpha = page_alpha_ = panel_alpha;
-    origin_.x = origin_x;
 }
 
 // The game's cheat codes, decoded from its check (0x001923B0 compares the typed text, encoded by 0x00192350, with
@@ -2897,7 +2952,7 @@ bool Launcher::button_row(const char* heading, const char* detail, const char* l
         const float x = origin_.x + panel_width_ - measure(body_bold_, px(18), label).x - px(28);
         pressed = small_button(label, ImVec2(x, top + px(6)), id);
     }
-    focus_frame(ImVec2(origin_.x - px(24), top), ImVec2(origin_.x + panel_width_ + px(14), top + px(52) + row_extra_));
+    focus_frame(ImVec2(origin_.x - px(24), top), ImVec2(origin_.x + panel_width_ + px(14), top + px(52) + row_extra_), true);
     cursor_ += px(58) + row_extra_;
     row_extra_ = 0;
     list_->AddLine(ImVec2(origin_.x, origin_.y + cursor_ - px(6)), ImVec2(origin_.x + panel_width_, origin_.y + cursor_ - px(6)),
@@ -2982,13 +3037,16 @@ void Launcher::page_controls() {
         const std::string menu_keys = pad_text("F1 \xC2\xB7 Back+Start"), pad_keys = pad_text(t.pad_keys);
         const char* system[][2] = {{menu_keys.c_str(), t.menu_key}, {alt_enter, t.full_screen_key}, {"F10", t.effects_key},
                                    {navigation, t.launcher_keys}, {pad_keys.c_str(), t.pad_menu_keys}};
-        const float line = px(44);
+        float widest = 0;
+        for (const auto& [keys, action] : system) widest = std::max(widest, measure(body_bold_, px(18), keys).x);
+        const float action_x = origin_.x + widest + px(34), wrap = origin_.x + panel_width_ - action_x;
         for (const auto& [keys, action] : system) {
+            const float action_h = measure(body_, px(19), action, wrap).y, line = std::max(px(44), action_h + px(16));
             const ImVec2 size = measure(body_bold_, px(18), keys);
             const ImVec2 a(origin_.x, origin_.y + cursor_ + px(3));
             list_->AddRectFilled(a, ImVec2(a.x + size.x + px(18), a.y + line - px(8)), fade(IM_COL32(255, 255, 255, 14)));
             text(body_bold_, px(18), ImVec2(a.x + px(9), a.y + (line - px(8) - size.y) / 2), kInk, keys);
-            text(body_, px(19), ImVec2(a.x + size.x + px(32), a.y + (line - px(8) - measure(body_, px(19), action).y) / 2), kInk, action);
+            text(body_, px(19), ImVec2(action_x, a.y + (line - px(8) - action_h) / 2), kInk, action, wrap);
             cursor_ += line;
         }
         cursor_ += px(14);
@@ -3003,13 +3061,13 @@ void Launcher::page_controls() {
         const float x = origin_.x + (i % 2 ? column : 0.0f), y = origin_.y + cursor_ + row_height * static_cast<float>(i / 2);
         const float cell = panel_width_ / 2 - px(10);
         const float icon_h = px(22), icon_w = pad_icon(list_, binding.button, ImVec2(0, 0), icon_h, false);
-        pad_icon(list_, binding.button, ImVec2(x + (px(70) - icon_w) / 2, y + (row_height - icon_h) / 2), icon_h);
+        pad_icon(list_, binding.button, ImVec2(x + (px(44) - icon_w) / 2, y + (row_height - icon_h) / 2), icon_h);
         const bool waiting = rebinding_ == i;
         const std::string key = waiting ? t.press_key : key_name(bound_key(static_cast<PadInput>(i)));
         const ImVec2 key_size = measure(body_bold_, px(16), key.c_str());
         const ImVec2 box_a(x + cell - std::max(px(60), key_size.x + px(18)), y + px(3)), box_b(x + cell, y + row_height - px(3));
-        list_->PushClipRect(ImVec2(x + px(80), y), ImVec2(box_a.x - px(6), y + row_height), true);  // never under the key box
-        text(body_, px(17), ImVec2(x + px(80), y + (row_height - measure(body_, px(17), "A").y) / 2), kInk, in_language(binding.english, binding.italian, binding.portuguese, binding.spanish));
+        list_->PushClipRect(ImVec2(x + px(54), y), ImVec2(box_a.x - px(6), y + row_height), true);  // never under the key box
+        text(body_, px(17), ImVec2(x + px(54), y + (row_height - measure(body_, px(17), "A").y) / 2), kInk, in_language(binding.english, binding.italian, binding.portuguese, binding.spanish));
         list_->PopClipRect();
         ImGui::SetCursorScreenPos(box_a);
         ImGui::PushID(i);
@@ -3028,7 +3086,7 @@ void Launcher::page_controls() {
         text(body_bold_, px(16), ImVec2(box_b.x - key_size.x - px(9), y + (row_height - key_size.y) / 2), kInk, key.c_str());
     }
     cursor_ += row_height * static_cast<float>((kPadInputs + 1) / 2) + px(12);
-    if (small_button(t.reset_keys, ImVec2(origin_.x, origin_.y + cursor_), "##reset_keys")) reset_key_bindings();
+    if (small_button(t.reset_keys, ImVec2(origin_.x, origin_.y + cursor_), "##reset_keys")) ask(Confirm::kKeys);
     cursor_ += px(52);
 }
 
@@ -3397,6 +3455,7 @@ void Launcher::frame(float now, float dt) {
                      ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoScrollWithMouse);
     list_ = ImGui::GetWindowDrawList();
     const float since = now - start_time_;
+    g_confirming = confirming();
 
     header(since);
 
@@ -3412,7 +3471,11 @@ void Launcher::frame(float now, float dt) {
     bottom_bar(since);
     g_alpha = 1;
     ImGui::End();
-    after_frame(now, since);
+    if (confirming()) {
+        confirm_dialog();
+    } else {
+        after_frame(now, since);
+    }
 }
 
 // The logo (from the disc) or the name, and the port's tag under it.
@@ -3429,7 +3492,7 @@ void Launcher::header(float since) {
     std::string tag;
     for (const char* c = "MC3PORT \xC2\xB7 PC"; *c; ++c) tag += *c;
     g_alpha = ease_out((since - 0.2f) / 0.8f);
-    float tag_x = px(92);
+    float tag_x = px(108);  // in line with the menu's names
     for (size_t i = 0; i < tag.size(); ++i) {  // letter-spaced
         const size_t length = (static_cast<unsigned char>(tag[i]) >= 0xC0) ? 2 : 1;
         const std::string letter = tag.substr(i, length);
@@ -3464,13 +3527,14 @@ void Launcher::panel(float now, float since) {
     item_count_ = 0;
     item_shift_ = 0;
     list_->ChannelsSplit(2);
-    row_marked_ = false;
+    row_marked_ = row_hovered_ = false;
     // A page with a big button: that one is selected first, not the small ones above it.
     status_keeps_focus_ = wizard_ ? !move_prompt_ && wizard_step_ == 0 : page_ == Page::kPlay;
     list_->ChannelsSetCurrent(1);
     // Rows scrolled out of the column are neither drawn nor hovered.
     ImGui::PushClipRect(ImVec2(panel_x, view_top_), ImVec2(panel_x + column_width, view_bottom_), true);
     ImGui::PushStyleVar(ImGuiStyleVar_Alpha, g_alpha);
+    const float panel_alpha = page_alpha_;  // a tab changed fades its content only
     if (!update_prompt_shown_ && !wizard_ && !in_game_ && update_available()) {
         update_prompt_ = update_prompt_shown_ = true;
         update_prompt_page_ = page_;
@@ -3489,22 +3553,20 @@ void Launcher::panel(float now, float since) {
             case Page::kControls: page_controls(); break;
             case Page::kCheats: page_cheats(); break;
             case Page::kAbout: page_about(); break;
-            case Page::kLauncher: page_launcher(); break;
             case Page::kMusic: page_music(); break;
-            case Page::kQuit:
-                if (in_game_) page_exit();
-                break;
+            case Page::kLauncher:
+            case Page::kQuit: break;  // no page: confirm_dialog
         }
     }
     ImGui::PopStyleVar();
     origin_.y -= item_shift_;
     item_shift_ = 0;
-    g_alpha = page_alpha_;
+    g_alpha = page_alpha_ = panel_alpha;
 
     // Scrolling: the wheel over the column, and a newly selected row brought into sight.
     const float overflow = std::max(0.0f, top + cursor_ + px(24) - view_bottom_);
     const ImVec2 mouse = ImGui::GetIO().MousePos;
-    if (mouse.x >= panel_x && mouse.y < view_bottom_ && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId)) {
+    if (!g_confirming && mouse.x >= panel_x && mouse.y < view_bottom_ && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId)) {
         scroll_target_ -= ImGui::GetIO().MouseWheel * px(90);
     }
     const ImGuiID nav_id = ImGui::GetCurrentContext()->NavId;
@@ -3538,12 +3600,18 @@ void Launcher::panel(float now, float since) {
     list_->AddRectFilled(pa, pb, fade(IM_COL32(12, 12, 14, 214)));
     list_->AddLine(pa, ImVec2(pa.x, pb.y), fade(IM_COL32(255, 255, 255, 20)), px(1));
     list_->AddRectFilled(pa, ImVec2(pb.x, pa.y + px(3)), fade(kRed));
+    list_->PushClipRect(ImVec2(panel_x, view_top_), ImVec2(pb.x, view_bottom_), true);
     if (row_marked_) {
-        list_->PushClipRect(ImVec2(panel_x, view_top_), ImVec2(pb.x, view_bottom_), true);
-        list_->AddRectFilled(row_a_, row_b_, fade(IM_COL32(255, 255, 255, 28)));
-        skewed_rect(list_, row_a_, ImVec2(row_a_.x + px(7), row_b_.y), fade(IM_COL32_WHITE), fade(IM_COL32_WHITE));
-        list_->PopClipRect();
+        const ImVec4 to(row_a_.x - panel_x, row_a_.y - origin_.y, row_b_.x - panel_x, row_b_.y - origin_.y);
+        mark_ = mark_shown_ ? ImLerp(mark_, to, std::min(1.0f, ImGui::GetIO().DeltaTime * 22)) : to;
+        const ImVec2 a(panel_x + mark_.x, origin_.y + mark_.y), b(panel_x + mark_.z, origin_.y + mark_.w);
+        list_->AddRectFilled(a, b, fade(IM_COL32(255, 255, 255, 28)));
+        skewed_rect(list_, a, ImVec2(a.x + px(7), b.y), fade(IM_COL32_WHITE), fade(IM_COL32_WHITE));
+    } else if (row_hovered_) {
+        list_->AddRectFilled(hover_a_, hover_b_, fade(IM_COL32(255, 255, 255, 12)));
     }
+    mark_shown_ = row_marked_;
+    list_->PopClipRect();
     list_->ChannelsMerge();
 }
 
@@ -3582,6 +3650,8 @@ void Launcher::after_frame(float now, float since) {
             page_ = Page::kPlay;
             menu_cursor_ = 0;
             page_since_ = now;
+        } else {
+            ask(Confirm::kQuit);
         }
     }
     leave_page_on_left();
@@ -3608,10 +3678,10 @@ void Launcher::leave_page_on_left() {
 }
 
 // The menu on the left: one item per page, the current one on a leaning red bar. Moving the mouse over an item opens
-// its page; Quit (launcher) and Resume (game) act when pressed. Keyboard and controller: up and down move through the
+// its page; Quit and Launcher (asking first) and Resume (game) act when pressed. Keyboard and controller: up and down move through the
 // items (and their pages), right enters the page, Enter or A acts or enters.
 void Launcher::side_menu(float now, float since, const char* const* labels, const Page* targets, int count) {
-    const auto action_only = [&](int i) { return targets[i] == Page::kQuit && !in_game_; };
+    const auto action_only = [&](int i) { return targets[i] == Page::kQuit || targets[i] == Page::kLauncher; };
     const auto select = [&](int i) {
         menu_cursor_ = i;
         if (!action_only(i) && page_ != targets[i]) {
@@ -3622,8 +3692,9 @@ void Launcher::side_menu(float now, float since, const char* const* labels, cons
     const auto act = [&](int i) {
         if (in_game_ && targets[i] == Page::kPlay) {
             resume();
-        } else if (!in_game_ && targets[i] == Page::kQuit) {
-            done_ = true;
+        } else if (action_only(i)) {
+            ask(targets[i] == Page::kQuit ? Confirm::kQuit : Confirm::kLauncher);
+            back_to_menu();
         } else if (!in_game_ && targets[i] == Page::kPlay && disc_) {
             play_ = done_ = true;
         } else {
@@ -3649,8 +3720,8 @@ void Launcher::side_menu(float now, float since, const char* const* labels, cons
             entered_page_frame_ = ImGui::GetFrameCount();
         }
     }
-    // LB and RB (L1 and R1), Q and E: the previous and next page, from anywhere; on Settings and Controls they change their tab.
-    if (rebinding_ < 0 && page_ != Page::kSettings && page_ != Page::kControls && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId)) {
+    // LB and RB (L1 and R1), Q and E: from Play to the previous and next page; the other pages have tabs, and there they change those.
+    if (rebinding_ < 0 && page_ == Page::kPlay && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId)) {
         const bool previous = key_pressed({ImGuiKey_GamepadL1, ImGuiKey_Q, ImGuiKey_PageUp});
         const bool next = key_pressed({ImGuiKey_GamepadR1, ImGuiKey_E, ImGuiKey_PageDown});
         if (previous || next) {
@@ -3665,7 +3736,14 @@ void Launcher::side_menu(float now, float since, const char* const* labels, cons
     for (int i = 0; i < count; ++i) {
         g_alpha = ease_out((since - 0.25f - 0.07f * static_cast<float>(i)) / 0.7f);
         const float enter = (1 - g_alpha) * -px(60);
-        const ImVec2 a(px(86) + enter, px(240) + px(64) * static_cast<float>(i));
+        // Three groups: play, the pages, leaving (with About in the launcher); a thin line between them.
+        const bool group = i == 1 || i == count - 2;
+        const ImVec2 a(px(86) + enter, px(240) + px(64) * static_cast<float>(i) + px(24) * static_cast<float>((i >= 1) + (i >= count - 2)));
+        if (group) {
+            const float y = a.y - px(17);
+            const ImU32 line = fade(IM_COL32(255, 255, 255, 60)), clear = fade(IM_COL32(255, 255, 255, 0));
+            list_->AddRectFilledMultiColor(ImVec2(a.x + px(22), y), ImVec2(a.x + px(260), y + std::max(1.0f, px(1.5f))), line, clear, clear, line);
+        }
         ImGui::SetCursorScreenPos(a);
         ImGui::PushID(i);
         const bool pressed = ImGui::InvisibleButton("##menu", ImVec2(px(360), px(54)));  // the keys are handled above
@@ -3687,7 +3765,7 @@ void Launcher::side_menu(float now, float since, const char* const* labels, cons
             select(i);
             act(i);
         }
-        // The current page's item, or Quit while the cursor is on it.
+        // The current page's item, or Quit or Launcher while the cursor is on it.
         const bool current = action_only(menu_cursor_) ? menu_cursor_ == i : targets[i] == page_;
         const float on = anim(ImGui::GetID(labels[i]), current);
         const float shift = px(16) * on;
@@ -3739,7 +3817,7 @@ void Launcher::bottom_bar(float since) {
     if (!in_game_) {  // first in the bar: the launcher's music on and off; the game's own volume stays in the settings
         const bool muted = setting("launcher_mute") != 0;
         const ImVec2 at(x - px(10), bar_y + px(12)), end(at.x + px(40), bar_y + px(44));
-        const bool hover = ImGui::IsMouseHoveringRect(at, end);
+        const bool hover = !g_confirming && ImGui::IsMouseHoveringRect(at, end);
         if (hover) {
             ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
             list_->AddRectFilled(at, end, fade(IM_COL32(255, 255, 255, 28)), px(16));
@@ -3776,7 +3854,7 @@ void Launcher::bottom_bar(float since) {
     // Pills with a soft shadow that rise a little under the mouse: glass (`fill` 0) or solid in `fill`.
     const auto button = [&](float width, ImU32 fill) {
         BarButton b{ImVec2(button_x, button_y), false, false};
-        b.hover = ImGui::IsMouseHoveringRect(b.at, ImVec2(button_x + width, button_y + px(36)));
+        b.hover = !g_confirming && ImGui::IsMouseHoveringRect(b.at, ImVec2(button_x + width, button_y + px(36)));
         if (b.hover) {
             ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
             b.at.y -= px(2);
@@ -3889,7 +3967,7 @@ void Launcher::bottom_bar(float since) {
     } else if (!wizard_ && disc_ && pad) {  // on the keyboard Enter is already there, to select
         hint("Start", kChrome, t.play_hint);
     }
-    if (!wizard_) hint(pad ? "LB RB" : "Q E", kChrome, page_ == Page::kSettings || page_ == Page::kControls ? t.tabs_hint : t.pages_hint);
+    if (!wizard_) hint(pad ? "LB RB" : "Q E", kChrome, page_ == Page::kPlay ? t.pages_hint : t.tabs_hint);
     hint(pad ? "B" : "Esc", IM_COL32(255, 90, 90, 255), t.back);
     hint(pad ? "A" : in_language("Enter", "Invio", "Enter", "Intro"), kGreen, t.select);
     hint(pad ? t.dpad : "\xE2\x86\x91\xE2\x86\x93\xE2\x86\x90\xE2\x86\x92", kChrome,
@@ -4011,7 +4089,12 @@ bool Launcher::nav_selected() const {
     return ImGui::IsItemFocused() && (!menu_has_focus_ || wizard_) && ImGui::GetCurrentContext()->NavCursorVisible;
 }
 
-void Launcher::focus_frame(ImVec2 a, ImVec2 b) {
+void Launcher::focus_frame(ImVec2 a, ImVec2 b, bool hover) {
+    if (hover && !g_confirming && ImGui::IsMouseHoveringRect(a, b) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId)) {
+        row_hovered_ = true;
+        hover_a_ = a;
+        hover_b_ = b;
+    }
     if (!nav_selected()) return;
     row_marked_ = true;
     row_a_ = a;
@@ -4234,16 +4317,6 @@ void Launcher::page_paused() {
     }
     ImGui::SetCursorScreenPos(ImVec2(origin_.x, origin_.y + cursor_));
     if (big_button(t.back_to_game, "##resume", false)) resume();
-}
-
-void Launcher::page_exit() {
-    const Texts& t = T();
-    title(t.exit_game);
-    lead(t.exit_lead);
-    if (big_button(t.exit_now, "##exit", false)) {
-        log_line("game menu: exit");
-        end_process(0);
-    }
 }
 
 // --- your music: playlists made in the launcher (soundtracks.cpp writes them as the Xbox dashboard did) ---
@@ -4508,6 +4581,11 @@ void Launcher::page_music() {
     const Texts& t = T();
     title(t.menu_music);
     const char* music_tabs[] = {t.custom_radio, t.ps2_loading_music};
+    if (!ImGui::GetIO().WantTextInput && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId) &&
+        key_pressed({ImGuiKey_GamepadL1, ImGuiKey_GamepadR1, ImGuiKey_Q, ImGuiKey_E, ImGuiKey_PageUp, ImGuiKey_PageDown})) {
+        music_section_ = 1 - music_section_;
+        if (!menu_has_focus_) focus_panel_ = true;
+    }
     ImGui::PushID("music_main_tabs");
     tabs(music_tabs, 2, &music_section_);
     ImGui::PopID();
@@ -4722,12 +4800,91 @@ void Launcher::page_loading_music() {
     if (!loading_import_message_.empty()) lead(loading_import_message_.c_str());
 }
 
-// In the game menu: the launcher again, as at the start (back_to_launcher).
-void Launcher::page_launcher() {
+// The question over everything before quitting, going back to the launcher or resetting the keys, Cancel selected first.
+// Left and right choose, A or Enter presses, B or Esc cancels.
+void Launcher::confirm_dialog() {
     const Texts& t = T();
-    title(t.back_to_launcher);
-    lead(t.back_to_launcher_sub);
-    if (big_button(t.back_to_launcher_button, "##back_to_launcher", false)) back_to_launcher();
+    const char *heading = nullptr, *detail = nullptr, *yes = nullptr;
+    if (confirm_ == Confirm::kLauncher) {
+        heading = t.back_to_launcher, detail = t.back_to_launcher_sub, yes = t.back_to_launcher_button;
+    } else if (confirm_ == Confirm::kKeys) {
+        heading = in_language("RESET THE KEYS?", "RIPRISTINARE I TASTI?", "RESTAURAR AS TECLAS?", "¿RESTABLECER LAS TECLAS?");
+        detail = in_language("The keyboard goes back to the default keys; the ones you chose are lost.",
+                             "La tastiera torna ai tasti predefiniti; quelli che hai scelto andranno persi.",
+                             "O teclado volta às teclas padrão; as que você escolheu serão perdidas.",
+                             "El teclado vuelve a las teclas predeterminadas; se perderán las que elegiste.");
+        yes = in_language("RESET", "RIPRISTINA", "RESTAURAR", "RESTABLECER");
+    } else {
+        heading = in_game_ ? t.exit_game : in_language("QUIT MC3PORT?", "USCIRE DA MC3PORT?", "SAIR DO MC3PORT?", "¿SALIR DE MC3PORT?");
+        detail = in_game_ ? t.exit_lead : nullptr;
+        yes = t.quit;
+    }
+    const char* labels[] = {in_language("CANCEL", "ANNULLA", "CANCELAR", "CANCELAR"), yes};
+    const ImVec2 screen(static_cast<float>(width_), static_cast<float>(height_));
+    ImGui::SetNextWindowPos(ImVec2(0, 0));
+    ImGui::SetNextWindowSize(screen);  // the whole screen: the mouse reaches nothing under it
+    ImGui::Begin("##confirm", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoMove |
+                                           ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollWithMouse |
+                                           ImGuiWindowFlags_NoFocusOnAppearing);  // the page keeps its selection
+    list_ = ImGui::GetWindowDrawList();
+    g_alpha = ease_out((static_cast<float>(ImGui::GetTime()) - confirm_since_) / 0.2f);
+    list_->AddRectFilled(ImVec2(0, 0), screen, fade(IM_COL32(4, 4, 6, 190)));
+
+    const float pad = px(40), width = px(640), inner = width - 2 * pad, button_h = px(54);
+    const float detail_h = detail ? measure(body_, px(21), detail, inner).y + px(14) : 0;
+    const float height = pad + px(52) + detail_h + px(22) + button_h + pad;
+    const ImVec2 a((screen.x - width) / 2, (screen.y - height) / 2 + px(14) * (1 - g_alpha)), b(a.x + width, a.y + height);
+    list_->AddRectFilled(a, b, fade(IM_COL32(18, 18, 21, 252)));
+    list_->AddRect(a, b, fade(IM_COL32(255, 255, 255, 28)), 0, 0, px(1));
+    list_->AddRectFilled(a, ImVec2(b.x, a.y + px(3)), fade(kRed));
+    text(black_, px(40), ImVec2(a.x + pad, a.y + pad - px(6)), kInk, heading);
+    if (detail) text(body_, px(21), ImVec2(a.x + pad, a.y + pad + px(52)), kDim, detail, inner);
+
+    int pressed = -1;
+    float x = a.x + pad;
+    const float y = b.y - pad - button_h;
+    for (int i = 0; i < 2; ++i) {
+        const ImVec2 size = measure(black_, px(26), labels[i]), c(x, y), d(x + size.x + px(60), y + button_h);
+        ImGui::SetCursorScreenPos(c);
+        ImGui::PushID(i);
+        if (ImGui::InvisibleButton("##answer", ImVec2(d.x - c.x, d.y - c.y))) pressed = i;
+        const ImVec2 mouse = ImGui::GetIO().MouseDelta;
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+            if (mouse.x != 0 || mouse.y != 0) confirm_yes_ = i == 1;
+        }
+        const float on = anim(ImGui::GetID("##on"), confirm_yes_ == (i == 1), 16);
+        ImGui::PopID();
+        skewed_rect(list_, c, d, mix(IM_COL32(255, 255, 255, 24), kRed, on), mix(IM_COL32(255, 255, 255, 24), kRedDark, on));
+        if (on > 0.01f) list_->AddRectFilled(ImVec2(c.x, d.y + px(3)), ImVec2(d.x, d.y + px(6)), fade(IM_COL32_WHITE, on));
+        text(black_, px(26), ImVec2(c.x + px(30) + button_h * 0.1f, c.y + (button_h - size.y) / 2), mix(kDim, IM_COL32_WHITE, on), labels[i]);
+        x = d.x + px(22);
+    }
+    if (ImGui::GetFrameCount() != confirm_frame_) {  // not the key that opened it; no repeats, a held A would answer too
+        const auto key = [](std::initializer_list<ImGuiKey> keys) {
+            return std::any_of(keys.begin(), keys.end(), [](ImGuiKey k) { return ImGui::IsKeyPressed(k, false); });
+        };
+        if (key({ImGuiKey_LeftArrow, ImGuiKey_GamepadDpadLeft})) confirm_yes_ = false;
+        if (key({ImGuiKey_RightArrow, ImGuiKey_GamepadDpadRight})) confirm_yes_ = true;
+        if (key({ImGuiKey_Enter, ImGuiKey_KeypadEnter, ImGuiKey_GamepadFaceDown})) pressed = confirm_yes_ ? 1 : 0;
+        if (key({ImGuiKey_Escape, ImGuiKey_GamepadFaceRight})) pressed = 0;
+    }
+    g_alpha = 1;
+    ImGui::End();
+    if (pressed < 0) return;
+    const Confirm what = confirm_;
+    confirm_ = Confirm::kNone;
+    if (pressed == 0) return;
+    if (what == Confirm::kLauncher) {
+        back_to_launcher();
+    } else if (what == Confirm::kKeys) {
+        reset_key_bindings();
+    } else if (in_game_) {
+        log_line("game menu: exit");
+        end_process(0);
+    } else {
+        done_ = true;
+    }
 }
 
 void Launcher::frame_in_game(float now) {
@@ -4748,6 +4905,7 @@ void Launcher::frame_in_game(float now) {
                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoMove |
                      ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoScrollWithMouse);
     list_ = ImGui::GetWindowDrawList();
+    g_confirming = confirming();
     // The launcher's entrance, twice as quick.
     header(since * 2);
     const char* labels[] = {t.resume, t.settings, t.controls, t.cheats, t.menu_launcher, t.quit};
@@ -4757,6 +4915,10 @@ void Launcher::frame_in_game(float now) {
     bottom_bar(since * 2);
     g_alpha = 1;
     ImGui::End();
+    if (confirming()) {
+        confirm_dialog();
+        return;
+    }
 
     // Back: from the page to the menu, then to the pause page, then to the game. Start resumes from anywhere.
     if (rebinding_ < 0 && !resuming_ && cancel_frame_ != ImGui::GetFrameCount()) {
@@ -4965,6 +5127,7 @@ void Launcher::overlay(ID3D11Device* device, ID3D11DeviceContext* context, ID3D1
         visible_ = true;
         resuming_ = false;
         page_ = Page::kPlay;
+        confirm_ = Confirm::kNone;
         page_since_ = start_time_ = now;
         rebinding_ = -1;
         menu_has_focus_ = true;
@@ -5028,9 +5191,8 @@ std::optional<GameDisc> Launcher::run() {
     system_ = detect_system(window_);
     if (system_.height > 0) {
         char line[192];
-        std::snprintf(line, sizeof(line), "%s \xC2\xB7 %llu GB \xC2\xB7 %dx%d \xC2\xB7 %d Hz", system_.gpu.c_str(),
-                      static_cast<unsigned long long>((system_.video_memory + (1ull << 29)) >> 30), system_.width,
-                      system_.height, system_.hz);
+        std::snprintf(line, sizeof(line), "%s \xC2\xB7 %dx%d \xC2\xB7 %d Hz", system_.gpu.c_str(), system_.width,
+                      system_.height, system_.hz);  // not the memory: a 32-bit process is told 3 GB at most
         system_line_ = line;
     }
     if (settings_file_new()) apply_auto();  // a first start: fitted to this PC
