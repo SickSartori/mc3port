@@ -90,7 +90,11 @@ if ($From) {
     # mc3port's HUD: the radar the game draws, in its style (hud_mc3port/README.md)
     New-Item -ItemType Directory -Force "$stage\hud_mc3port" | Out-Null
     Copy-Item hud_mc3port/*.png, hud_mc3port/README.md "$stage\hud_mc3port"
-    Copy-Item README.md, CHANGELOG.md, LICENSE, THIRD_PARTY.md "$stage\docs"
+    Copy-Item README.md, CHANGELOG.md, LICENSE, THIRD_PARTY.md, CONTRIBUTING.md, SECURITY.md "$stage\docs"
+    # The guides and the pictures, where the README's links (docs/...) find them
+    New-Item -ItemType Directory -Force "$stage\docs\docs\screenshots" | Out-Null
+    Copy-Item docs/INSTALLING.md, docs/SETTINGS.md, docs/CONTROLS.md, docs/HELP.md, docs/logo.png "$stage\docs\docs"
+    Copy-Item docs/screenshots/*.jpg "$stage\docs\docs\screenshots"
     # The PS2 loading music's guide, where the README's link (loading_music/README.md) finds it
     New-Item -ItemType Directory -Force "$stage\docs\loading_music" | Out-Null
     Copy-Item loading_music/README.md "$stage\docs\loading_music"
