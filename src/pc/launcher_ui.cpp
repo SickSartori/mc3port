@@ -123,7 +123,7 @@ struct Texts {
         *profile_quality, *profile_balanced, *profile_performance;
     const char *rumble, *rumble_sub;
     const char *gamma, *gamma_sub, *brightness, *brightness_sub;
-    const char *auto_config, *auto_apply, *auto_done, *sharp_short, *fps_screen, *supersampling, *cheats_in_game, *your_pc;
+    const char *auto_config, *auto_apply, *auto_done, *fps_screen, *supersampling, *cheats_in_game, *your_pc;
 };
 
 const Texts kEnglish = {
@@ -237,7 +237,7 @@ const Texts kEnglish = {
     "Controller rumble", "How strongly the controllers rumble: 100% is the game's own, 0 turns it off",
     "Gamma", "The 3D scene only, with the modern effects on or off: more is lighter", "Brightness",
     "The 3D scene only: more lifts the dark parts, less darkens it",
-    "Automatic setup", "Apply", "Set for this PC: %s", "sharp textures", "Your screen runs at %d Hz: %d recommended",
+    "Automatic setup", "Apply", "Set for this PC: %s", "Your screen runs at %d Hz: %d recommended",
     "supersampling", "In the in-game menu, with a career loaded", "Your PC",
 };
 
@@ -357,7 +357,7 @@ const Texts kItalian = {
     "Vibrazione del controller", "Quanto vibrano i controller: 100% \xC3\xA8 quella del gioco, 0 la spegne",
     "Gamma", "Solo la scena 3D, con gli effetti moderni accesi o spenti: di pi\xC3\xB9 \xC3\xA8 pi\xC3\xB9 chiaro", "Luminosit\xC3\xA0",
     "Solo la scena 3D: di pi\xC3\xB9 schiarisce le parti scure, di meno scurisce",
-    "Configurazione automatica", "Applica", "Impostato per questo PC: %s", "texture nitide",
+    "Configurazione automatica", "Applica", "Impostato per questo PC: %s",
     "Il tuo schermo va a %d Hz: consigliati %d", "supersampling", "Dal menu durante il gioco, con una carriera caricata", "Il tuo PC",
 };
 
@@ -474,7 +474,7 @@ const Texts kPortuguese = {
     "Vibração do controle", "O quanto os controles vibram: 100% é a do próprio jogo, 0 desliga",
     "Gama", "Só a cena 3D, com os efeitos modernos ligados ou desligados: mais é mais claro", "Brilho",
     "Só a cena 3D: mais clareia as partes escuras, menos escurece",
-    "Configuração automática", "Aplicar", "Ajustado para este PC: %s", "texturas nítidas",
+    "Configuração automática", "Aplicar", "Ajustado para este PC: %s",
     "Sua tela vai a %d Hz: recomendado %d", "supersampling", "No menu durante o jogo, com uma carreira carregada", "Seu PC",
 };
 
@@ -590,7 +590,7 @@ const Texts kSpanish = {
     "Vibración del mando", "Cuánto vibran los mandos: 100% es la del propio juego, 0 la apaga",
     "Gamma", "Solo la escena 3D, con los efectos modernos activados o no: más es más claro", "Brillo",
     "Solo la escena 3D: más aclara las partes oscuras, menos oscurece",
-    "Configuración automática", "Aplicar", "Ajustado para este PC: %s", "texturas nítidas",
+    "Configuración automática", "Aplicar", "Ajustado para este PC: %s",
     "Tu pantalla va a %d Hz: se recomiendan %d", "supersampling", "En el menú durante el juego, con una carrera cargada", "Tu PC",
 };
 
@@ -2923,20 +2923,18 @@ const CheatCode kCheatCodes[] = {
 
 // The settings a PC like this one gets at the first start and from the Auto button, and a line saying which: the
 // screen's resolution (720p on an integrated chip), its shape when wider than 16:9, 120 fps on a screen of 120 Hz with
-// a card of its own, the sharp textures with 4 GB of its own memory. The rest stays as the player or the style set it.
+// a card of its own. The rest stays as the player or the style set it.
 std::string Launcher::apply_auto() {
     const SystemInfo& pc = system_;
     if (pc.height <= 0) return {};
     const bool wide = wider_than_16_9(pc), integrated = !pc.dedicated && pc.height > 720;
     const int rate = pc.dedicated && pc.hz >= 119 ? 120 : 60;
-    const bool sharp = pc.video_memory >= (4ull << 30);
     set_setting("render_scale", integrated ? 1.5f : 0);
     set_setting("widescreen", wide ? 2.0f : 1.0f);
     set_setting("frame_rate", static_cast<float>(rate));
-    set_setting("sharp_textures", sharp ? 1.0f : 0);
     char chosen[128], line[192];
-    std::snprintf(chosen, sizeof(chosen), "%dp \xC2\xB7 %s \xC2\xB7 %d fps%s%s", integrated ? 720 : pc.height,
-                  wide ? wide_name(pc) : "16:9", rate, sharp ? " \xC2\xB7 " : "", sharp ? T().sharp_short : "");
+    std::snprintf(chosen, sizeof(chosen), "%dp \xC2\xB7 %s \xC2\xB7 %d fps", integrated ? 720 : pc.height,
+                  wide ? wide_name(pc) : "16:9", rate);
     log_line("launcher: automatic setup: %s", chosen);
     std::snprintf(line, sizeof(line), T().auto_done, chosen);
     return line;

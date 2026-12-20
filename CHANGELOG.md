@@ -15,8 +15,8 @@
 - **Automatic setup in the launcher**: at the first start, and with Apply in Settings > Display, the launcher fits the
   settings to the screen its window is on and to the graphics card the game draws with: the internal resolution of
   the screen (720p on integrated graphics), its shape when wider than 16:9, 120 fps on a screen of 120 Hz or more with
-  a card of its own, the sharp textures with 4 GB of video memory or more. A line says what it found and what it set;
-  the rest stays as you or the style left it. The first-run guide applies it after a style other than Original.
+  a card of its own. A line says what it found and what it set; the rest stays as you or the style left it. The
+  first-run guide applies it after a style other than Original.
 
 ### Changed
 
