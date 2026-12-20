@@ -888,7 +888,9 @@ ImU32 fade(ImU32 colour, float alpha = 1) {
     const float a = static_cast<float>((colour >> IM_COL32_A_SHIFT) & 0xFF) * std::clamp(alpha * g_alpha, 0.0f, 1.0f);
     return (colour & ~IM_COL32_A_MASK) | (static_cast<ImU32>(a) << IM_COL32_A_SHIFT);
 }
-ImU32 mix(ImU32 a, ImU32 b, float t) {
+// Never inlined: in Launcher::tabs the release's compiler (MSVC 14.44, x86) kept t on a stack aligned to 8 bytes and read
+// it with an instruction that needs 16, so opening Settings crashed (tools/check_stack_alignment.ps1 looks for it).
+__declspec(noinline) ImU32 mix(ImU32 a, ImU32 b, float t) {
     return ImGui::ColorConvertFloat4ToU32(ImLerp(ImGui::ColorConvertU32ToFloat4(a), ImGui::ColorConvertU32ToFloat4(b), t));
 }
 float ease_out(float t) {
@@ -1278,7 +1280,7 @@ public:
 private:
     // In game, kPlay is the pause page. kLauncher and kQuit have no page: they ask for confirmation.
     enum class Page { kPlay, kSettings, kControls, kMusic, kCheats, kAbout, kLauncher, kQuit };
-    enum class Confirm { kNone, kLauncher, kQuit, kKeys };
+    enum class Confirm { kNone, kLauncher, kQuit, kKeys, kCrash };
     Confirm confirm_ = Confirm::kNone;  // what is asked first
     bool confirm_yes_ = false;          // the button selected; Cancel until moved
     float confirm_since_ = 0;
@@ -4798,7 +4800,8 @@ void Launcher::page_loading_music() {
     if (!loading_import_message_.empty()) lead(loading_import_message_.c_str());
 }
 
-// The question over everything before quitting, going back to the launcher or resetting the keys, Cancel selected first.
+// The question over everything before quitting, going back to the launcher or resetting the keys, and the notice of a
+// crash at the start after it. Cancel (Close) is selected first.
 // Left and right choose, A or Enter presses, B or Esc cancels.
 void Launcher::confirm_dialog() {
     const Texts& t = T();
@@ -4812,12 +4815,25 @@ void Launcher::confirm_dialog() {
                              "O teclado volta às teclas padrão; as que você escolheu serão perdidas.",
                              "El teclado vuelve a las teclas predeterminadas; se perderán las que elegiste.");
         yes = in_language("RESET", "RIPRISTINA", "RESTAURAR", "RESTABLECER");
+    } else if (confirm_ == Confirm::kCrash) {
+        heading = in_language("CRASH DETECTED", "CRASH RILEVATO", "FALHA DETECTADA", "FALLO DETECTADO");
+        detail = in_language("Last time mc3port closed because of an error. Report opens the form on GitHub and the folder with "
+                             "mc3port-crash-report.zip, to attach to it. Nothing is sent by itself.",
+                             "L'ultima volta mc3port si è chiuso per un errore. Segnala apre il modulo su GitHub e la cartella con "
+                             "mc3port-crash-report.zip, da allegare. Niente viene inviato da solo.",
+                             "Da última vez o mc3port fechou por causa de um erro. Relatar abre o formulário no GitHub e a pasta com "
+                             "mc3port-crash-report.zip, para anexar. Nada é enviado sozinho.",
+                             "La última vez mc3port se cerró por un error. Informar abre el formulario en GitHub y la carpeta con "
+                             "mc3port-crash-report.zip, para adjuntarlo. Nada se envía solo.");
+        yes = in_language("REPORT", "SEGNALA", "RELATAR", "INFORMAR");
     } else {
         heading = in_game_ ? t.exit_game : in_language("QUIT MC3PORT?", "USCIRE DA MC3PORT?", "SAIR DO MC3PORT?", "¿SALIR DE MC3PORT?");
         detail = in_game_ ? t.exit_lead : nullptr;
         yes = t.quit;
     }
-    const char* labels[] = {in_language("CANCEL", "ANNULLA", "CANCELAR", "CANCELAR"), yes};
+    const char* no = confirm_ == Confirm::kCrash ? in_language("CLOSE", "CHIUDI", "FECHAR", "CERRAR")
+                                                 : in_language("CANCEL", "ANNULLA", "CANCELAR", "CANCELAR");
+    const char* labels[] = {no, yes};
     const ImVec2 screen(static_cast<float>(width_), static_cast<float>(height_));
     ImGui::SetNextWindowPos(ImVec2(0, 0));
     ImGui::SetNextWindowSize(screen);  // the whole screen: the mouse reaches nothing under it
@@ -4877,6 +4893,8 @@ void Launcher::confirm_dialog() {
         back_to_launcher();
     } else if (what == Confirm::kKeys) {
         reset_key_bindings();
+    } else if (what == Confirm::kCrash) {
+        report_problem();
     } else if (in_game_) {
         log_line("game menu: exit");
         end_process(0);
@@ -5243,7 +5261,10 @@ std::optional<GameDisc> Launcher::run() {
             ImGui_ImplWin32_NewFrame();
             poll_gamepads(time);
             ImGui::NewFrame();
-            if (start_time_ == 0) start_time_ = page_since_ = time;
+            if (start_time_ == 0) {
+                start_time_ = page_since_ = time;
+                if (crash_report_ready()) ask(Confirm::kCrash);
+            }
             frame(time, dt);
             ImGui::Render();
         }
