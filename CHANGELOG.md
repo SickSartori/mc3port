@@ -37,6 +37,8 @@
 
 - **Quit and Back to the launcher ask first**, in the launcher and in the in-game menu, and so do the default keys in
   Controls: Cancel is selected, and B or Esc cancels. Esc or B on the launcher's first page asks too.
+- **After a crash the launcher says so at the next start**: a notice over the page, with Report (the form on GitHub and
+  the crash report to attach) and Close. Before, only a row and the button over the bar told it.
 - **The launcher and the in-game menu are tidier**: the menu on the left is split into three groups, the Display,
   Graphics and Game settings into named sections, the style's three choices take the whole width under its name, the
   controls line up on the right, and the effects' values fade while Modern effects is off. The selected row, tab and

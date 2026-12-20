@@ -342,7 +342,7 @@ Not tested yet. It runs on Linux through Wine, so it may: please report how it g
 - **"Cannot load mc3runtime.dll"**: the file must be next to `mc3.exe`. If it is there, the message says what is
   missing: on Windows N editions install the Media Feature Pack; an antivirus may also have quarantined the file
   (check it against `SHA256SUMS`).
-- **The program closes at once, or the game crashes**: start it again and press **Report the crash**, or open the
+- **The program closes at once, or the game crashes**: start it again and press **Report** in the notice, or open the
   launcher's **About** page and press **Log folder**: `mc3port.log` says what happened last.
 - **The game is not smooth**: choose 30 fps, a lower internal resolution, or the **Original** style.
 - **Very low frame rate with MSI Afterburner or RivaTuner (RTSS) running**: add `mc3.exe` to RTSS with "Application
@@ -357,9 +357,10 @@ Not tested yet. It runs on Linux through Wine, so it may: please report how it g
 ### Reporting a problem
 
 Press **Report a problem** in the launcher's bottom bar (or in the in-game menu): it opens the form on GitHub with
-your version and PC filled in, and the folder with `mc3port.log` to attach. After a crash, the next start makes
-`mc3port-crash-report.zip` and offers **Report the crash**. Nothing is sent by itself; the log holds your Windows user
-name in its paths. On Linux, please also give the distribution, the Wine or Proton version and the graphics driver.
+your version and PC filled in, and the folder with `mc3port.log` to attach. After a crash, the launcher says so at
+the next start, makes `mc3port-crash-report.zip` and offers to report it. Nothing is sent by itself; the log holds
+your Windows user name in its paths. On Linux, please also give the distribution, the Wine or Proton version and the
+graphics driver.
 
 ## Building from source
 

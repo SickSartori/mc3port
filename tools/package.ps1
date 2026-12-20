@@ -52,6 +52,7 @@ if (-not $SkipBuild -and -not $From) {
     }
     if (-not (Test-Path build/pc-x86/CMakeCache.txt)) { & $cmake -S . -B build/pc-x86 -A Win32; if ($LASTEXITCODE) { throw "configure failed" } }
     & $cmake --build build/pc-x86 --config Release; if ($LASTEXITCODE) { throw "build failed" }
+    & "$PSScriptRoot/check_stack_alignment.ps1" build/pc-x86/Release/mc3runtime.dll
     & (Join-Path (Split-Path $cmake) ctest.exe) --test-dir build/pc-x86 -C Release --output-on-failure; if ($LASTEXITCODE) { throw "tests failed" }
 }
 
