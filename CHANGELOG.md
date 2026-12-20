@@ -8,6 +8,17 @@
   side and, row by row, the value each gives every setting they differ in (frame rate, shape, resolution, HUD, effects
   and the rest). Custom shows the values choosing it brings back. The first-run guide has the same table.
 
+### Fixed
+
+- **The game no longer runs in slow motion when the PC misses the chosen frame rate** (issue 58): its time step stayed a
+  whole 1/60 s (1/120 s at 120 fps) until frames came much slower, so 90 fps out of 120 meant 75% of the speed. The step
+  is now the frames' real time, and still exactly 1/60 or 1/120 s at a steady pace.
+- **Pedestrians walk at their own speed above 30 fps** (issue 57): their animation, which also moves them, went on by a
+  fixed amount every frame, so in the city they walked twice as fast at 60 fps and four times at 120. They now walk
+  about 1 m/s at any frame rate, as at 30 fps.
+- **The camera follows hills and speed in the same time at any frame rate** (issue 41): the tilt on slopes and the
+  distance at speed moved a fixed share of the way every frame, so at 120 fps they reacted four times as fast.
+
 ## 0.4.4 (2026-12-20)
 
 ### Added

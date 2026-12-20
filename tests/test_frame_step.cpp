@@ -1,4 +1,6 @@
-// The fixed frame step: whole sixtieths, changed only when the frames clearly change pace.
+// The fixed frame step: whole units at a steady pace, the frames' real time when the PC does not keep it.
+
+#include <initializer_list>
 
 #include "pc/frame_step.h"
 #include "test.h"
@@ -6,16 +8,36 @@
 using namespace xport::pc;
 
 int main() {
-    CHECK(step_sixtieths(0, 1.2f) == 1);   // first measurement: the nearest, at least one
-    CHECK(step_sixtieths(0, 0.4f) == 1);
-    CHECK(step_sixtieths(0, 2.2f) == 2);
-    CHECK(step_sixtieths(1, 1.6f) == 1);   // a few late frames: still 1/60 s (rounded, this was 1/30)
-    CHECK(step_sixtieths(1, 1.74f) == 1);
-    CHECK(step_sixtieths(1, 1.8f) == 2);   // clearly slower: 1/30 s
-    CHECK(step_sixtieths(2, 1.45f) == 2);  // just back under 1.5: stays
-    CHECK(step_sixtieths(2, 1.35f) == 1);  // clearly back to 60 fps
-    CHECK(step_sixtieths(2, 3.0f) == 3);   // much slower: straight to 1/20 s
-    CHECK(step_sixtieths(3, 1.0f) == 1);   // back to full speed in one go
+    const auto feed = [](FramePace& pace, std::initializer_list<float> frames, int times) {
+        float step = 0;
+        for (int i = 0; i < times; ++i)
+            for (const float f : frames) step = pace.add(f);
+        return step;
+    };
+    const auto near_to = [](float a, float b, float off) { return std::fabs(a - b) <= off; };
+    FramePace pace;
+    CHECK(feed(pace, {1}, 7) == 0);  // not known yet
+    CHECK(pace.add(1) == 1);
+    feed(pace, {1}, 60);
+    CHECK(pace.add(2) == 1);  // one late frame: nothing changes
+    feed(pace, {1}, 40);
+    float most = 0;  // a burst of late frames: no jump to the double step (rounded, this was 1/30 s), then back
+    for (const float f : {2.0f, 1.0f, 2.0f, 1.0f, 2.0f, 1.0f, 1.0f, 1.0f}) most = std::max(most, pace.add(f));
+    CHECK(most > 1 && most < 1.15f);
+    CHECK(feed(pace, {1}, 40) == 1);
+    // 90 of 120 frames a second (and 45 of 60): the game's time is the real one, and the step does not wander.
+    CHECK(near_to(feed(pace, {1, 1, 2}, 30), 4.0f / 3, 0.05f));
+    const float held = pace.add(1);
+    CHECK(feed(pace, {1, 2, 1}, 40) == held);
+    CHECK(near_to(feed(pace, {1, 1, 1, 1, 2}, 30), 1.2f, 0.06f));  // 100 of 120
+    CHECK(near_to(feed(pace, {1, 2}, 30), 1.5f, 0.06f));
+    CHECK(feed(pace, {2}, 40) == 2);  // a steady half: whole again
+    CHECK(feed(pace, {1}, 8) == 1);   // clearly faster: at once
+    feed(pace, {1}, 30);
+    CHECK(feed(pace, {3}, 8) == 3);   // clearly slower: at once
+    CHECK(feed(pace, {0.5f}, 40) == 1);  // never under the shortest step
+    pace.restart();
+    CHECK(pace.add(2) == 0);
 
     // A clock's whole sixtieths, from steps of 1/30, 1/60 and 1/120 s: 2, 1 and every other frame 1.
     float clock = 0;
@@ -26,5 +48,14 @@ int main() {
     CHECK(whole_steps_passed(10.0f, 1.0f / 60, 60) == 1);
     CHECK(whole_steps_passed(10.0f, 1.0f / 30, 30) == 1);
     CHECK(whole_steps_passed(10.0f, 0, 60) == 0);
+
+    // A filter's share for part of a frame: two halves or four quarters make the whole share, one frame the share.
+    CHECK(std::fabs(share_over(0.2f, 1) - 0.2f) < 1e-6f);
+    const float half = share_over(0.2f, 0.5f), quarter = share_over(0.2f, 0.25f);
+    CHECK(std::fabs((1 - half) * (1 - half) - 0.8f) < 1e-6f);
+    CHECK(std::fabs(std::pow(1 - quarter, 4.0f) - 0.8f) < 1e-6f);
+    CHECK(share_over(0.2f, 0) == 0);
+    CHECK(share_over(1, 0.25f) == 1);
+    CHECK(share_over(0, 1) == 0);
     return test_result();
 }

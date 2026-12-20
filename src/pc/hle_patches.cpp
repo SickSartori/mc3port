@@ -657,7 +657,7 @@ __declspec(naked) void unregister_wave_bank() {
 
 struct WheelSmoke {
     uint32_t car;
-    uint32_t ticks[4];  // 1/120 s not yet emitted, per wheel
+    float clocks[4];  // per wheel, under a second
 };
 WheelSmoke g_wheel_smoke[16] = {};
 uint32_t g_wheel_smoke_next = 0;  // slot taken when no slot has the car
@@ -688,11 +688,10 @@ uint32_t __cdecl tyre_smoke_count(uint32_t car, uint32_t wheel) {
         slot = &g_wheel_smoke[g_wheel_smoke_next++ % 16];
         *slot = {car, {}};
     }
-    uint32_t& ticks = slot->ticks[wheel & 3];
-    ticks += static_cast<uint32_t>(std::lround(std::clamp(*g_step, 0.0f, 1.0f) * 120));
-    const auto per_particle = static_cast<uint32_t>(std::lround(120 / g_xbox_frame_rate));
-    const uint32_t count = ticks / per_particle;
-    ticks %= per_particle;
+    float& clock = slot->clocks[wheel & 3];
+    const float step = std::clamp(*g_step, 0.0f, 1.0f);
+    const uint32_t count = whole_steps_passed(clock, step, g_xbox_frame_rate);
+    clock = std::fmod(clock + step, 1.0f);
     if (g_trace_smoke) {
         ++g_smoke_calls;
         g_smoke_emitted += count;
@@ -888,6 +887,103 @@ __declspec(naked) void camera_shake_wave_hook() {
     }
 }
 
+// --- camera on hills and at speed, at 60 and 120 fps (issue 41) ---
+//
+// The chase camera tilts with the slope under the car's wheels (tune HillMin, HillMax, HillLerp; 0x3554E0) and sets its
+// distance and field of view from the car's speed (0x2CF760). Both are smoothed by a fixed share of the way a frame,
+// whatever the frame's time: at 120 fps they followed four times as fast as in a race on the Xbox, and the camera went
+// up and down with every bump. The share is now that of the frame's time (share_over).
+
+float __cdecl camera_share(float share) { return share_over(share, *g_frame_time * g_xbox_frame_rate); }
+
+// Replaces "test eax,eax; movss [esp+4],xmm1" at 0x3555A8 (xmm1 the share; eax and xmm0 used after), back at 0x3555B0
+// with the test's flags.
+__declspec(naked) void hill_camera_share() {
+    __asm {
+        push eax
+        sub esp, 8
+        movss dword ptr [esp + 4], xmm0
+        movss dword ptr [esp], xmm1
+        call camera_share
+        fstp dword ptr [esp]
+        movss xmm1, dword ptr [esp]
+        movss xmm0, dword ptr [esp + 4]
+        add esp, 8
+        pop eax
+        movss dword ptr [esp + 4], xmm1
+        test eax, eax
+        push 0x003555B0
+        ret
+    }
+}
+
+// Replaces "old * (1 - share) + speed * share" at 0x2CF7AE (esi the camera: +268h the share, +26Ch the old value;
+// [esp+0Ch] the speed), back at 0x2CF7D3 with the sum in xmm0, 0 in xmm3 and 1 in xmm4 as there.
+__declspec(naked) void speed_camera_share() {
+    __asm {
+        push dword ptr [esi + 268h]
+        call camera_share
+        fstp dword ptr [esp]
+        movss xmm1, dword ptr [esp]
+        add esp, 4
+        xorps xmm3, xmm3
+        mov eax, 0x00447C1C  // the game's 1
+        movss xmm4, dword ptr [eax]
+        movaps xmm0, xmm4
+        subss xmm0, xmm1
+        mulss xmm0, dword ptr [esi + 26Ch]
+        mulss xmm1, dword ptr [esp + 0Ch]
+        addss xmm0, xmm1
+        push 0x002CF7D3
+        ret
+    }
+}
+
+// --- pedestrians at 60 and 120 fps (issue 57) ---
+//
+// The pedestrians' animation moves on by a fixed count of its pictures an update, not by the step it is given
+// (0x22B150), and the way it covers between two pictures is how far they walk: updated every frame, they walked twice
+// as fast as in a race on the Xbox at 60 fps and four times at 120. Their update (0x2224A0, its only call at 0x1EDA6)
+// now runs once an Xbox frame of the frame's time, with the steps since the last one. It draws the game's random
+// numbers, so its clock starts again with each race and its replay, like the smoke's.
+
+float g_pedestrian_clock = 0;  // under a second
+float g_pedestrian_step = 0;   // steps since their last update
+
+bool __cdecl pedestrians_due(float* step) {
+    const float time = *g_frame_time;
+    const bool due = whole_steps_passed(g_pedestrian_clock, time, g_xbox_frame_rate) > 0;
+    if (time > 0) g_pedestrian_clock = std::fmod(g_pedestrian_clock + time, 1.0f);
+    g_pedestrian_step += *g_step;
+    if (!due) return false;
+    *step = g_pedestrian_step;
+    g_pedestrian_step = 0;
+    return true;
+}
+
+// Replaces "mov edx,[4B2D48h]; push edx; call 2224A0h" at 0x1ED9F (ecx the pedestrians), back at 0x1EDAB.
+__declspec(naked) void pedestrians_update() {
+    __asm {
+        sub esp, 4  // the step, the update's argument
+        mov eax, esp
+        push ecx
+        push eax
+        call pedestrians_due
+        add esp, 4
+        pop ecx
+        test al, al
+        jz skip
+        mov eax, 0x002224A0
+        call eax  // removes its argument
+        push 0x0001EDAB
+        ret
+    skip:
+        add esp, 4
+        push 0x0001EDAB
+        ret
+    }
+}
+
 // The race's state (0x1C3B70, thiscall (state), ret 4; called with 2 by 0x273537 for a new race and for its replay):
 // from 2 to the next state the fixed step is the frame rate's (g_race_starting).
 void __stdcall race_state_changed(uint32_t state) {
@@ -896,6 +992,7 @@ void __stdcall race_state_changed(uint32_t state) {
         std::fill(std::begin(g_wheel_smoke), std::end(g_wheel_smoke), WheelSmoke{});
         g_particle_clocks.clear();
         g_wheel_smoke_next = 0;
+        g_pedestrian_clock = g_pedestrian_step = 0;
         g_frame_period = nominal_step();
         use_fixed_step(g_frame_period);
     } else {
@@ -1291,6 +1388,12 @@ const JumpPatch kJumpPatches[] = {
      reinterpret_cast<const void*>(&particle_picture)},
     {"camera shake, random by Xbox frames", 0x002C4DB0, {0x83, 0xEC, 0x0C, 0xF3, 0x0F, 0x10, 0x05, 0x70, 0x2D, 0x4B, 0x00},
      reinterpret_cast<const void*>(&camera_shake_wave_hook)},
+    {"hill camera, by the frame's time", 0x003555A8, {0x85, 0xC0, 0xF3, 0x0F, 0x11, 0x4C, 0x24, 0x04},
+     reinterpret_cast<const void*>(&hill_camera_share)},
+    {"camera at speed, by the frame's time", 0x002CF7AE, {0xF3, 0x0F, 0x10, 0x8E, 0x68, 0x02, 0x00, 0x00},
+     reinterpret_cast<const void*>(&speed_camera_share)},
+    {"pedestrians, by Xbox frames", 0x0001ED9F, {0x8B, 0x15, 0x48, 0x2D, 0x4B, 0x00, 0x52, 0xE8, 0xF5, 0x36, 0x20, 0x00},
+     reinterpret_cast<const void*>(&pedestrians_update)},
     {"particle countdown, by Xbox frames", 0x0021E721, {0x8B, 0x45, 0x3C, 0x85, 0xC0, 0x7E, 0x04, 0x48, 0x89, 0x45, 0x3C},
      reinterpret_cast<const void*>(&particle_countdown)},
     {"D3D kick-off", 0x004163E7, {0x8B, 0x88, 0x10, 0x04, 0x10}, reinterpret_cast<const void*>(&kick_off_without_trap)},
@@ -1371,30 +1474,21 @@ void time_frame_shown(uint32_t vblanks) {
     if (vblanks * 1000 >= long_frame_ms * nv2a_vblank_hz() && vblanks < nv2a_vblank_hz() * 10) {
         log_line("time: a frame took %u ms", vblanks * 1000 / nv2a_vblank_hz());
     }
-    static uint32_t recent[8] = {};
-    static uint32_t shown = 0;
+    static FramePace pace;
     scale_field_of_view();  // the in-game menu changes it while playing
     if (g_race_starting) {
-        shown = 0;  // the frames of the start forgotten, measured afresh after it
+        pace.restart();  // the frames of the start forgotten, measured afresh after it
         return;
     }
-    recent[shown++ % 8] = std::min<uint32_t>(vblanks, 8);
-    if (shown < 8) return;
-    uint32_t total = 0;
-    for (const uint32_t v : recent) total += v;
-    // Whole sixtieths, at least one (1/60 s, the shortest step the game had on the Xbox), changed only when the pace
-    // clearly changes (step_sixtieths): where frames jitter between 1 and 3 blanks the average wandered between 0.0156
-    // and 0.0229 s every frame. (The
-    // menus that stood still at 60 fps, issue #12, were a float clock grown too large: see game_ticks.)
+    const float units = pace.add(static_cast<float>(std::min<uint32_t>(vblanks, 8)) / static_cast<float>(nv2a_vblank_hz()) *
+                                 step_rate());  // in 1/120 s at 120 fps, 1/60 s otherwise: at least one
+    if (units == 0) return;
     // MC3_STEP_FLOOR=<seconds> raises the result (diagnostic).
     static const float floor = [] {
         char value[32] = {};
         return GetEnvironmentVariableA("MC3_STEP_FLOOR", value, sizeof(value)) ? static_cast<float>(std::atof(value)) : 0.0f;
     }();
-    const float average = static_cast<float>(total) / 8.0f / static_cast<float>(nv2a_vblank_hz());
-    static float sixtieths = 0;
-    sixtieths = step_sixtieths(sixtieths, average * step_rate());  // in 1/120 s at 120 fps
-    const float period = std::max(sixtieths / step_rate(), floor);
+    const float period = std::max(units / step_rate(), floor);
     if (g_race_starting) return;  // a start began while this was measured
     g_frame_period = period;
     if (*g_fixed_mode == 1) use_fixed_step(period);
