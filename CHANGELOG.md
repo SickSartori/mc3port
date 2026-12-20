@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.5
+
+### Changed
+
+- **The styles show what they set**: Style is the first tab of the settings, with Original, Enhanced and Custom side by
+  side and, row by row, the value each gives every setting they differ in (frame rate, shape, resolution, HUD, effects
+  and the rest). Custom shows the values choosing it brings back. The first-run guide has the same table.
+
 ## 0.4.4 (2026-12-20)
 
 ### Added

@@ -12,7 +12,7 @@ once.
 
 ## Styles
 
-The quickest choice: three buttons above the tabs, and everything else follows.
+The quickest choice: the **Style** tab shows the three styles side by side with what each one sets.
 
 - **Enhanced** (the default): 60 fps, 16:9, your screen's resolution, 16x texture filter, modern effects, mc3port's
   HUD, sharp pictures, no opening films, no wait on loading screens.
