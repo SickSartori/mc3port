@@ -204,5 +204,27 @@ int main() {
         squares.next_frame();
         CHECK(squares.alike(19, 19) >= kPatternAlike);
     }
+
+    // The map's texts, in the order the game draws (positions seen in San Diego, 20 Dec 2026).
+    MapTexts texts;
+    texts.next_frame();
+    CHECK(!texts.take(198.5f, 678.5f, 100.5f, 480.5f, true));   // the map
+    CHECK(!texts.take(62, 80, 200, 215, true));                 // a marker over the legend's place
+    CHECK(!texts.take(0.5f, 720.6f, -59.5f, 78.3f, false));     // the header's band
+    CHECK(!texts.take(47, 68, -9, 10, false));                  // one of its squares
+    CHECK(!texts.take(33, 727, 410, 415, false));               // the line at the bottom
+    CHECK(!texts.take(-4, 727, 78, 81, false));
+    CHECK(texts.take(61.2f, 74.5f, 165.4f, 177.2f, true));      // "Vehicle"
+    CHECK(texts.take(66, 87, 113, 134, false));                 // the L button's box
+    CHECK(texts.take(204.5f, 213.4f, 119.4f, 127.2f, true));    // the end of "Change City"
+    CHECK(texts.take(60, 75, 281, 295, false));                 // a drawn icon of the legend
+    CHECK(texts.take(59, 80, 327, 345, true));
+    CHECK(!texts.take(138, 138.5f, 255, 256, false));           // the box over the map, however far left
+    CHECK(!texts.take(145, 158, 234, 244, true));               // its letters
+    CHECK(!texts.take(428, 451, 421, 441, true));               // Back
+    CHECK(texts.take(57, 80, 419, 439, true));                  // Tutorials
+    CHECK(texts.take(58, 148, 36, 75, true));                   // the title
+    texts.next_frame();
+    CHECK(!texts.take(62, 80, 200, 215, true));
     return test_result();
 }

@@ -7,6 +7,8 @@
 - **The styles show what they set**: Style is the first tab of the settings, with Original, Enhanced and Custom side by
   side and, row by row, the value each gives every setting they differ in (frame rate, shape, resolution, HUD, effects
   and the rest). Custom shows the values choosing it brings back. The first-run guide has the same table.
+- **The map's texts sit by the left side in widescreen**: the title, the legend and "Tutorials" keep the distance they
+  have in 4:3 instead of moving towards the middle with the map.
 
 ### Fixed
 
@@ -18,6 +20,9 @@
   about 1 m/s at any frame rate, as at 30 fps.
 - **The camera follows hills and speed in the same time at any frame rate** (issue 41): the tilt on slopes and the
   distance at speed moved a fixed share of the way every frame, so at 120 fps they reacted four times as fast.
+- **The map's lower lines keep their shape in 16:9** (issue 36): opened while driving, with the game's HUD, the legend's
+  last line sat too far left and "Back" was stretched, its letter away from its button. They were taken for the
+  "To Skip" prompt before a race, which goes to the screen's corner.
 
 ## 0.4.4 (2026-12-20)
 

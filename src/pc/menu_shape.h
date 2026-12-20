@@ -188,4 +188,30 @@ inline PieceShape menu_piece_shape(float left, float right, float top, float bot
     return {to, middle};
 }
 
+// The map's own texts: its title, the column on the left (the city, the car, the legend) and the prompt under it. In a
+// picture wider than 4:3 they keep the 4:3 distance from the left side (asked 20 Dec 2026); narrowed towards the middle
+// with the map they left that side bare. Told from the box over the map, whose letters share their font and their place,
+// by the order the game draws in: the map and its markers, the header's band, the texts, the legend's icons, the box,
+// the prompts, the title. Positions are of a picture of 720 by 480.
+constexpr float kMapTextsLeft = 58;
+class MapTexts {
+public:
+    void next_frame() { stage_ = Stage::map; }
+    // Whether the next piece drawn is one of them.
+    bool take(float left, float right, float top, float bottom, bool textured) {
+        if (!textured && left < 1 && right > 719 && top < 0 && bottom < 100) stage_ = Stage::frame;
+        if (stage_ == Stage::map) return false;
+        if (bottom <= 79) return textured;
+        if (top >= 415) return textured && right <= 240;
+        const bool icon = left >= 59 && right <= 81 && top >= 255;
+        if (stage_ == Stage::frame && textured) stage_ = Stage::texts;
+        if (stage_ == Stage::texts && icon && !textured) stage_ = Stage::icons;
+        if (!textured && (stage_ == Stage::texts && right > 240 || stage_ == Stage::icons && !icon)) stage_ = Stage::box;
+        return stage_ == Stage::texts || stage_ == Stage::icons;
+    }
+
+private:
+    enum class Stage { map, frame, texts, icons, box } stage_ = Stage::map;
+};
+
 }  // namespace xport::pc

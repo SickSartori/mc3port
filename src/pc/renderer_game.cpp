@@ -40,6 +40,10 @@ ULONGLONG g_radar_seen[2]{};
 unsigned g_frame = 0, g_radar_frame[2]{~0u / 2, ~0u / 2};
 bool radar_shown(size_t i) { return g_frame - g_radar_frame[i] <= 1; }
 MenuPieces g_menu_pieces;  // what the menus drawn over the scene showed last (menu_shape.h)
+// The buffer drawn into last, and whether the map's background is in it: see `intro` in aspect_narrowing.
+uint32_t g_flat_surface = 0;
+bool g_map_drawn = false;
+MapTexts g_map_texts;
 uint32_t g_menu_surface = 0;    // the buffer the menu's frame now being drawn goes into
 int g_presents_since_menu = 0;  // frames shown since a menu piece was drawn
 uint32_t g_dials_surface = 0;   // the buffer the last dial's face was drawn into
@@ -247,8 +251,19 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     // The camera before a race too, with no HUD up yet: its prompt in the lower part (B To Skip) goes to its corner as the
     // race's HUD will, not towards the middle as a menu's. Only over this frame's scene: the loading screen before it
     // (no scene) took the mapping too, and its letters in the band between were stretched.
-    const bool intro =
-        !radar_up && dials.empty() && scene_now && input_in_world() && !input_in_garage() && top >= 0.8f * height;
+    // Nor the map's lower lines, opened while driving (its legend's last line, Back and OK: issue 36): its background, a
+    // picture over the whole screen, is drawn before them. A movie's piece, it runs half a pixel past the right side;
+    // the scene's own copies over the whole screen, which that camera has too, end at it.
+    if (menu && over_shown_scene) {
+        if (surface.color_address != g_flat_surface) {
+            g_flat_surface = surface.color_address, g_map_drawn = false;
+            g_map_texts.next_frame();
+        }
+        g_map_drawn |= texture != 0 && menu->screen_left < 1 && menu->screen_right > width + 0.25f &&
+                       menu->screen_top < 1 && menu->screen_bottom > height - 1;
+    }
+    const bool intro = !radar_up && dials.empty() && scene_now && input_in_world() && !input_in_garage() &&
+                       !g_map_drawn && top >= 0.8f * height;
     // Only what is drawn after this frame's dials: a floating prompt taken too crossed the zones letter by letter and
     // came out part narrow, part wide.
     const bool in_hud = dials.empty() || surface.color_address == g_dials_surface;
@@ -324,6 +339,16 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
         } else if (!garage) {
             shape = menu_piece_shape(menu->screen_left, menu->screen_right, menu->screen_top, menu->screen_bottom,
                                      width, menu_narrow, texture != 0, g_menu_pieces, wider);
+        }
+        if (g_map_drawn) {
+            const float across = 720 / width, down = 480 / height;
+            const float l = menu->screen_left * across, r = menu->screen_right * across;
+            const float t = menu->screen_top * down, b = menu->screen_bottom * down;
+            if (g_map_texts.take(l, r, t, b, texture != 0)) {
+                shape = {menu_narrow * wider * kSpread, kMapTextsLeft / across};
+            } else if (!texture && l < 0 && r > 20 && r < kMapTextsLeft && t < 1 && b > 70 && b < 80) {
+                shape = {};  // the grey block left of the title, which it meets as drawn
+            }
         }
         if (shape.factor != 1) n.factor = shape.factor, n.anchor = shape.anchor;
         if (shape.grow != 1) n.factor_y = shape.grow, n.anchor_y = kPanelMiddle * height;
