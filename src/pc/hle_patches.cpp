@@ -550,6 +550,54 @@ __declspec(naked) void nitro_gauge_hook() {
     }
 }
 
+// The cheats are for one's own games: off in a network one, as the game does with its own "no damage" code.
+bool in_network_game() {
+    const auto* session = *reinterpret_cast<const uint8_t* const*>(0x0053F2E0);
+    return session && session[0x108];
+}
+
+// Infinite nitrous: whether a player can light a bottle (0x128CA0, ecx = the car's nitrous), asked only where a
+// player's button is read (0x2CA159; the opponents ask 0x128E00), so the bottles are filled up there. A car without
+// any gets one. The same bytes in the European and USA executables.
+bool g_infinite_nitro = false;
+void __stdcall refill_nitro(uint8_t* nitrous) {
+    if (!g_infinite_nitro || in_network_game()) return;
+    auto* left = reinterpret_cast<int16_t*>(nitrous + 0x12);
+    *left = std::max({*left, *reinterpret_cast<const int16_t*>(nitrous + 0x0E), int16_t{1}});
+}
+__declspec(naked) void nitro_usable() {
+    __asm {
+        pushad
+        push ecx
+        call refill_nitro
+        popad
+        mov eax, 0x0050A190
+        mov al, byte ptr [eax]  // the instruction the jump covers
+        push 0x00128CA5
+        ret
+    }
+}
+
+// Whether the career has unlocked the vehicle's special ability (0x289EB0, thiscall (vehicle's class), ret 4), asked
+// only when a car is made (0x2BFAB1 and after), in Arcade too: with an ability chosen in the Cheats page it has.
+bool g_ability_chosen = false;
+bool __cdecl ability_given() { return g_ability_chosen && !in_network_game(); }
+__declspec(naked) void ability_unlocked() {
+    __asm {
+        push ecx
+        call ability_given
+        pop ecx
+        test al, al
+        jnz given
+        mov eax, 0x0053F2F0
+        mov al, byte ptr [eax]  // the instruction the jump covers
+        push 0x00289EB5
+        ret
+    given:
+        ret 4
+    }
+}
+
 // XACT in the game. Its engine (the pointer at 0x410FA8) is made with 176 voices, 168 of them 2D, and a wave bank
 // holds one while it is registered. The game ignores a registration that fails, marks the bank loaded anyway and later
 // unregisters the null pointer, which XACT reads (0x40701F): the crash in the garage. Why a registration fails is not
@@ -1370,6 +1418,8 @@ const JumpPatch kJumpPatches[] = {
      reinterpret_cast<const void*>(&race_state_set)},
     {"time manager fixed step in replays", 0x0020B942, {0xF3, 0x0F, 0x10, 0x05, 0x58, 0x2D, 0x4B, 0x00},
      reinterpret_cast<const void*>(&replay_fixed_step)},
+    {"infinite nitrous", 0x00128CA0, {0xA0, 0x90, 0xA1, 0x50, 0x00}, reinterpret_cast<const void*>(&nitro_usable)},
+    {"special ability chosen", 0x00289EB0, {0xA0, 0xF0, 0xF2, 0x53, 0x00}, reinterpret_cast<const void*>(&ability_unlocked)},
     {"nitrous bottles, for the HUD", 0x000D4486, {0x8B, 0x8F, 0x80, 0x01, 0x00, 0x00},
      reinterpret_cast<const void*>(&nitro_gauge_hook)},
     {"XACT RegisterWaveBank", 0x00407590, {0x56, 0x57, 0xE8, 0xE9, 0xE4, 0xFF, 0xFF},
@@ -1510,6 +1560,25 @@ int32_t* career_money() {
     const uint32_t player = *reinterpret_cast<uint32_t*>(static_cast<uintptr_t>(game + 0xC));
     if (!readable(player + 0xACC)) return nullptr;
     return reinterpret_cast<int32_t*>(static_cast<uintptr_t>(player + 0xACC));
+}
+
+// What the game's own codes set (0x1923B0); read when a car is hit (0x103621) and when a car is made (0x2BF920).
+uint8_t* const g_no_damage = reinterpret_cast<uint8_t*>(0x00509F80);
+int32_t* const g_ability = reinterpret_cast<int32_t*>(0x004B361C);
+
+int cheat(Cheat which) {
+    if (which == Cheat::kInfiniteNitro) return g_infinite_nitro;
+    if (!g_game_loaded) return which == Cheat::kAbility ? -1 : 0;
+    return which == Cheat::kNoDamage ? *g_no_damage : *g_ability;
+}
+
+void set_cheat(Cheat which, int value) {
+    if (!g_game_loaded) return;
+    const char* const names[] = {"infinite nitrous", "no damage", "ability"};
+    log_line("cheats: %s = %d", names[static_cast<int>(which)], value);
+    if (which == Cheat::kInfiniteNitro) g_infinite_nitro = value != 0;
+    if (which == Cheat::kNoDamage) *g_no_damage = value != 0;
+    if (which == Cheat::kAbility) *g_ability = value, g_ability_chosen = value >= 0;
 }
 
 void apply_hle_patches(const Xbe& /*xbe*/) {

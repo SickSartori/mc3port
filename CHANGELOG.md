@@ -2,6 +2,13 @@
 
 ## 0.4.5
 
+### Added
+
+- **Three new cheats** in the in-game menu's Cheats page: infinite nitrous (the bottles never run out, and every car has
+  at least one), no damage, and the special ability of your choice, Zone, Agro or Roar, for every vehicle from the next
+  race, unlocked or not. They last until the game closes, nothing of them is saved, and in network games the nitrous and
+  the ability stay as the game gives them.
+
 ### Changed
 
 - **The styles show what they set**: Style is the first tab of the settings, with Original, Enhanced and Custom side by
