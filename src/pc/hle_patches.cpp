@@ -461,6 +461,42 @@ __declspec(naked) void wma_overlap_second() {
     }
 }
 
+// The WMA decoder's Process (0x4259B1) fills a packet in a loop: each turn decodes up to 2048 samples (0x4268AF), and a
+// short turn makes the next one first move to the next WMA packet (0x426732). A song stopped with the D-pad is read on
+// by XACT to its end (its late packets go back as played, issue 43), but the game has already closed a custom
+// soundtrack's file: every read fails, every turn decodes nothing, the next packet is "found" each time, and the loop
+// never ended (the game froze at a song change, custom playlists, 0.4.4). After 64 empty turns in a row the packet ends
+// with the error the loop gives when the next WMA packet cannot be found. Replaces "cmp eax,edi; jae; or [esi+40h],1"
+// at 0x425A22; back at 0x425A2A, or at 0x425A37 (the error).
+uint32_t g_wma_empty_turns = 0;  // XACT decodes on the game's thread only
+
+void __cdecl log_wma_stopped() {
+    static uint32_t logged = 0;
+    if (logged++ < 10) log_line("music: a WMA stream decoded nothing 64 times in a row (its file closed?): ended with an error");
+}
+
+__declspec(naked) void wma_turn_check() {
+    __asm {
+        cmp eax, edi
+        jae progress
+        or dword ptr [esi + 40h], 1
+        test eax, eax
+        jnz progress
+        inc g_wma_empty_turns
+        cmp g_wma_empty_turns, 64
+        jb back
+        mov g_wma_empty_turns, 0
+        call log_wma_stopped
+        push 00425A37h
+        ret
+    progress:
+        mov g_wma_empty_turns, 0
+    back:
+        push 00425A2Ah
+        ret
+    }
+}
+
 // MC3_TRACE_UNLOCK=1: what the game asks its "is it unlocked?" (0x292CD0, thiscall (type, id, default), ret 0Ch,
 // answer in AL; sick-xport analisi-0.5.0/E-sblocca-xbe.md), for an "unlock all" of our own: each (type, id, caller) in
 // the log once, and again when its answer changes, with how deep in the progress cache's recount (0x292D70) it came.
@@ -1386,6 +1422,8 @@ __declspec(naked) void music_stream_start_hook() {
 }
 
 const JumpPatch kJumpPatches[] = {
+    {"WMA decoder reading nothing, packet ended", 0x00425A22, {0x3B, 0xC7, 0x73, 0x04, 0x83, 0x4E, 0x40, 0x01},
+     reinterpret_cast<const void*>(&wma_turn_check)},
     {"Song picked at random, logged", 0x0001CA60, {0x83, 0xEC, 0x40, 0x56, 0x8B, 0xF1},
      reinterpret_cast<const void*>(&song_pick_hook)},
     {"music stream started, logged", 0x0021A430, {0x83, 0xEC, 0x10, 0x56, 0x8B, 0xF1},

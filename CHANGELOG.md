@@ -19,6 +19,9 @@
 
 ### Fixed
 
+- **Changing songs in a playlist of your own no longer freezes the game** (0.4.4): XACT reads a song stopped with the
+  D-pad on to its end, but the game has already closed a custom song's file, and the game's WMA decoder went round
+  without end on reads that failed. After 64 empty tries the stopped song now ends with an error, and the next one plays.
 - **The game no longer runs in slow motion when the PC misses the chosen frame rate** (issue 58): its time step stayed a
   whole 1/60 s (1/120 s at 120 fps) until frames came much slower, so 90 fps out of 120 meant 75% of the speed. The step
   is now the frames' real time, and still exactly 1/60 or 1/120 s at a steady pace.
