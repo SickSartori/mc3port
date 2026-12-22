@@ -19,6 +19,9 @@
 
 ### Fixed
 
+- **In Portuguese, leaving the performance shop with a Mercedes SL55 AMG or CL55 AMG no longer crashes** (issue 62): in
+  those two cars' translated menu file a changed address had been written one byte before another one. The other 743
+  files of the translation are as before. mc3port makes the translated files again by itself at the next start.
 - **Changing songs in a playlist of your own no longer freezes the game** (0.4.4): XACT reads a song stopped with the
   D-pad on to its end, but the game has already closed a custom song's file, and the game's WMA decoder went round
   without end on reads that failed. After 64 empty tries the stopped song now ends with an error, and the next one plays.
