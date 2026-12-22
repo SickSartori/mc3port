@@ -14,8 +14,13 @@ namespace xport::pc {
 // nothing and a few change the step by their share only.
 class FramePace {
 public:
-    // A frame shown for `units`. The step to use from now on; 0 until 8 frames are known.
-    float add(float units) {
+    // A frame shown for `units`. The step to use from now on, `longest` at most; 0 until 8 frames are known.
+    // One frame counts for four steps at most, so that a hitch does not speed the game up after it. In a race four of
+    // the step in use, not of the shortest: below 30 fps with uneven frames every third one is longer than 4/60 s, and
+    // the time cut from them ran the game at 80% of its speed. Not in the menus: there the longer steps repeated a
+    // D-pad tap of 0.2 s.
+    float add(float units, float longest = 4, bool race = true) {
+        units = std::min(units, race ? 4 * std::max(1.0f, step_) : 4.0f);
         if (count_ == kLong) {
             std::copy(last_ + 1, last_ + kLong, last_);
             --count_;
@@ -29,7 +34,7 @@ public:
             std::copy(last_ + count_ - kShort, last_ + count_, last_);
             count_ = kShort;
         }
-        const float measured = std::max(1.0f, average(count_)), whole = std::round(measured);
+        const float measured = std::clamp(average(count_), 1.0f, longest), whole = std::round(measured);
         const float wanted = std::fabs(measured - whole) <= 0.05f ? whole : measured;
         // Not at every frame's wobble; a whole step is always gone back to.
         if (wanted == whole || std::fabs(wanted - step_) > 0.04f * step_) step_ = wanted;

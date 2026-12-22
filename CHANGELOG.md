@@ -24,7 +24,8 @@
   without end on reads that failed. After 64 empty tries the stopped song now ends with an error, and the next one plays.
 - **The game no longer runs in slow motion when the PC misses the chosen frame rate** (issue 58): its time step stayed a
   whole 1/60 s (1/120 s at 120 fps) until frames came much slower, so 90 fps out of 120 meant 75% of the speed. The step
-  is now the frames' real time, and still exactly 1/60 or 1/120 s at a steady pace.
+  is now the frames' real time, and still exactly 1/60 or 1/120 s at a steady pace. In races below 30 fps with uneven
+  frames too, where the time of the longest ones was lost.
 - **Pedestrians walk at their own speed above 30 fps** (issue 57): their animation, which also moves them, went on by a
   fixed amount every frame, so in the city they walked twice as fast at 60 fps and four times at 120. They now walk
   about 1 m/s at any frame rate, as at 30 fps.

@@ -1568,8 +1568,8 @@ void time_frame_shown(uint32_t vblanks) {
         pace.restart();  // the frames of the start forgotten, measured afresh after it
         return;
     }
-    const float units = pace.add(static_cast<float>(std::min<uint32_t>(vblanks, 8)) / static_cast<float>(nv2a_vblank_hz()) *
-                                 step_rate());  // in 1/120 s at 120 fps, 1/60 s otherwise: at least one
+    const float units = pace.add(static_cast<float>(vblanks) / static_cast<float>(nv2a_vblank_hz()) * step_rate(),
+                                 step_rate() / 15, g_xbox_frame_rate <= 30);  // in 1/120 s at 120 fps, 1/60 s otherwise: from one to 1/15 s
     if (units == 0) return;
     // MC3_STEP_FLOOR=<seconds> raises the result (diagnostic).
     static const float floor = [] {

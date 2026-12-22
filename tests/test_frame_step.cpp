@@ -36,6 +36,18 @@ int main() {
     feed(pace, {1}, 30);
     CHECK(feed(pace, {3}, 8) == 3);   // clearly slower: at once
     CHECK(feed(pace, {0.5f}, 40) == 1);  // never under the shortest step
+    // Uneven frames below 30 fps (17 fps on average here): the time of the long ones counts too.
+    feed(pace, {1, 1, 7, 1, 7}, 20);
+    float passed = 0;
+    for (int i = 0; i < 40; ++i)
+        for (const float f : {1.0f, 1.0f, 7.0f, 1.0f, 7.0f}) passed += pace.add(f);
+    CHECK(near_to(passed / 200, 3.4f, 0.1f));
+    CHECK(feed(pace, {1, 1, 7, 1, 7}, 20) > 2.5f);
+    for (int i = 0; i < 40; ++i) pace.add(i % 2 ? 7.0f : 1.0f, 4, false);
+    CHECK(near_to(pace.add(1, 4, false), 2.5f, 0.2f));  // in a menu: four of the shortest at most
+    CHECK(feed(pace, {30}, 40) == 4);     // never over the longest step
+    CHECK(feed(pace, {1}, 40) == 1);
+    CHECK(pace.add(60) < 1.15f);          // a hitch of a second at a steady pace: hardly seen after it
     pace.restart();
     CHECK(pace.add(2) == 0);
 
