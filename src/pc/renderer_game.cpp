@@ -559,14 +559,9 @@ bool renderer_game_texture(const TextureDescriptor& d, const uint8_t* memory, ui
 }
 
 void renderer_game_draw(const SurfaceState& surface, const DrawState& state, float alpha_reference[4]) {
-    // The motion blur: the blur buffer (the surface a draw read while drawing into it) added to the frame, weighted by
-    // the frame's alpha (DST_ALPHA, ONE). Setting motion_blur scales it (1 = like the Xbox, 0 = off).
-    const uint32_t blur_surface = renderer_self_read_surface();
-    if (blur_surface && surface.color_address != blur_surface && state.blend_enable && state.blend_source == 0x304 &&
-        state.blend_destination == 1 && state.textures[0].enabled && state.textures[0].descriptor.address == blur_surface) {
-        alpha_reference[1] = 1 - std::clamp(setting("motion_blur"), 0.0f, 1.0f);
-    }
-    // The speed blur at high speed is made another way: the shown frame is shrunk into a surface, blended there with
+    // Not faded: the pass that adds a 256x256 surface by the frame's alpha (DST_ALPHA, ONE). It is the road's reflections
+    // (issue 59), once taken for a motion blur.
+    // The speed blur at high speed: the shown frame is shrunk into a surface, blended there with
     // slightly enlarged copies of itself (the streaks), and laid back over the frame by its alpha (SRC_ALPHA,
     // INV_SRC_ALPHA): setting motion_blur scales it. The lights' streaks go through the same surface: their halos
     // are drawn into it, stretched the same way and added to the frame (SRC_ALPHA, ONE): setting light_streaks.
