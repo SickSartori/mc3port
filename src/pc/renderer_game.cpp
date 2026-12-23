@@ -107,16 +107,17 @@ void letter_shoulder_buttons(TextureImage& atlas) {
 }
 
 std::unordered_set<uint32_t> g_frame_copies;  // surfaces drawn from a shown one: the speed blur's buffer
-std::unordered_set<uint32_t> g_light_surfaces;  // counted with the signed blend, until their pass to the frame
+// Counted with the signed blend, until their pass to the frame; with the depth buffer they are tested against.
+std::unordered_map<uint32_t, uint32_t> g_light_surfaces;
 // The headlights' light, brighter than the Xbox's: at most 20% added instead of 12.5% (15% asked for on 17 Nov 2026,
 // more on 30 Nov).
 constexpr float kHeadlightGain = 1.6f;
 std::unordered_set<uint32_t> g_glow_softened;  // glow surfaces blurred since they were last drawn into
 constexpr float kGlowSoften = 2.0f;  // in the glow surface's own pixels (half the frame's)
-// The blur of the light's count, in the game's pixels (480 lines): taken down to the game's size and enlarged back
-// smoothly, as the Xbox's picture was, with almost no blur. 3 (0.4.3) spilled the light round lit figures and posts
-// (issue 32).
-constexpr float kHeadlightSoften = 0.5f;
+// The blur of the light's count, in the game's pixels (its surface has 240 lines): wide enough to join its steps, along
+// each surface only. Blurs that took no account of depth (0.4.3, 0.4.4) spilled the light round posts, trees and
+// people (issues 31 and 32); kHeadlightSoftenPlain is theirs, for a light without its depth buffer.
+constexpr float kHeadlightSoften = 4.2f, kHeadlightSoftenPlain = 0.5f;
 
 // Setting hud_aspect: the narrowing for a draw from `left` to `right` and `top` to `bottom`; none when it is not HUD.
 // `menu`: the draw itself, when it may be a menu's piece (not a side arc's, measured by its track).
@@ -462,9 +463,13 @@ RendererNarrowing renderer_game_narrowing(const SurfaceState& surface, const Dra
     // their edges are sharp rings on the road. Blurred here, just before the pass that adds the count to the frame
     // (the same test as in renderer_game_draw, which then forgets the surface): this hook runs before the draw's
     // state is bound, which the blur needs.
-    if (texture && g_light_surfaces.count(texture) && state.blend_enable && state.blend_source == 0x302 &&
-        state.blend_destination == 1 && renderer_surface_shown(surface.color_address)) {
-        renderer_soften_target(texture, kHeadlightSoften, rect >> 16, rect & 0xFFFF);
+    if (texture && state.blend_enable && state.blend_source == 0x302 && state.blend_destination == 1 &&
+        renderer_surface_shown(surface.color_address)) {
+        const auto light = g_light_surfaces.find(texture);
+        if (light != g_light_surfaces.end() &&
+            !renderer_soften_light(texture, light->second, kHeadlightSoften, rect >> 16, rect & 0xFFFF)) {
+            renderer_soften_target(texture, kHeadlightSoftenPlain, rect >> 16, rect & 0xFFFF);
+        }
     }
     // The glow of lamps, signs and headlights (issue 32): the game blurs a half-size copy of the bright parts with
     // taps one of its texels apart and adds it to the frame (ONE, ONE), a few times. Above 1x those taps leave a comb
@@ -585,7 +590,7 @@ void renderer_game_draw(const SurfaceState& surface, const DrawState& state, flo
         alpha_reference[2] = 1 - std::clamp(setting(key), 0.0f, 1.0f);
     }
     if (state.blend_enable && (state.blend_equation == 0xF005 || state.blend_equation == 0xF006)) {
-        g_light_surfaces.insert(surface.color_address);
+        g_light_surfaces[surface.color_address] = surface.zeta_address;
     }
 }
 

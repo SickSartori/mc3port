@@ -25,6 +25,10 @@
 - **The road reflects the city again** (issue 59): buildings, signs and street lamps mirrored on the asphalt, as on the
   Xbox. mc3port took the pass that adds them for a motion blur and faded it with the Motion blur setting, which is 0 by
   default. That setting now only covers the blur at high speed.
+- **The headlights no longer spread a glow round trees, lampposts, railings and people** (issue 31), nor one that
+  shimmers as you drive past them. The light is made of steps, which show as rings on the road above 1x, and since 0.4.3
+  mc3port blurred it to hide them, past the outlines of what it falls on too. It is now smoothed along each surface only:
+  outlines and leaves are as sharp as in 0.4.2, and the rings on the road are fainter than in 0.4.4.
 - **In Portuguese, leaving the performance shop with a Mercedes SL55 AMG or CL55 AMG no longer crashes** (issue 62): in
   those two cars' translated menu file a changed address had been written one byte before another one. The other 743
   files of the translation are as before. mc3port makes the translated files again by itself at the next start.
