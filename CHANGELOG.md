@@ -45,6 +45,10 @@
   "To Skip" prompt before a race, which goes to the screen's corner.
 - **A loading screen missing from the disc image no longer closes the game** (issue 52): the game doesn't check that the
   file opened, and crashed. Another of its loading screens is shown, and the log names the missing file.
+- **With a Steam Controller, Steam's own keys no longer reach the game** (issue 61): Steam can turn that controller into a
+  keyboard for the desktop, and since 0.4.4 the keyboard works next to a controller, so moving the left stick could also
+  press the D-pad, whose up opens and closes the map. The keyboard's own keys work as before. Not tried with the
+  controller itself; the log now tells where each press of the D-pad and Back comes from.
 
 ## 0.4.4 (2026-12-20)
 

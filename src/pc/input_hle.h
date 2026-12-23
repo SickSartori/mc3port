@@ -33,6 +33,7 @@ void input_menu_combo_poll();
 // Everything is let go when the window loses the focus.
 void input_note_window_message(void* window, unsigned message, uintptr_t wparam, intptr_t lparam);
 bool key_down(int virtual_key);
+bool key_sent(int virtual_key);  // down, and sent by another program (SendInput), not by a keyboard
 // The key of a WM_KEYDOWN/WM_KEYUP, with the left and right Shift, Ctrl and Alt told apart.
 int key_from_message(uintptr_t wparam, intptr_t lparam);
 
