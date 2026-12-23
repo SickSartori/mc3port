@@ -720,13 +720,36 @@ bool skip_intro_video(const std::string& xbox_path) {
            (path == "\\device\\cdrom0\\video\\mc3intro.bik" && !g_start_films_over);
 }
 
+// A loading screen missing from the disc image (issue 52: an image without loadscreen_career_tournament_AtlDubOne.xbck).
+// The game does not check that the file opened and crashes at 0x66A04 reading an empty movie. Another one is opened
+// instead: one of the game's plain city pictures, of the same city when the name tells it (..._d05, ..._AtlDubOne).
+// The files are the same movie with another picture.
+NTSTATUS open_other_loading_screen(Location& location, uint32_t disposition, uint32_t options, FileObject& file,
+                                   uint32_t* information) {
+    const std::string path = lower(location.xbox_path);
+    if (path.find("\\flash\\loadscreen_") == std::string::npos) return kStatusObjectNameNotFound;
+    char city = path[path.rfind('_') + 1];
+    if (city != 'a' && city != 'd' && city != 't') city = 's';
+    for (const char* kind : {"loadscreen_career_filler_", "loadscreen_arcade_"}) {
+        Location other = location;
+        other.components.back() = std::string(kind) + city + ".xbck";
+        other.xbox_path = location.xbox_path.substr(0, path.rfind('\\') + 1) + other.components.back();
+        if (open_disc(other, disposition, options, file, information) < 0) continue;
+        log_line("disc: %s is not in the disc image, %s shown instead", location.components.back().c_str(),
+                 other.components.back().c_str());
+        location = file.location = other;
+        return kStatusSuccess;
+    }
+    return kStatusObjectNameNotFound;
+}
+
 NTSTATUS __stdcall NtCreateFile(uint32_t* file_handle, uint32_t desired_access, const XObjectAttributes* attributes,
                                 XIoStatusBlock* io_status, const int64_t* /*allocation_size*/,
                                 uint32_t /*file_attributes*/, uint32_t /*share_access*/, uint32_t disposition,
                                 uint32_t options) {
     hold_loading_screen();
     const std::string name = ansi_string(guest<XAnsiString>(attributes->object_name));
-    const std::optional<Location> location = resolve_attributes(attributes);
+    std::optional<Location> location = resolve_attributes(attributes);
     if (!location) {
         log_line("NtCreateFile: cannot resolve '%s' (root directory %08X)", name.c_str(), attributes->root_directory);
         complete(io_status, kStatusObjectPathNotFound, 0);
@@ -738,6 +761,9 @@ NTSTATUS __stdcall NtCreateFile(uint32_t* file_handle, uint32_t desired_access, 
     NTSTATUS status = location->device == Device::Disc
                           ? open_disc(*location, disposition, options, *file, &information)
                           : open_host(*location, desired_access, disposition, options, *file, &information);
+    if (status == kStatusObjectNameNotFound && location->device == Device::Disc) {
+        status = open_other_loading_screen(*location, disposition, options, *file, &information);
+    }
     if (status >= 0 && skip_intro_video(location->xbox_path)) status = kStatusObjectNameNotFound;
     if (status >= 0 && location->device == Device::Disc) attach_archive_mods(*file);
     log_line("NtCreateFile('%s' -> %s, disposition %u, options %X) = %08X", name.c_str(),

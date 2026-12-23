@@ -43,6 +43,8 @@
 - **The map's lower lines keep their shape in 16:9** (issue 36): opened while driving, with the game's HUD, the legend's
   last line sat too far left and "Back" was stretched, its letter away from its button. They were taken for the
   "To Skip" prompt before a race, which goes to the screen's corner.
+- **A loading screen missing from the disc image no longer closes the game** (issue 52): the game doesn't check that the
+  file opened, and crashed. Another of its loading screens is shown, and the log names the missing file.
 
 ## 0.4.4 (2026-12-20)
 
