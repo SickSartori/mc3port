@@ -16,6 +16,9 @@
   and the rest). Custom shows the values choosing it brings back. The first-run guide has the same table.
 - **The map's texts sit by the left side in widescreen**: the title, the legend and "Tutorials" keep the distance they
   have in 4:3 instead of moving towards the middle with the map.
+- **Less work for the thread that reads the game's drawing commands**, the one that limits slower PCs: about 10% less
+  time per draw in a race on the PC used for the measurements. Each time the game went back to the start of its command
+  buffer, the commands before that point were read one word at a time; they are now read in blocks like the others.
 
 ### Fixed
 
