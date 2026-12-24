@@ -20,6 +20,7 @@
   and the rest). Custom shows the values choosing it brings back. The first-run guide has the same table.
 - **The map's texts sit by the left side in widescreen**: the title, the legend and "Tutorials" keep the distance they
   have in 4:3 instead of moving towards the middle with the map.
+- **The Cheats page says less**: one line for the whole tab, and next to none under each cheat.
 - **Less work for the thread that reads the game's drawing commands**, the one that limits slower PCs: about 10% less
   time per draw in a race on the PC used for the measurements. Each time the game went back to the start of its command
   buffer, the commands before that point were read one word at a time; they are now read in blocks like the others.
@@ -51,6 +52,8 @@
 - **The map's lower lines keep their shape in 16:9** (issue 36): opened while driving, with the game's HUD, the legend's
   last line sat too far left and "Back" was stretched, its letter away from its button. They were taken for the
   "To Skip" prompt before a race, which goes to the screen's corner.
+- **Adding $10,000 no longer lowers a career's money** above $999,999: the button stopped at that figure even when there
+  was more. Now it leaves the money as it is.
 - **A loading screen missing from the disc image no longer closes the game** (issue 52): the game doesn't check that the
   file opened, and crashed. Another of its loading screens is shown, and the log names the missing file.
 - **With a Steam Controller, Steam's own keys no longer reach the game** (issue 61): Steam can turn that controller into a

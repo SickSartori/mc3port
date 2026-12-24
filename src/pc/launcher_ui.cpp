@@ -184,9 +184,9 @@ const Texts kEnglish = {
     "HUD", "mc3port's: the dials drawn again, sharp at any resolution", "The game's", "HD", "Speed unit",
     "Sharp pictures", "The radar's map, icons, letters and car stickers enlarged with clean edges",
     "Sharp textures", "Roads, buildings and cars from close: enlarged with clean edges (more graphics memory)",
-    "CHEATS", "mc3port's own, from the menu during the game; and the game's codes, to look up.",
-    "Money", "Added to the career: it stays once the game saves", "+ $10,000", "The game's codes",
-    "Type them in the game's menu, Options > Cheat Codes (as found in the game's own check).",
+    "CHEATS", "They last until you close the game.",
+    "Money", "Stays in your career", "+ $10,000", "The game's codes",
+    "Type them in the game: Options > Cheat Codes.",
     "Loading screens", "At least this long, to read them as on the Xbox",
     "The game crashed last time", "mc3port-crash-report.zip is ready to attach to a report", "Report", "Report the crash",
     "RivaTuner (RTSS) can slow the game down a lot", "If it stutters: set mc3.exe to detection level None in RTSS, or close RTSS",
@@ -242,7 +242,7 @@ const Texts kEnglish = {
     "Gamma", "The 3D scene only, with the modern effects on or off: more is lighter", "Brightness",
     "The 3D scene only: more lifts the dark parts, less darkens it",
     "Automatic setup", "Apply", "Set for this PC: %s", "Your screen runs at %d Hz: %d recommended",
-    "supersampling", "In the in-game menu, with a career loaded", "Your PC",
+    "supersampling", "Load a career first", "Your PC",
 };
 
 const Texts kItalian = {
@@ -305,9 +305,9 @@ const Texts kItalian = {
     "HUD", "Quello di mc3port: quadranti ridisegnati, nitidi a ogni risoluzione", "Del gioco", "HD", "Unit\xC3\xA0 di velocit\xC3\xA0",
     "Immagini nitide", "Mappa del radar, icone, lettere e adesivi delle auto ingranditi con bordi puliti",
     "Texture nitide", "Strade, edifici e auto da vicino: ingranditi con bordi puliti (pi\xC3\xB9 memoria grafica)",
-    "CHEAT", "Quelli di mc3port, dal menu durante il gioco; e i codici del gioco, da consultare.",
-    "Soldi", "Si aggiungono alla carriera: restano quando il gioco salva", "+ 10.000 $", "Codici del gioco",
-    "Da scrivere nel menu del gioco, Opzioni > Codici (come li controlla il gioco stesso).",
+    "CHEAT", "Durano finch\xC3\xA9 non chiudi il gioco.",
+    "Soldi", "Restano nella carriera", "+ 10.000 $", "Codici del gioco",
+    "Da scrivere nel gioco: Opzioni > Codici.",
     "Schermate di caricamento", "Almeno questa durata, per leggerle come sull'Xbox",
     "L'ultima volta il gioco si \xC3\xA8 chiuso per un errore", "mc3port-crash-report.zip \xC3\xA8 pronto da allegare alla segnalazione", "Segnala", "Segnala il crash",
     "RivaTuner (RTSS) pu\xC3\xB2 rallentare molto il gioco", "Se scatta: in RTSS metti mc3.exe su detection level None, o chiudi RTSS",
@@ -364,7 +364,7 @@ const Texts kItalian = {
     "Gamma", "Solo la scena 3D, con gli effetti moderni accesi o spenti: di pi\xC3\xB9 \xC3\xA8 pi\xC3\xB9 chiaro", "Luminosit\xC3\xA0",
     "Solo la scena 3D: di pi\xC3\xB9 schiarisce le parti scure, di meno scurisce",
     "Configurazione automatica", "Applica", "Impostato per questo PC: %s",
-    "Il tuo schermo va a %d Hz: consigliati %d", "supersampling", "Dal menu durante il gioco, con una carriera caricata", "Il tuo PC",
+    "Il tuo schermo va a %d Hz: consigliati %d", "supersampling", "Prima carica una carriera", "Il tuo PC",
 };
 
 // Portuguese (Brazil). The game itself has no Portuguese: its own menus stay in English, and are named so here.
@@ -424,9 +424,9 @@ const Texts kPortuguese = {
     "HUD", "O do mc3port: mostradores redesenhados, nítidos em qualquer resolução", "O do jogo", "HD", "Unidade de velocidade",
     "Imagens nítidas", "Mapa do radar, ícones, letras e adesivos dos carros ampliados com bordas limpas",
     "Texturas nítidas", "Ruas, prédios e carros de perto: ampliados com bordas limpas (mais memória gráfica)",
-    "TRAPAÇAS", "As do mc3port, pelo menu durante o jogo; e os códigos do jogo, para consultar.",
-    "Dinheiro", "Somado à carreira: fica quando o jogo salva", "+ US$ 10.000", "Códigos do jogo",
-    "Digite-os no menu do jogo, Options > Cheat Codes (como o próprio jogo os confere).",
+    "TRAPAÇAS", "Duram até você fechar o jogo.",
+    "Dinheiro", "Fica na carreira", "+ US$ 10.000", "Códigos do jogo",
+    "Digite-os no jogo: Options > Cheat Codes.",
     "Telas de carregamento", "Pelo menos este tempo, para lê-las como no Xbox",
     "O jogo fechou com um erro da última vez", "mc3port-crash-report.zip está pronto para anexar a um relato", "Relatar", "Relatar o erro",
     "O RivaTuner (RTSS) pode deixar o jogo muito lento", "Se travar: no RTSS ponha mc3.exe em detection level None, ou feche o RTSS",
@@ -483,7 +483,7 @@ const Texts kPortuguese = {
     "Gama", "Só a cena 3D, com os efeitos modernos ligados ou desligados: mais é mais claro", "Brilho",
     "Só a cena 3D: mais clareia as partes escuras, menos escurece",
     "Configuração automática", "Aplicar", "Ajustado para este PC: %s",
-    "Sua tela vai a %d Hz: recomendado %d", "supersampling", "No menu durante o jogo, com uma carreira carregada", "Seu PC",
+    "Sua tela vai a %d Hz: recomendado %d", "supersampling", "Carregue uma carreira primeiro", "Seu PC",
 };
 
 const Texts kSpanish = {
@@ -542,9 +542,9 @@ const Texts kSpanish = {
     "HUD", "El de mc3port: indicadores redibujados, nítidos a cualquier resolución", "El del juego", "HD", "Unidad de velocidad",
     "Imágenes nítidas", "El mapa del radar, iconos, letras y pegatinas de los coches ampliados con bordes limpios",
     "Texturas nítidas", "Calles, edificios y coches de cerca: ampliados con bordes limpios (más memoria gráfica)",
-    "TRUCOS", "Los de mc3port, desde el menú durante el juego; y los códigos del juego, para consultar.",
-    "Dinero", "Se suma a la carrera: se queda cuando el juego guarda", "+ 10.000 $", "Códigos del juego",
-    "Escríbelos en el menú del juego, en las opciones de trucos (tal como los comprueba el propio juego).",
+    "TRUCOS", "Duran hasta que cierres el juego.",
+    "Dinero", "Se queda en la carrera", "+ 10.000 $", "Códigos del juego",
+    "Escríbelos en el juego, en las opciones de trucos.",
     "Pantallas de carga", "Al menos este tiempo, para leerlas como en Xbox",
     "La última vez el juego se cerró por un error", "mc3port-crash-report.zip está listo para adjuntar a un informe", "Informar", "Informar del error",
     "RivaTuner (RTSS) puede ralentizar mucho el juego", "Si da tirones: en RTSS pon mc3.exe en detection level None, o cierra RTSS",
@@ -601,7 +601,7 @@ const Texts kSpanish = {
     "Gamma", "Solo la escena 3D, con los efectos modernos activados o no: más es más claro", "Brillo",
     "Solo la escena 3D: más aclara las partes oscuras, menos oscurece",
     "Configuración automática", "Aplicar", "Ajustado para este PC: %s",
-    "Tu pantalla va a %d Hz: se recomiendan %d", "supersampling", "En el menú durante el juego, con una carrera cargada", "Tu PC",
+    "Tu pantalla va a %d Hz: se recomiendan %d", "supersampling", "Carga antes una carrera", "Tu PC",
 };
 
 // The launcher's language: Windows', or MC3_LAUNCHER_LANGUAGE=en|it|pt|es for test screenshots.
@@ -3040,7 +3040,6 @@ bool Launcher::button_row(const char* heading, const char* detail, const char* l
 void Launcher::page_cheats() {
     const Texts& t = T();
     title(t.cheats);
-    lead(t.cheats_lead);
     if (!ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId) &&
         key_pressed({ImGuiKey_GamepadL1, ImGuiKey_GamepadR1, ImGuiKey_Q, ImGuiKey_E, ImGuiKey_PageUp, ImGuiKey_PageDown})) {
         cheats_tab_ = 1 - cheats_tab_;
@@ -3048,9 +3047,17 @@ void Launcher::page_cheats() {
     }
     const char* tab_labels[] = {"mc3port", t.game_codes};
     tabs(tab_labels, 2, &cheats_tab_);
+    // One line for the whole tab, so that the rows need next to none.
+    const char* const note =
+        cheats_tab_ == 1 ? t.game_codes_lead
+        : in_game_       ? t.cheats_lead
+                         : in_language("Turn them on while playing: F1, or Back+Start on a controller.",
+                                       "Si attivano mentre giochi: F1, o Back+Start sul controller.",
+                                       "Ative-as durante o jogo: F1, ou Back+Start no controle.",
+                                       "Se activan mientras juegas: F1, o Back+Start en el mando.");
+    text(body_, px(17), ImVec2(origin_.x, origin_.y + cursor_), kDim, note, panel_width_);
+    cursor_ += measure(body_, px(17), note, panel_width_).y + px(16);
     if (cheats_tab_ == 1) {  // the game's own codes, to look up
-        text(body_, px(17), ImVec2(origin_.x, origin_.y + cursor_), kDim, t.game_codes_lead, panel_width_);
-        cursor_ += measure(body_, px(17), t.game_codes_lead, panel_width_).y + px(16);
         for (const CheatCode& c : kCheatCodes) {
             const float y = origin_.y + cursor_;
             text(body_bold_, px(18), ImVec2(origin_.x, y), kInk, c.code);
@@ -3066,18 +3073,17 @@ void Launcher::page_cheats() {
         std::snprintf(heading, sizeof(heading), "%s: $%d", t.cheat_money, *money);
         // shortcut: capped at $999,999, the most the game's six-digit counters are sure to show; raise once checked.
         if (button_row(heading, t.cheat_money_sub, t.add_money, "##add_money")) {
-            *money = std::min(*money + 10000, 999999);
+            *money = std::max(*money, std::min(*money, 989999) + 10000);  // never less than there was
             achievements_casual("cheats");
         }
     } else {
-        button_row(t.cheat_money, t.cheats_in_game, nullptr, nullptr);  // outside the game: what there is, and where
+        button_row(t.cheat_money, in_game_ ? t.cheats_in_game : nullptr, nullptr, nullptr);
     }
     const char* nitro = in_language("Infinite nitrous", "Nitro infinito", "Nitro infinito", "Nitro infinito");
     const char* damage = in_language("No damage", "Nessun danno", "Sem danos", "Sin daños");
     const char* ability = in_language("Special ability", "Abilit\xC3\xA0 speciale", "Habilidade especial", "Habilidad especial");
     if (!in_game_) {
-        const char* where = in_language("In the in-game menu", "Dal menu durante il gioco", "No menu durante o jogo", "En el menú durante el juego");
-        for (const char* name : {nitro, damage, ability}) button_row(name, where, nullptr, nullptr);
+        for (const char* name : {nitro, damage, ability}) button_row(name, nullptr, nullptr, nullptr);
         return;
     }
     const auto choose = [this](Cheat which, const char* id, const char* const* labels, int count, int first, float wide) {
@@ -3087,21 +3093,13 @@ void Launcher::page_cheats() {
         achievements_casual("cheats");
     };
     const char* toggle[] = {t.off, t.on};
-    row(nitro, in_language("Your bottles never run out, with at least one on any car, until the game closes",
-                           "Le bombole non finiscono mai, almeno una su ogni auto, finch\xC3\xA9 il gioco resta aperto",
-                           "As garrafas nunca acabam, ao menos uma em qualquer carro, até o jogo fechar",
-                           "Las botellas no se acaban nunca, al menos una en cualquier coche, hasta que se cierre el juego"));
+    row(nitro, nullptr);
     choose(Cheat::kInfiniteNitro, "##infinite_nitro", toggle, 2, 0, 0);
-    row(damage, in_language("Crashes leave no mark on any car, until the game closes",
-                            "Gli urti non rovinano nessuna auto, finch\xC3\xA9 il gioco resta aperto",
-                            "As batidas não danificam nenhum carro, até o jogo fechar",
-                            "Los choques no dañan ningún coche, hasta que se cierre el juego"));
+    row(damage, nullptr);
     choose(Cheat::kNoDamage, "##no_damage", toggle, 2, 0, 0);
-    row(ability, in_language("The same for every vehicle, unlocked or not, from the next race",
-                             "La stessa per ogni veicolo, anche se non sbloccata, dalla prossima gara",
-                             "A mesma para todo veículo, mesmo não desbloqueada, a partir da próxima corrida",
-                             "La misma para cada vehículo, aunque no esté desbloqueada, desde la próxima carrera"), false, 360);
-    const char* abilities[] = {in_language("Its own", "La sua", "A dele", "La suya"), "Zone", "Agro", "Roar"};
+    row(ability, in_language("From the next race", "Dalla prossima gara", "A partir da próxima corrida", "Desde la próxima carrera"),
+        false, 360);
+    const char* abilities[] = {in_language("Normal", "Normale", "Normal", "Normal"), "Zone", "Agro", "Roar"};
     choose(Cheat::kAbility, "##ability", abilities, 4, -1, 360);
 }
 
