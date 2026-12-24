@@ -1131,6 +1131,11 @@ LRESULT CALLBACK window_procedure(HWND window, UINT message, WPARAM wparam, LPAR
     } else if (message == WM_SETCURSOR && g_pointer_hidden && LOWORD(lparam) == HTCLIENT) {
         SetCursor(nullptr);
         return TRUE;
+    } else if (message == WM_GETMINMAXINFO) {  // no smaller than the menu's smallest layout (launcher_scale)
+        RECT least{0, 0, 800, 585};
+        AdjustWindowRectExForDpi(&least, static_cast<DWORD>(GetWindowLongW(window, GWL_STYLE)), FALSE, 0, GetDpiForWindow(window));
+        reinterpret_cast<MINMAXINFO*>(lparam)->ptMinTrackSize = {least.right - least.left, least.bottom - least.top};
+        return 0;
     } else if (message == WM_DISPLAYCHANGE) {
         if (g_full_screen) cover_monitor(window);
         else keep_window_on_screen(window);

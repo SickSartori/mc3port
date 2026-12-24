@@ -910,7 +910,7 @@ float ease_out(float t) {
 
 // Everything scales with the window, designed on 1600x900: by its height, unless the logo, the menu and the page's
 // column (1230 design px side by side) need a smaller size to fit its width. Below 0.65 text would be too small to
-// read (very small windows crop).
+// read: the window is never smaller than that needs, 800x585 (nv2a.cpp, WM_GETMINMAXINFO).
 float launcher_scale(float width, float height) { return std::max(0.65f, std::min(width / 1230.0f, height / 900.0f)); }
 
 bool g_confirming = false;  // a confirmation is up: the menu, the page and the bar under it take no input

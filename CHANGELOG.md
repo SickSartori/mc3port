@@ -58,6 +58,7 @@
 - **Closing the in-game menu (F1) no longer disturbs the game's own menus and HUD**: the pause menu under it came back
   too wide for a frame, and mc3port's HUD went away half a second after F1 was pressed. The frames shown while the game
   is held no longer count as new ones.
+- **The window can't be made smaller than 800x585**, where the in-game menu's page covered the logo and its last lines.
 - **Adding $10,000 no longer lowers a career's money** above $999,999: the button stopped at that figure even when there
   was more. Now it leaves the money as it is.
 - **A loading screen missing from the disc image no longer closes the game** (issue 52): the game doesn't check that the
