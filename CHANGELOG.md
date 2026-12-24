@@ -55,6 +55,9 @@
 - **The replay's list of buttons keeps its shape in 16:9 with the game's HUD** (0.4.4): "Frame Advance" lost its capitals
   to the line above, and "Replay" was stretched. The list was taken for the "To Skip" prompt before a race, which goes to
   the screen's corner, but only from a height that cuts through its lines.
+- **Closing the in-game menu (F1) no longer disturbs the game's own menus and HUD**: the pause menu under it came back
+  too wide for a frame, and mc3port's HUD went away half a second after F1 was pressed. The frames shown while the game
+  is held no longer count as new ones.
 - **Adding $10,000 no longer lowers a career's money** above $999,999: the button stopped at that figure even when there
   was more. Now it leaves the money as it is.
 - **A loading screen missing from the disc image no longer closes the game** (issue 52): the game doesn't check that the

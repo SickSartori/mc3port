@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "pc/decal_pages.h"
+#include "pc/game_pause.h"
 #include "pc/hle_patches.h"
 #include "pc/hud.h"
 #include "pc/input_hle.h"
@@ -603,6 +604,9 @@ void renderer_game_draw(const SurfaceState& surface, const DrawState& state, flo
 }
 
 void renderer_game_frame_shown() {
+    // Under the in-game menu the same frame is shown again and again: counted, the HUD's dials were forgotten (it went
+    // away behind the menu) and the game's own menu was a new one, not yet in shape, in the first frame after.
+    if (game_paused()) return;
     ++g_frame;
     ++g_presents_since_menu;
     hud_frame_shown();
