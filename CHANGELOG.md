@@ -38,6 +38,9 @@
   thick ones went in 0.4.4, these were already there in 0.4.2. The speed blur lays shrunk copies of the picture over it,
   and the right edge of each took in a little of the unused strip beside the picture in memory, where the Xbox stops at
   the picture. Seen in one drive above 150 mph, with and without the change taking turns.
+- **No dark rim round the shadow under the traffic** with Ambient occlusion on: that shadow is a flat shape a little above
+  the road, and its edge was darkened like a step. The tyres still darken the road they stand on, and with Ambient
+  occlusion off nothing changes.
 - **In Portuguese, leaving the performance shop with a Mercedes SL55 AMG or CL55 AMG no longer crashes** (issue 62): in
   those two cars' translated menu file a changed address had been written one byte before another one. The other 743
   files of the translation are as before. mc3port makes the translated files again by itself at the next start.

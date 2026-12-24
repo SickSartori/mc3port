@@ -874,6 +874,20 @@ void draw(uint32_t count, const VertexSource& source, Fetch fetch) {
     const SurfaceState target = surface();
     if (!target.width || !target.height) return;
 
+    // The shadow under the traffic is a flat shape a little above the road that writes its depth, unlike the one under
+    // the player's car: the ambient occlusion took its edge for a step and drew a dark rim round it. With the occlusion
+    // on it leaves the depth alone, as the player's does. (Undone after this draw: depth_write is the game's own state.)
+    struct DepthWrite {
+        bool& on;
+        const bool was = on;
+        ~DepthWrite() { on = was; }
+    } depth_write{g_k.draw.depth_write};
+    constexpr uint32_t kNotEqual = 0x205, kColourOnly = 0x00010101, kShadowTexture = 0x06610F29;  // 64x64, DXT5
+    const bool traffic_shadow = fixed_function && g_k.draw.depth_write && g_k.draw.color_mask == kColourOnly &&
+                                g_k.alpha_test && g_k.alpha_function == kNotEqual &&
+                                (g_k.texture_control0[0] & 0x40000000) && g_k.texture_format[0] == kShadowTexture;
+    if (traffic_shadow && setting("ambient_occlusion") > 0) g_k.draw.depth_write = false;
+
     // A frame with a vertex in perspective is a 3D scene: with setting widescreen 2 shown as wide as the screen, films
     // and loading screens are flat (w 1) and stay 16:9. The first vertex of each draw, until one is in perspective. On
     // every screen shape: the garage's menus are told from the loading screen before them by it.
