@@ -66,12 +66,14 @@ std::string style_snapshot(Get get) {
     return out;
 }
 
+// A value that a snapshot from an older version does not have is the default, not the one of the style now on.
 template <class Set>
 void style_restore(const std::string& snapshot, Set set) {
+    if (snapshot.empty()) return;
     for (const StyleValue& v : kStyleValues) {
         const std::string name = std::string(",") + v.key + "=";
         const size_t at = snapshot.find(name);
-        if (at != std::string::npos) set(v.key, static_cast<float>(std::atof(snapshot.c_str() + at + name.size())));
+        set(v.key, at == std::string::npos ? v.enhanced : static_cast<float>(std::atof(snapshot.c_str() + at + name.size())));
     }
 }
 
