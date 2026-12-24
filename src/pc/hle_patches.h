@@ -14,6 +14,9 @@ void apply_hle_patches(const Xbe& xbe);
 // The career's money in the game's memory, or nullptr when no career is loaded.
 int32_t* career_money();
 
+// Whether a replay is being shown (the race played again from its recorded inputs).
+bool replay_playing();
+
 // The cheats of the in-game menu. They last until the game closes; nothing of them is saved.
 enum class Cheat {
     kInfiniteNitro,  // 0 or 1: the players' bottles are full again at each use

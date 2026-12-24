@@ -1600,6 +1600,12 @@ int32_t* career_money() {
     return reinterpret_cast<int32_t*>(static_cast<uintptr_t>(player + 0xACC));
 }
 
+// The two that replay_fixed_step tests: a stream open, and read rather than recorded.
+bool replay_playing() {
+    return g_game_loaded && *reinterpret_cast<const volatile uint32_t*>(0x00534AC4) != 0 &&
+           *reinterpret_cast<const volatile uint8_t*>(0x00534A9C) != 0;
+}
+
 // What the game's own codes set (0x1923B0); read when a car is hit (0x103621) and when a car is made (0x2BF920).
 uint8_t* const g_no_damage = reinterpret_cast<uint8_t*>(0x00509F80);
 int32_t* const g_ability = reinterpret_cast<int32_t*>(0x004B361C);

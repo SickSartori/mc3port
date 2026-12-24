@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "pc/decal_pages.h"
+#include "pc/hle_patches.h"
 #include "pc/hud.h"
 #include "pc/input_hle.h"
 #include "pc/log.h"
@@ -39,6 +40,7 @@ ULONGLONG g_radar_seen[2]{};
 // narrowed as its pieces (issue 36: "Tourname  nt"); counted in ms, that was more frames the higher the frame rate.
 unsigned g_frame = 0, g_radar_frame[2]{~0u / 2, ~0u / 2};
 bool radar_shown(size_t i) { return g_frame - g_radar_frame[i] <= 1; }
+unsigned g_replay_list_frame = ~0u / 2;  // the last frame with a replay's list of buttons
 MenuPieces g_menu_pieces;  // what the menus drawn over the scene showed last (menu_shape.h)
 // The buffer drawn into last, and whether the map's background is in it: see `intro` in aspect_narrowing.
 uint32_t g_flat_surface = 0;
@@ -167,8 +169,12 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     // Only while driving (the radar shows) or past a loading screen and not back in a menu (the camera before a race):
     // the credits scroll their lines up through the same band over the menus' 3D city. And only while a title is up
     // (hud_song_title_shown): the replay's first line (Change view) sits in the band too and moved towards the middle.
+    // Nor while a replay's list of buttons is up, told by its lines under the band: its first two lie in it, on the left.
     const bool radar_up = radar_shown(0) || radar_shown(1);
-    const bool letter = !hud_enabled() && hud_song_title_shown() && (radar_up || input_in_world()) && texture != 0 &&
+    const bool replay = replay_playing();
+    if (replay && over_shown_scene && texture != 0 && top >= 0.835f * height && right < width / 2) g_replay_list_frame = g_frame;
+    const bool replay_list = replay && g_frame - g_replay_list_frame <= 1;
+    const bool letter = !hud_enabled() && !replay_list && hud_song_title_shown() && (radar_up || input_in_world()) && texture != 0 &&
                         top >= 0.72f * height && bottom <= 0.835f * height && bottom - top <= 0.055f * height &&
                         right - left < width / 4;
     // The longest lines start over the radar's ring, where letters and the ring's icons share the place ("di B...ig
@@ -255,6 +261,8 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     // Nor the map's lower lines, opened while driving (its legend's last line, Back and OK: issue 36): its background, a
     // picture over the whole screen, is drawn before them. A movie's piece, it runs half a pixel past the right side;
     // the scene's own copies over the whole screen, which that camera has too, end at it.
+    // Nor a replay's list of buttons, which lies across that height: its lines, and the tall and low letters of a word,
+    // took different shapes.
     if (menu && over_shown_scene) {
         if (surface.color_address != g_flat_surface) {
             g_flat_surface = surface.color_address, g_map_drawn = false;
@@ -264,7 +272,7 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
                        menu->screen_top < 1 && menu->screen_bottom > height - 1;
     }
     const bool intro = !radar_up && dials.empty() && scene_now && input_in_world() && !input_in_garage() &&
-                       !g_map_drawn && top >= 0.8f * height;
+                       !g_map_drawn && !replay && top >= 0.8f * height;
     // Only what is drawn after this frame's dials: a floating prompt taken too crossed the zones letter by letter and
     // came out part narrow, part wide.
     const bool in_hud = dials.empty() || surface.color_address == g_dials_surface;
