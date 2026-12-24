@@ -34,6 +34,7 @@ inline constexpr StyleValue kStyleValues[] = {
     {"vignette", 0.15f, 0.15f},
     {"motion_blur", 1, 0},
     {"light_streaks", 1, 0},
+    {"headlights", 100, 120},
     {"ambient_occlusion", 0, 0.6f},
     {"ambient_occlusion_radius", 1, 1},
 };

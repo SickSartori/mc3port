@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "pc/launcher_style.h"
 #include "pc/log.h"
 #include "pc/paths.h"
 
@@ -92,6 +93,7 @@ const Setting kSettings[] = {
     {"vignette", 0.15f, "Slight darkening of the picture's edges: 0 = off."},
     {"motion_blur", 0, "The game's speed blur: 0 = off, 1 = as strong as on the Xbox."},
     {"light_streaks", 0, "The streaks the game draws from lights at speed and in turns: 0 = off, 1 = as on the Xbox."},
+    {"headlights", 120, "How much light your car's headlights cast, in percent, with the modern effects on or off: 80 to 160, 100 = as on the Xbox."},
     {"effects_advanced", 0, "Effects style Custom, with every effect's value in the settings: 1 = yes, 0 = Original or Enhanced."},
     {"ambient_occlusion", 0.6f, "Ambient occlusion (darker corners and contact areas): 0 = off, 1 = strong."},
     {"ambient_occlusion_radius", 1, "Ambient occlusion size: 0.5 = tight, 2 = wide."},
@@ -212,10 +214,12 @@ void settings_load(const std::filesystem::path& file) {
     std::ifstream in(file);
     std::string line;
     bool has_revision = false;  // files from before 0.4.4 have no settings_revision line
+    bool has_headlights = false;  // files from before 0.4.5 have no headlights line
     while (std::getline(in, line)) {
         const std::string key = line_key(line);
         if (key.empty()) continue;
         if (key == "settings_revision") has_revision = true;
+        if (key == "headlights") has_headlights = true;
         const std::string value = trim(line.substr(line.find('=') + 1));
         if (is_track_weight(key)) continue;  // Never load weights from mc3port.ini.
         if (g_values.count(key)) {
@@ -257,6 +261,11 @@ void settings_load(const std::filesystem::path& file) {
     }
     // Revision 1 (0.4.4): files from before have none (they held port_logo, a choice gone since: always mc3port's logo).
     if (!has_revision) setting_save("settings_revision", 1);
+    // Style Original from before 0.4.5, all its values but this one: it stays Original, with the Xbox's headlights.
+    if (!has_headlights) {
+        const auto get = [](const char* key) { return std::strcmp(key, "headlights") ? g_values[key] : 100.0f; };
+        if (style_of(get, g_values["effects_advanced"] != 0) == kStyleOriginal) setting_save("headlights", 100);
+    }
     for (auto& [key, value] : g_values) {
         char text[32] = {};
         if (GetEnvironmentVariableA(environment_name(key.c_str()).c_str(), text, sizeof(text))) {

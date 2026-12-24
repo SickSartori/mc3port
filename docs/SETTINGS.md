@@ -15,9 +15,9 @@ once.
 The quickest choice: the **Style** tab shows the three styles side by side with what each one sets.
 
 - **Enhanced** (the default): 60 fps, 16:9, your screen's resolution, 16x texture filter, modern effects, mc3port's
-  HUD, sharp pictures, no opening films, no wait on loading screens.
-- **Original**: the game as on the Xbox: 30 fps, 4:3, 480p, speed blur and light streaks, the game's HUD, opening
-  films, loading screens of 8 seconds.
+  HUD, sharp pictures, slightly brighter headlights, no opening films, no wait on loading screens.
+- **Original**: the game as on the Xbox: 30 fps, 4:3, 480p, speed blur and light streaks, the Xbox's headlights, the
+  game's HUD, opening films, loading screens of 8 seconds.
 - **Custom**: your own values, kept while you try another style. Language, volumes, window mode, speed unit and keys
   are never touched by a style.
 
@@ -49,6 +49,7 @@ it by itself at the first start).
 | Setting | What it does |
 |---|---|
 | Gamma and brightness | the 3D scene's, with the modern effects on or off (the HUD, menus and films stay as they are): gamma 0.8 to 1.4 (1, the default, is the game's), brightness 80 to 120% (more lifts the dark parts) |
+| Headlights | how much light your car's headlights cast, 80% to 160%, with the modern effects on or off: 100% is the Xbox's, 120% the default |
 | Modern effects | glow, sharpening, colour, vignette and ambient occlusion, on or off (F10 while playing); under them every value by itself, speed blur and light streaks too |
 
 ## Game

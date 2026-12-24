@@ -103,6 +103,7 @@ struct Texts {
     const char *fps_counter, *fps_counter_sub, *background_pause, *background_pause_sub, *resume_hint, *tabs_hint, *play_hint;
     const char *pad_keys, *pad_menu_keys, *motion_blur, *pages_hint, *move_hint, *dpad, *enter_hint;
     const char *light_streaks;
+    const char *headlights, *headlights_sub;
     const char *skip_intro, *skip_intro_sub, *legal_screen, *legal_screen_sub, *restart_needed, *restart_lead, *restart_now;
     const char *hud, *hud_sub, *hud_game, *hud_redrawn, *speed_unit, *sharp_2d, *sharp_2d_sub, *sharp_textures, *sharp_textures_sub;
     const char *cheats, *cheats_lead, *cheat_money, *cheat_money_sub, *add_money, *game_codes, *game_codes_lead;
@@ -175,6 +176,8 @@ const Texts kEnglish = {
     "D-pad \xC2\xB7 A \xC2\xB7 B \xC2\xB7 LB RB \xC2\xB7 Start", "Controller: move, select, back, tabs, play", "Motion blur", "Pages", "Move", "D-pad",
     "Move \xC2\xB7 right: into the page",
     "Light streaks",
+    "Headlights",
+    "The light of your headlights: 100% = as on the Xbox",
     "Skip the opening films", "The Rockstar logos and the intro, straight to the title screen",
     "Legal screen", "The game's own, as on the Xbox, or the same with mc3port's credit as its last lines",
     "Restart needed", "For the changes that apply at start; unsaved progress is lost", "Restart now",
@@ -294,6 +297,8 @@ const Texts kItalian = {
     "Croce \xC2\xB7 A \xC2\xB7 B \xC2\xB7 LB RB \xC2\xB7 Start", "Controller: muoversi, scegliere, tornare, schede, gioca", "Sfocatura in velocit\xC3\xA0", "Pagine", "Muovi",
     "Croce", "Muovi \xC2\xB7 destra: nella pagina",
     "Scie delle luci",
+    "Fari",
+    "La luce dei tuoi fari: 100% = come sulla Xbox",
     "Salta i video iniziali", "I loghi Rockstar e l'introduzione, dritto alla schermata del titolo",
     "Schermata legale", "Quella del gioco, come su Xbox, o la stessa con il credito di mc3port in fondo al testo",
     "Riavvio necessario", "Per le modifiche che valgono all'avvio; i progressi non salvati si perdono", "Riavvia ora",
@@ -411,6 +416,8 @@ const Texts kPortuguese = {
     "Direcional · A · B · LB RB · Start", "Controle: mover, escolher, voltar, abas, jogar", "Desfoque de movimento", "Páginas", "Mover", "Direcional",
     "Mover · direita: entrar na página",
     "Rastros das luzes",
+    "Far\xC3\xB3is",
+    "A luz dos seus far\xC3\xB3is: 100% = como no Xbox",
     "Pular os vídeos iniciais", "Os logos da Rockstar e a introdução, direto para a tela de título",
     "Tela legal", "A do jogo, como no Xbox, ou a mesma com o crédito do mc3port no fim do texto",
     "Reinício necessário", "Para as mudanças que valem no início; o progresso não salvo é perdido", "Reiniciar agora",
@@ -527,6 +534,8 @@ const Texts kSpanish = {
     "Cruceta · A · B · LB RB · Start", "Mando: moverse, elegir, volver, pestañas, jugar", "Desenfoque de movimiento", "Páginas", "Mover", "Cruceta",
     "Mover · derecha: entrar en la página",
     "Estelas de las luces",
+    "Faros",
+    "La luz de tus faros: 100% = como en la Xbox",
     "Saltar los vídeos iniciales", "Los logotipos de Rockstar y la introducción, directo a la pantalla de título",
     "Pantalla legal", "La del juego, como en Xbox, o la misma con el crédito de mc3port al final del texto",
     "Hace falta reiniciar", "Para los cambios que se aplican al empezar; se pierde el progreso no guardado", "Reiniciar ahora",
@@ -2373,6 +2382,8 @@ std::string style_value_text(const std::string& key, float value, const SystemIn
     } else if (key == "loading_screen_seconds") {
         if (value <= 0) return t.off;
         std::snprintf(number, sizeof(number), "%g s", value);
+    } else if (key == "headlights") {
+        std::snprintf(number, sizeof(number), "%.0f%%", value);
     } else if (value <= 0) {
         return t.off;
     } else {
@@ -2392,6 +2403,7 @@ void Launcher::style_table() {
         {"effects", &Texts::effects}, {"sharpen", &Texts::sharpen}, {"bloom", &Texts::bloom},
         {"bloom_threshold", &Texts::bloom_threshold}, {"saturation", &Texts::saturation}, {"contrast", &Texts::contrast},
         {"vignette", &Texts::vignette}, {"motion_blur", &Texts::motion_blur}, {"light_streaks", &Texts::light_streaks},
+        {"headlights", &Texts::headlights},
         {"ambient_occlusion", &Texts::occlusion}, {"ambient_occlusion_radius", &Texts::occlusion_radius},
     };
     static_assert(std::size(kLabels) == std::size(kStyleValues));
@@ -2848,13 +2860,16 @@ void Launcher::page_settings() {
         int gpu = setting("gpu_vertices") != 0 ? 1 : 0;
         if (segmented("##gpu", toggle, 2, &gpu)) set_setting("gpu_vertices", static_cast<float>(gpu));
     } else if (settings_tab_ == 3) {
-        // The player's screen, apart from the effects: no style sets them (launcher_style.h).
+        // The player's screen, apart from the effects: no style sets the first two (launcher_style.h).
         row(t.gamma, t.gamma_sub);
         float gamma = setting("gamma");
         if (slider("##gamma", &gamma, 0.8f, 1.4f, "%.2f")) set_setting("gamma", std::round(gamma * 100) / 100);
         row(t.brightness, t.brightness_sub);
         float brightness = setting("brightness");
         if (slider("##brightness", &brightness, 80, 120, "%.0f%%")) set_setting("brightness", std::round(brightness));
+        row(t.headlights, t.headlights_sub);
+        float headlights = setting("headlights");
+        if (slider("##headlights", &headlights, 80, 160, "%.0f%%")) set_setting("headlights", std::round(headlights));
         row(t.effects, t.effects_sub);
         int modern = setting("effects") != 0 ? 1 : 0;
         if (segmented("##effects", toggle, 2, &modern)) {

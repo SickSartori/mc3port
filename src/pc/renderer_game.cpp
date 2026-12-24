@@ -109,9 +109,9 @@ void letter_shoulder_buttons(TextureImage& atlas) {
 std::unordered_set<uint32_t> g_frame_copies;  // surfaces drawn from a shown one: the speed blur's buffer
 // Counted with the signed blend, until their pass to the frame; with the depth buffer they are tested against.
 std::unordered_map<uint32_t, uint32_t> g_light_surfaces;
-// The headlights' light, brighter than the Xbox's: at most 20% added instead of 12.5% (15% asked for on 17 Nov 2026,
-// more on 30 Nov).
-constexpr float kHeadlightGain = 1.6f;
+// The headlights' light, setting headlights: 100% is the Xbox's (at most 12.5% added to the picture), 120% the default
+// (15%, as up to 0.4.2; 0.4.3 and 0.4.4 had 160%, issue 31).
+float headlight_gain() { return std::clamp(setting("headlights"), 80.0f, 160.0f) / 100; }
 std::unordered_set<uint32_t> g_glow_softened;  // glow surfaces blurred since they were last drawn into
 constexpr float kGlowSoften = 2.0f;  // in the glow surface's own pixels (half the frame's)
 // The blur of the light's count, in the game's pixels (its surface has 240 lines): wide enough to join its steps, along
@@ -582,7 +582,7 @@ void renderer_game_draw(const SurfaceState& surface, const DrawState& state, flo
     // default). A pass from a surface counted since its clear is the headlights'.
     if (draws_frame && state.blend_enable && state.blend_source == 0x302 && state.blend_destination == 1 &&
         state.textures[0].enabled && g_light_surfaces.erase(state.textures[0].descriptor.address)) {
-        alpha_reference[2] = 1 - kHeadlightGain;  // the shader keeps alpha * (1 - this): a gain above 1
+        alpha_reference[2] = 1 - headlight_gain();  // the shader keeps alpha * (1 - this): a gain above 1
     } else if (draws_frame && state.blend_enable && state.blend_source == 0x302 &&
         (state.blend_destination == 0x303 || state.blend_destination == 1) && state.textures[0].enabled &&
         g_frame_copies.count(state.textures[0].descriptor.address)) {

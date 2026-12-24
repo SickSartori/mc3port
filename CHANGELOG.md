@@ -9,6 +9,10 @@
   race, unlocked or not. They last until the game closes, nothing of them is saved, and in network games the nitrous and
   the ability stay as the game gives them.
 
+- **The strength of the headlights is a setting** (issue 31), on the Effects page of the settings: 100% is the light the
+  game has on the Xbox, and it goes from 80% to 160%. The default is 120% again, as up to 0.4.2: 0.4.3 and 0.4.4 had
+  160%. Style Original now has the Xbox's 100%.
+
 ### Changed
 
 - **The styles show what they set**: Style is the first tab of the settings, with Original, Enhanced and Custom side by
