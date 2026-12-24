@@ -34,6 +34,10 @@
   shimmers as you drive past them. The light is made of steps, which show as rings on the road above 1x, and since 0.4.3
   mc3port blurred it to hide them, past the outlines of what it falls on too. It is now smoothed along each surface only:
   outlines and leaves are as sharp as in 0.4.2, and the rings on the road are fainter than in 0.4.4.
+- **The faint vertical lines near the right edge at speed are gone** (issue 32), with Motion blur on and above 1x: the
+  thick ones went in 0.4.4, these were already there in 0.4.2. The speed blur lays shrunk copies of the picture over it,
+  and the right edge of each took in a little of the unused strip beside the picture in memory, where the Xbox stops at
+  the picture. Seen in one drive above 150 mph, with and without the change taking turns.
 - **In Portuguese, leaving the performance shop with a Mercedes SL55 AMG or CL55 AMG no longer crashes** (issue 62): in
   those two cars' translated menu file a changed address had been written one byte before another one. The other 743
   files of the translation are as before. mc3port makes the translated files again by itself at the next start.
