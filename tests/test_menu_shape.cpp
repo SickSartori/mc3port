@@ -243,6 +243,15 @@ int main() {
     CHECK(texts.take(62, 103, 114, 126, true));                 // the race's name
     CHECK(!texts.take(520, 540, 418, 439, true));               // Back
 
+    // A longer name than any seen, which ends right before the cash.
+    texts.next_frame();
+    CHECK(!texts.take(-0.5f, 721, -42, 78, false));
+    CHECK(texts.take(144.9f, 147.4f, 427, 433.8f, true));
+    for (float x = 153.5f; x < 320; x += 13) CHECK(texts.take(x, x + 11, 422.3f, 433, true));
+    CHECK(texts.take(328, 328, 433, 433, true));                // the space after it
+    CHECK(!texts.take(337.2f, 346.2f, 424.3f, 433.8f, true));
+    CHECK(!texts.take(387, 398, 424.2f, 433.7f, true));
+
     // The map's first frame is shaped as the next ones: its frame's pieces kept, its picture narrowed, its texts by the left.
     MapTexts opened;
     opened.next_frame();

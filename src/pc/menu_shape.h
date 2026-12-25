@@ -198,7 +198,7 @@ inline PieceShape menu_piece_shape(float left, float right, float top, float bot
 constexpr float kMapTextsLeft = 58;
 class MapTexts {
 public:
-    void next_frame() { stage_ = Stage::map, line_ = 0, cash_ = false; }
+    void next_frame() { stage_ = Stage::map, line_ = 0, name_ = cash_ = false; }
     // Whether what is drawn now, when untextured, is the picture's own frame (the bands with their squares, the lines, the
     // curve by the side, the grey block the title meets), which stays as drawn: the first thing drawn after the map.
     bool background() const { return stage_ == Stage::frame; }
@@ -210,9 +210,11 @@ public:
         if (top >= 415) {
             if (!textured || stage_ != Stage::frame) return textured && right <= 240;  // the prompts
             // The race's lower line, letter by letter: the cash starts past a gap (a space is 8 wide), or back over the
-            // end of a long name. Its label ends at a fixed place, so where it starts goes with the language.
-            if (line_ > 0 && (left > line_ + 12 || left < line_ - 12)) cash_ = true;
-            line_ = right;
+            // end of a long name. Its label ends at a fixed place, so where it starts goes with the language. Right after
+            // a name that ends beside it, by its letters' foot: 433.7 and lower, the name's 433.0.
+            const bool low = bottom > 433.4f;
+            if (line_ > 0 && (left > line_ + 12 || left < line_ - 12 || name_ && low && left > 300)) cash_ = true;
+            line_ = right, name_ |= !low;
             return !cash_;
         }
         const bool icon = left >= 59 && right <= 81 && top >= 240;
@@ -226,7 +228,7 @@ public:
 private:
     enum class Stage { map, frame, texts, icons, box } stage_ = Stage::map;
     float line_ = 0;     // where the last letter of the race's lower line ended
-    bool cash_ = false;  // whether that line is past the car's name
+    bool name_ = false, cash_ = false;  // whether that line has come to the car's name, and past it
 };
 
 // How a piece of the map is narrowed, `texts` following its order: by that order alone, not by the frames before, so the
