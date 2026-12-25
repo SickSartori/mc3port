@@ -35,5 +35,13 @@ int main() {
         }
         CHECK(refused(it, file));
     }
+
+    // The byte of the game's own screen that ends its fade in: found by the instructions around it, nothing elsewhere.
+    const uint8_t condition[] = {0x96, 2, 0, 8, 6, 0x4E, 0x96, 9, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0x49, 0x12};
+    std::vector<uint8_t> movie(0x2000);
+    CHECK(legal_fade_byte(movie) == SIZE_MAX);
+    CHECK(legal_fade_byte({}) == SIZE_MAX);
+    std::memcpy(movie.data() + 0x1234, condition, sizeof(condition));
+    CHECK(legal_fade_byte(movie) == 0x1238);
     return test_result();
 }

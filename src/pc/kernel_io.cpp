@@ -32,6 +32,7 @@
 #include "pc/handles.h"
 #include "pc/kernel_internal.h"
 #include "pc/launcher_ui.h"
+#include "pc/legal_screen.h"
 #include "pc/loading_screen.h"
 #include "pc/log.h"
 #include "pc/profile.h"
@@ -121,6 +122,7 @@ struct FileObject {
     bool delete_on_close = false;
     std::mutex mutex;
     std::shared_ptr<const ArchiveOverlay> archive_mods;  // one of the game's archives with entries from mods
+    uint64_t legal_fade = ~0ull;                         // the legal screen's byte to change (legal_fade_byte)
 
     std::vector<DirectoryItem> listing;
     size_t next_item = 0;
@@ -777,6 +779,7 @@ NTSTATUS __stdcall NtCreateFile(uint32_t* file_handle, uint32_t desired_access, 
             if (file->kind == FileObject::Kind::DiscFile) {
                 bytes.resize(static_cast<size_t>(std::min<uint64_t>(unmodded_size(*file), 1 << 20)));
                 bytes.resize(read_unmodded(*file, 0, bytes.data(), bytes.size()));
+                if (const size_t at = legal_fade_byte(bytes); at != SIZE_MAX) file->legal_fade = at;
             }
             legal_screen_opened(path, bytes);
             g_start_films_over = true;
@@ -914,6 +917,8 @@ NTSTATUS __stdcall NtReadFile(uint32_t handle, uint32_t event, uint32_t apc_rout
         status = kStatusInvalidParameter;
     }
     file->position = offset + read;
+    if (file->legal_fade >= offset && file->legal_fade < offset + read)
+        static_cast<uint8_t*>(buffer)[file->legal_fade - offset] = kLegalFadeUntil;
     if (file->kind != FileObject::Kind::DiscFile) {
         if (read) achievements_file_read(file->location.xbox_path);
         trace_saves(_ReturnAddress(), "read %s offset %llX length %X -> %08X, %X bytes", file->location.xbox_path.c_str(),

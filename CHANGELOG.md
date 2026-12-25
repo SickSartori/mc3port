@@ -68,6 +68,9 @@
   "Set race as target?" closed, icons were out of place and out of shape for a moment. With the game's HUD, the messages
   in the middle of a race ("Prepare to Race", "Meet ... at the Race!") had their first and last letters stretched, and
   now and then a single letter or number came out narrower for a frame.
+- **The game's own legal screen no longer stays half faded in on a fast PC** (issue 36): it stopped fading in as soon as
+  the game had loaded, which on the Xbox came much later. The whole screen stayed dim, with a black line across the text
+  near the top and near the bottom. mc3port's own legal screen, the default, did not have this.
 - **mc3port's HUD no longer reads the dials while they are being replaced**: one thread could draw from the last frame's
   values as another freed them. Found while looking for the single letters above; no crash was traced to it.
 - **The replay's list of buttons keeps its shape in 16:9 with the game's HUD** (0.4.4): "Frame Advance" lost its capitals

@@ -318,4 +318,11 @@ bool legal_page_read(std::string_view path, const std::vector<uint8_t>& file, Le
     return true;
 }
 
+size_t legal_fade_byte(const std::vector<uint8_t>& file) {
+    // push name 6; get member; push 0.0; equal; not
+    static constexpr uint8_t kCondition[] = {0x96, 2, 0, 8, 6, 0x4E, 0x96, 9, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0x49, 0x12};
+    const auto at = std::search(file.begin(), file.end(), std::begin(kCondition), std::end(kCondition));
+    return at == file.end() ? SIZE_MAX : static_cast<size_t>(at - file.begin()) + 4;
+}
+
 }  // namespace xport::pc
