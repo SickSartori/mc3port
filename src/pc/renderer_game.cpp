@@ -323,9 +323,10 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     const float menu_narrow = width / height / std::min(shown, 16.0f / 9.0f);
     // The prompt over the car again: in the first frame after a menu neither the radar nor the dials tell that the HUD is
     // back, and it was squeezed as a menu's text. No panel is drawn before it, and it is drawn over all (depth: always),
-    // which the lines of the pause menu's list are not (they come first too, the frame the menu opens or closes).
+    // which the lines of the pause menu's list are not (they come first too, the frame the menu opens or closes). Not the
+    // line low in the camera before a race (B To Skip), which is a menu's (issue 34).
     const bool prompt = menu && texture != 0 && scene_now && !g_panel_drawn && menu->depth_function == 0x207 && !on_map &&
-                        input_in_world() && !input_in_garage();
+                        top < 0.8f * height && input_in_world() && !input_in_garage();
     if (menu && over_shown_scene && !prompt && !radar_up && dials.empty() && !song_title && n.factor == 1 && menu_narrow < 0.99f &&
         menu_narrow > 0.8f) {
         // A menu's frame ends where the next one starts, in the other buffer: the game starts it before the last one is
