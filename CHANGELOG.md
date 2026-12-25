@@ -77,6 +77,9 @@
   keyboard for the desktop, and since 0.4.4 the keyboard works next to a controller, so moving the left stick could also
   press the D-pad, whose up opens and closes the map. The keyboard's own keys work as before. Not tried with the
   controller itself; the log now tells where each press of the D-pad and Back comes from.
+- **The game no longer stops for good at a loading or a race's start when the PC's sound output is stuck**: Windows listed
+  the device as working but it played nothing, and the game waited for sounds that never ended. It now goes on without
+  sound, and the log says so.
 
 ## 0.4.4 (2026-12-20)
 
