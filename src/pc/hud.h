@@ -35,6 +35,8 @@ bool hud_reading();
 // Whether a draw goes over a picture the game shows (renderer_game.cpp).
 struct SurfaceState;
 bool over_picture(const SurfaceState& surface);
+// A dial was taken from the frame in this buffer, not drawn: its HUD has begun all the same (renderer_game.cpp).
+void hud_begun(uint32_t surface);
 // The draw is one of the dials the new HUD replaces: it is then not drawn (with hud_style only).
 bool hud_take_quad(const HudQuad& quad);
 // Where the game's dials were in the last frame read, none when it no longer draws them (surface pixels): each face, the gear, the slipstream's arc

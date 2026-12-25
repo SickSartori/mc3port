@@ -73,6 +73,10 @@
   near the top and near the bottom. mc3port's own legal screen, the default, did not have this.
 - **mc3port's HUD no longer reads the dials while they are being replaced**: one thread could draw from the last frame's
   values as another freed them. Found while looking for the single letters above; no crash was traced to it.
+- **With mc3port's HUD, a race's time, lap and place keep their shape in 16:9 and wider**: 0.4.4 gave the game's HUD its
+  shape back, but with mc3port's, the default, these texts were still a third too wide. They now have the same shape and
+  place with both. With the game's HUD, the first figure of the time was wider than the others from 10 minutes up and, at
+  21:9, in some races: no more.
 - **The replay's list of buttons keeps its shape in 16:9 with the game's HUD** (0.4.4): "Frame Advance" lost its capitals
   to the line above, and "Replay" was stretched. The list was taken for the "To Skip" prompt before a race, which goes to
   the screen's corner, but only from a height that cuts through its lines.

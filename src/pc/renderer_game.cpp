@@ -67,6 +67,16 @@ bool inside(float left, float top, float right, float bottom, const HudBox& box,
 
 bool hud_aspect() { return hud_aspect_on(); }
 
+// The first flat piece over the scene in the other buffer: another frame's.
+void flat_frame(uint32_t surface) {
+    if (surface == g_flat_surface) return;
+    g_flat_surface = surface, g_map_drawn = false;
+    g_map_texts.next_frame();
+    // Kept from before a menu, it passed for the first frame's after it: the race's prompt over the car, drawn
+    // before the dials, was taken for a piece of the HUD (issue 36).
+    g_dials_surface = 0, g_panel_drawn = false;
+}
+
 // The game's atlas of button symbols shows White and Black as plain discs. Here those buttons are LB and RB
 // (input_hle.cpp), so the discs become bumpers with those letters, drawn in code as the texture is decoded (asked for
 // the prompt at a race, "Press LB to start", 30 Nov 2026).
@@ -178,13 +188,7 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     // of the HUD is up, though the radar and the dials still count from the frame before: they took the map's pieces for
     // theirs in the first frames after it opened (issue 36).
     if (menu && over_shown_scene) {
-        if (surface.color_address != g_flat_surface) {
-            g_flat_surface = surface.color_address, g_map_drawn = false;
-            g_map_texts.next_frame();
-            // Kept from before a menu, it passed for the first frame's after it: the race's prompt over the car, drawn
-            // before the dials, was taken for a piece of the HUD (issue 36).
-            g_dials_surface = 0, g_panel_drawn = false;
-        }
+        flat_frame(surface.color_address);
         g_panel_drawn |= texture == 0;
         g_map_drawn |= texture != 0 && menu->screen_left < 1 && menu->screen_right > width + 0.25f &&
                        menu->screen_top < 1 && menu->screen_bottom > height - 1;
@@ -273,16 +277,16 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
         if (fit < 1) n.factor_y = fit, n.anchor_y = 0.78f * height;  // the title's middle (y 355 to 395)
     }
     // The race's other pieces (the times, the lap and the place, the arrow, the side arcs) keep their shape too, towards
-    // their side as the radar and the dials, with the game's HUD (asked 8 Dec 2026). By one mapping of the whole width with no jumps: the
-    // outer 30% of each side narrowed towards that side, the middle 24% as drawn, the band between stretched to join
-    // them. A piece takes the mapping of its two ends, so the letters of a line stay side by side wherever it lies.
-    // The camera before a race too, with no HUD up yet: its prompt in the lower part (B To Skip) goes to its corner as the
-    // race's HUD will, not towards the middle as a menu's. Only over this frame's scene: the loading screen before it
+    // their side as the radar and the dials (asked 8 Dec 2026; with mc3port's HUD too, 25 Dec). By one mapping of the
+    // whole width with no jumps: the outer 30% of each side narrowed towards that side, the middle 24% as drawn, the band
+    // between stretched to join them. A piece takes the mapping of its two ends, so the letters of a line stay side by side wherever it lies.
+    // The camera before a race too, with the game's HUD and none up yet: its prompt in the lower part (B To Skip) goes to
+    // its corner as the race's HUD will, not towards the middle as a menu's. Only over this frame's scene: the loading screen before it
     // (no scene) took the mapping too, and its letters in the band between were stretched.
     // Nor the map's lower lines, opened while driving (its legend's last line, Back and OK: issue 36).
     // Nor a replay's list of buttons, which lies across that height: its lines, and the tall and low letters of a word,
     // took different shapes.
-    const bool intro = !radar_up && dials.empty() && scene_now && input_in_world() && !input_in_garage() &&
+    const bool intro = !hud_enabled() && !radar_up && dials.empty() && scene_now && input_in_world() && !input_in_garage() &&
                        !on_map && !replay && top >= 0.8f * height;
     // Only what is drawn after this frame's dials: a floating prompt taken too crossed the zones letter by letter and
     // came out part narrow, part wide.
@@ -296,13 +300,16 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
                        });
     const bool message = texture != 0 && top <= 0.495f * height && bottom - top <= 0.08f * height &&
                          (split ? bottom >= 0.51f * height : top >= 0.2f * height);
-    if (over_shown_scene && narrow < 0.99f && !hud_enabled() && (radar_up || !dials.empty() || intro) && in_hud &&
+    if (over_shown_scene && narrow < 0.99f && (radar_up || !dials.empty() || intro) && in_hud &&
         n.factor == 1 && !message &&
         !radar && !dial && !song_title && right - left > 0.5f) {
         // Wider than 16:9 the middle goes towards the middle by what the screen adds (`wider`), as the race's texts below
         // did on their own: one mapping for both, or a line across the band (the upper player's song title in split
         // screen) tore where the two met.
-        const float outer = 0.30f * width, inner = 0.38f * width, middle = width / 2;
+        // The race's times at the top (down to 84 of 480) reach past the outer part, more so from 10 minutes on: their
+        // first or last figure came out wider than the others. Nothing up there crosses from a side to the middle.
+        const float from_top = radar_shown(0) && top >= height / 2 ? top - height / 2 : top;  // the lower player's too
+        const float outer = (from_top < 0.175f * height ? 0.37f : 0.30f) * width, inner = 0.38f * width, middle = width / 2;
         const auto mapped = [&](float x) {
             const float side = x < width / 2 ? x : width - x;  // from the nearer side
             const float edge = outer * narrow;  // where the outer part ends
@@ -469,6 +476,11 @@ RendererNarrowing film_narrowing(const DrawState& state) {
 // was wide in its first two frames (issue 36).
 bool over_picture(const SurfaceState& surface) {
     return renderer_over_shown_scene(surface) || (g_frame < 2 && surface.width >= 640);
+}
+
+void hud_begun(uint32_t surface) {
+    flat_frame(surface);
+    g_dials_surface = surface;
 }
 
 // The narrowing for something from `left` to `right` and `top` to `bottom` (pixels) on `surface`; none when it is

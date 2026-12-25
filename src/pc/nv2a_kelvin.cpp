@@ -986,6 +986,7 @@ void draw(uint32_t count, const VertexSource& source, Fetch fetch) {
                     if (i == 0) std::memcpy(quad.colour, outputs[kOutDiffuse].data(), sizeof(quad.colour));
                 }
                 if (hud_take_quad(quad)) {
+                    hud_begun(target.color_address);
                     ++g_draws;
                     return;
                 }
