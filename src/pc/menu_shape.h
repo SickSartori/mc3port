@@ -192,19 +192,32 @@ inline PieceShape menu_piece_shape(float left, float right, float top, float bot
 // picture wider than 4:3 they keep the 4:3 distance from the left side (asked 20 Dec 2026); narrowed towards the middle
 // with the map they left that side bare. Told from the box over the map, whose letters share their font and their place,
 // by the order the game draws in: the map and its markers, the header's band, the texts, the legend's icons, the box,
-// the prompts, the title. Positions are of a picture of 720 by 480.
+// the prompts, the title. During a race the map is another file (navsys_inrace_x): no box, the legend starts higher (its
+// first icon from 242, "Racers" drawn before it), the race's name, prize and kind come after the icons, and a lower
+// line comes before the texts: the car's name, by the left too, then the cash. Positions are of a picture of 720 by 480.
 constexpr float kMapTextsLeft = 58;
 class MapTexts {
 public:
-    void next_frame() { stage_ = Stage::map; }
+    void next_frame() { stage_ = Stage::map, line_ = 0, cash_ = false; }
+    // Whether what is drawn now, when untextured, is the picture's own frame (the bands with their squares, the lines, the
+    // curve by the side, the grey block the title meets), which stays as drawn: the first thing drawn after the map.
+    bool background() const { return stage_ == Stage::frame; }
     // Whether the next piece drawn is one of them.
     bool take(float left, float right, float top, float bottom, bool textured) {
         if (!textured && left < 1 && right > 719 && top < 0 && bottom < 100) stage_ = Stage::frame;
         if (stage_ == Stage::map) return false;
         if (bottom <= 79) return textured;
-        if (top >= 415) return textured && right <= 240;
-        const bool icon = left >= 59 && right <= 81 && top >= 255;
-        if (stage_ == Stage::frame && textured) stage_ = Stage::texts;
+        if (top >= 415) {
+            if (!textured || stage_ != Stage::frame) return textured && right <= 240;  // the prompts
+            // The race's lower line, letter by letter: the cash starts past a gap (a space is 8 wide), or back over the
+            // end of a long name. Its label ends at a fixed place, so where it starts goes with the language.
+            if (line_ > 0 && (left > line_ + 12 || left < line_ - 12)) cash_ = true;
+            line_ = right;
+            return !cash_;
+        }
+        const bool icon = left >= 59 && right <= 81 && top >= 240;
+        // The first frame has the L and R boxes and no text yet; of the frame's own nothing lies there.
+        if (stage_ == Stage::frame && (textured || left >= 59)) stage_ = Stage::texts;
         if (stage_ == Stage::texts && icon && !textured) stage_ = Stage::icons;
         if (!textured && (stage_ == Stage::texts && right > 240 || stage_ == Stage::icons && !icon)) stage_ = Stage::box;
         return stage_ == Stage::texts || stage_ == Stage::icons;
@@ -212,6 +225,25 @@ public:
 
 private:
     enum class Stage { map, frame, texts, icons, box } stage_ = Stage::map;
+    float line_ = 0;     // where the last letter of the race's lower line ended
+    bool cash_ = false;  // whether that line is past the car's name
 };
+
+// How a piece of the map is narrowed, `texts` following its order: by that order alone, not by the frames before, so the
+// first frame after it opens is as the next ones (its lines, squares and picture were out of place in it: issue 36).
+inline PieceShape map_piece_shape(MapTexts& texts, float left, float right, float top, float bottom, float width,
+                                  float height, float narrow, bool textured, float wider = 1) {
+    static const MenuPieces no_history = [] {
+        MenuPieces none;
+        none.note(0, 0, 1);
+        none.next_frame();
+        return none;
+    }();
+    const float across = 720 / width, down = 480 / height;
+    if (texts.take(left * across, right * across, top * down, bottom * down, textured))
+        return {narrow * wider * kSpread, kMapTextsLeft / across};
+    if (!textured && texts.background()) return {};
+    return menu_piece_shape(left, right, top, bottom, width, narrow, textured, no_history, wider);
+}
 
 }  // namespace xport::pc

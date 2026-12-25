@@ -60,6 +60,8 @@
 - **The map's lower lines keep their shape in 16:9** (issue 36): opened while driving, with the game's HUD, the legend's
   last line sat too far left and "Back" was stretched, its letter away from its button. They were taken for the
   "To Skip" prompt before a race, which goes to the screen's corner.
+- **The map opens in shape in widescreen** (issue 36): for two or three frames its picture and texts were still wide, some
+  words split, and the line at the bottom jumped. The radar and the dials counted as still up over it.
 - **The replay's list of buttons keeps its shape in 16:9 with the game's HUD** (0.4.4): "Frame Advance" lost its capitals
   to the line above, and "Replay" was stretched. The list was taken for the "To Skip" prompt before a race, which goes to
   the screen's corner, but only from a height that cuts through its lines.

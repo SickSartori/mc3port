@@ -226,5 +226,37 @@ int main() {
     CHECK(texts.take(58, 148, 36, 75, true));                   // the title
     texts.next_frame();
     CHECK(!texts.take(62, 80, 200, 215, true));
+    // The map opened during a race (Detroit, 25 Dec 2026): "Racers" and its icon come before the legend's first line's.
+    texts.next_frame();
+    CHECK(!texts.take(-0.5f, 721, -42, 78, false));             // the header's band
+    CHECK(texts.take(144.9f, 147.4f, 427, 433.8f, true));       // the end of "Vehicle:"
+    CHECK(texts.take(153.5f, 165.5f, 422.3f, 433, true));       // the car's name
+    CHECK(texts.take(168.1f, 178.8f, 422.3f, 433, true));
+    CHECK(texts.take(179.6f, 179.6f, 433, 433, true));          // a space
+    CHECK(texts.take(187.9f, 197.8f, 422.4f, 433, true));
+    CHECK(!texts.take(337.2f, 346.2f, 424.3f, 433.8f, true));   // the cash
+    CHECK(!texts.take(347.7f, 357.3f, 425.5f, 433.8f, true));
+    CHECK(texts.take(83, 94, 264, 274, true));                  // "Racers"
+    CHECK(texts.take(60, 75, 264, 278, false));                 // its icon
+    CHECK(texts.take(60, 75, 242, 256, false));                 // "You"'s, above it
+    CHECK(texts.take(62, 73, 396, 406, false));                 // "Final"'s
+    CHECK(texts.take(62, 103, 114, 126, true));                 // the race's name
+    CHECK(!texts.take(520, 540, 418, 439, true));               // Back
+
+    // The map's first frame is shaped as the next ones: its frame's pieces kept, its picture narrowed, its texts by the left.
+    MapTexts opened;
+    opened.next_frame();
+    const auto shaped = [&](float l, float r, float t, float b, bool textured) {
+        return map_piece_shape(opened, l, r, t, b, 720, 480, 0.75f, textured);
+    };
+    CHECK(shaped(0.5f, 720.6f, 0.5f, 480.5f, true).factor == 1);             // the background
+    CHECK(near_to(shaped(168, 686, 68, 480, true).factor, 0.75f * kSpread));  // the city
+    CHECK(shaped(-0.5f, 721, -42, 78, false).factor == 1);                   // the header's band
+    CHECK(shaped(359, 380.3f, -8, 11, false).factor == 1);                   // one of its squares
+    CHECK(shaped(9.3f, 15.3f, 395, 400.6f, false).factor == 1);              // the curve by the left side
+    CHECK(shaped(-6.2f, 53.5f, 0.4f, 78.1f, false).factor == 1);             // the grey block
+    CHECK(near_to(shaped(65.6f, 84.2f, 113, 133.6f, false).anchor, kMapTextsLeft));  // the L button's box, before any text
+    CHECK(near_to(shaped(82, 94, 242, 252, true).anchor, kMapTextsLeft));    // "You"
+    CHECK(near_to(shaped(520, 540, 418, 439, true).anchor, 360));            // Back
     return test_result();
 }

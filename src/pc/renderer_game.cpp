@@ -171,11 +171,24 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     // the credits scroll their lines up through the same band over the menus' 3D city. And only while a title is up
     // (hud_song_title_shown): the replay's first line (Change view) sits in the band too and moved towards the middle.
     // Nor while a replay's list of buttons is up, told by its lines under the band: its first two lie in it, on the left.
-    const bool radar_up = radar_shown(0) || radar_shown(1);
+    // Nor over the map: its background, a picture over the whole screen, is the first piece drawn of it. A movie's piece, it
+    // runs half a pixel past the right side; the scene's own copies over the whole screen end at it. From there on nothing
+    // of the HUD is up, though the radar and the dials still count from the frame before: they took the map's pieces for
+    // theirs in the first frames after it opened (issue 36).
+    if (menu && over_shown_scene) {
+        if (surface.color_address != g_flat_surface) {
+            g_flat_surface = surface.color_address, g_map_drawn = false;
+            g_map_texts.next_frame();
+        }
+        g_map_drawn |= texture != 0 && menu->screen_left < 1 && menu->screen_right > width + 0.25f &&
+                       menu->screen_top < 1 && menu->screen_bottom > height - 1;
+    }
+    const bool on_map = g_map_drawn && over_shown_scene && surface.color_address == g_flat_surface && !input_in_garage();
+    const bool radar_up = !on_map && (radar_shown(0) || radar_shown(1));
     const bool replay = replay_playing();
     if (replay && over_shown_scene && texture != 0 && top >= 0.835f * height && right < width / 2) g_replay_list_frame = g_frame;
     const bool replay_list = replay && g_frame - g_replay_list_frame <= 1;
-    const bool letter = !hud_enabled() && !replay_list && hud_song_title_shown() && (radar_up || input_in_world()) && texture != 0 &&
+    const bool letter = !hud_enabled() && !replay_list && hud_song_title_shown() && (radar_up || !on_map && input_in_world()) && texture != 0 &&
                         top >= 0.72f * height && bottom <= 0.835f * height && bottom - top <= 0.055f * height &&
                         right - left < width / 4;
     // The longest lines start over the radar's ring, where letters and the ring's icons share the place ("di B...ig
@@ -184,14 +197,15 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     const auto font_page = g_title_pages.find(texture);
     const bool title_page = letter && font_page != g_title_pages.end() && now - font_page->second < 2000;
     // Not what starts past the ring's right edge either: the icons on the ring's edge are centred on it.
-    const bool radar = !title_page && std::any_of(std::begin(g_radar_box), std::end(g_radar_box), [&](const HudBox& box) {
+    const bool radar = radar_up && !title_page && std::any_of(std::begin(g_radar_box), std::end(g_radar_box), [&](const HudBox& box) {
         return radar_shown(&box - g_radar_box) && left < box.right - 1 &&
                inside(left, top, right, bottom, box, 0.35f * (box.right - box.left));
     });
     // With mc3port's HUD the game's dials are not drawn (hud.cpp takes them), so nothing in their boxes needs the
     // narrowing, and the letters of a text that cross a box (the slipstream's tall track reaches the texts
     // above the dials) were torn from the rest of their line.
-    const std::vector<HudBox>& dials = hud_boxes();
+    static const std::vector<HudBox> no_dials;
+    const std::vector<HudBox>& dials = on_map ? no_dials : hud_boxes();
     // The end of a long line reaches over the speedometer ("Lil' Way   ne"), whose figures can share the title's font
     // pages. The letters come page by page, not left to right; what tells them from the figures: they sit on a row of
     // the title (its letters' bottom, the brackets' 3 to 4 lines lower, the figures' elsewhere), and the game centres the
@@ -259,21 +273,11 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     // The camera before a race too, with no HUD up yet: its prompt in the lower part (B To Skip) goes to its corner as the
     // race's HUD will, not towards the middle as a menu's. Only over this frame's scene: the loading screen before it
     // (no scene) took the mapping too, and its letters in the band between were stretched.
-    // Nor the map's lower lines, opened while driving (its legend's last line, Back and OK: issue 36): its background, a
-    // picture over the whole screen, is drawn before them. A movie's piece, it runs half a pixel past the right side;
-    // the scene's own copies over the whole screen, which that camera has too, end at it.
+    // Nor the map's lower lines, opened while driving (its legend's last line, Back and OK: issue 36).
     // Nor a replay's list of buttons, which lies across that height: its lines, and the tall and low letters of a word,
     // took different shapes.
-    if (menu && over_shown_scene) {
-        if (surface.color_address != g_flat_surface) {
-            g_flat_surface = surface.color_address, g_map_drawn = false;
-            g_map_texts.next_frame();
-        }
-        g_map_drawn |= texture != 0 && menu->screen_left < 1 && menu->screen_right > width + 0.25f &&
-                       menu->screen_top < 1 && menu->screen_bottom > height - 1;
-    }
     const bool intro = !radar_up && dials.empty() && scene_now && input_in_world() && !input_in_garage() &&
-                       !g_map_drawn && !replay && top >= 0.8f * height;
+                       !on_map && !replay && top >= 0.8f * height;
     // Only what is drawn after this frame's dials: a floating prompt taken too crossed the zones letter by letter and
     // came out part narrow, part wide.
     const bool in_hud = dials.empty() || surface.color_address == g_dials_surface;
@@ -302,7 +306,7 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     // than 16:9 (widescreen 2) loading and legal screens have no 3D scene and are shown 16:9, so they are narrowed as
     // in 16:9. The menus over a scene shown wider than that are laid as in 16:9, in the middle of the picture.
     const float menu_narrow = width / height / std::min(shown, 16.0f / 9.0f);
-    if (menu && over_shown_scene && !radar_up && hud_boxes().empty() && !song_title && n.factor == 1 && menu_narrow < 0.99f &&
+    if (menu && over_shown_scene && !radar_up && dials.empty() && !song_title && n.factor == 1 && menu_narrow < 0.99f &&
         menu_narrow > 0.8f) {
         // A menu's frame ends where the next one starts, in the other buffer: the game starts it before the last one is
         // shown, so a frame told by the presents held now and then only part of the menu, and the pause menu's panel
@@ -346,19 +350,12 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
             const float factor = r > l ? (shown(r) - shown(l)) / (r - l) : wider;
             shape = std::fabs(factor - 1) > 0.001f ? PieceShape{factor, (shown(l) - l * factor) / (1 - factor)}
                                                    : PieceShape{};
+        } else if (on_map) {
+            shape = map_piece_shape(g_map_texts, menu->screen_left, menu->screen_right, menu->screen_top,
+                                    menu->screen_bottom, width, height, menu_narrow, texture != 0, wider);
         } else if (!garage) {
             shape = menu_piece_shape(menu->screen_left, menu->screen_right, menu->screen_top, menu->screen_bottom,
                                      width, menu_narrow, texture != 0, g_menu_pieces, wider);
-        }
-        if (g_map_drawn) {
-            const float across = 720 / width, down = 480 / height;
-            const float l = menu->screen_left * across, r = menu->screen_right * across;
-            const float t = menu->screen_top * down, b = menu->screen_bottom * down;
-            if (g_map_texts.take(l, r, t, b, texture != 0)) {
-                shape = {menu_narrow * wider * kSpread, kMapTextsLeft / across};
-            } else if (!texture && l < 0 && r > 20 && r < kMapTextsLeft && t < 1 && b > 70 && b < 80) {
-                shape = {};  // the grey block left of the title, which it meets as drawn
-            }
         }
         if (shape.factor != 1) n.factor = shape.factor, n.anchor = shape.anchor;
         if (shape.grow != 1) n.factor_y = shape.grow, n.anchor_y = kPanelMiddle * height;
@@ -368,7 +365,7 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     // countdown's figures), go towards the middle by what the screen adds, all alike so words stay whole. Not in 16:9, where they are the Xbox's. Not a piece whose
     // middle is off the picture: what is parked there, out of sight, came in with them. One across the side does come
     // ("Prepare to Race" ends over it).
-    if (wider < 1 && menu && over_shown_scene && (radar_up || !hud_boxes().empty()) && texture != 0 && !radar && !dial &&
+    if (wider < 1 && menu && over_shown_scene && (radar_up || !dials.empty()) && texture != 0 && !radar && !dial &&
         !song_title && n.factor == 1) {  // not one gone towards its side above
         const float across = (menu->screen_left + menu->screen_right) / 2;
         const bool lettered = bottom - top <= 0.15f * height && right - left < width / 4;
