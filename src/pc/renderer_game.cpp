@@ -287,10 +287,15 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     // Only what is drawn after this frame's dials: a floating prompt taken too crossed the zones letter by letter and
     // came out part narrow, part wide.
     const bool in_hud = dials.empty() || surface.color_address == g_dials_surface;
-    // Nor a message across the picture's middle line ("Prepare to Race"): its ends reached the bands between and came out
-    // wide (issue 36). Only what crosses that line: in split screen the players' HUDs reach it from both sides.
-    const bool message = texture != 0 && top <= 0.495f * height && bottom >= 0.51f * height &&
-                         bottom - top <= 0.08f * height;
+    // Nor a message in the picture's upper half or across its middle line ("Meet Vanessa at the Race!", "Prepare to
+    // Race"): its ends reached the bands between and came out wide (issue 36). It starts under the race's time and place
+    // (down to 84 of 480). In split screen, or before the first dials tell, only what crosses the middle line: the
+    // players' HUDs reach it from both sides.
+    const bool split = dials.empty() || radar_shown(0) || std::any_of(dials.begin(), dials.end(), [&](const HudBox& box) {
+                           return box.bottom < height / 2;
+                       });
+    const bool message = texture != 0 && top <= 0.495f * height && bottom - top <= 0.08f * height &&
+                         (split ? bottom >= 0.51f * height : top >= 0.2f * height);
     if (over_shown_scene && narrow < 0.99f && !hud_enabled() && (radar_up || !dials.empty() || intro) && in_hud &&
         n.factor == 1 && !message &&
         !radar && !dial && !song_title && right - left > 0.5f) {
