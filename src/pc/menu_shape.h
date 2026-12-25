@@ -144,12 +144,14 @@ constexpr float kPanelMiddle = 0.41f;  // of the picture's height: the pause pan
 // On a picture wider than 16:9, `narrow` is still 16:9's and `wider` (below 1) what the screen adds to it: the pieces
 // are chosen as in 16:9, and those that move are narrowed by both. Chosen by the wider strips, the legend's icons and
 // the L and R boxes of the map stayed at the side while their texts moved.
+// `scene`: over a 3D scene. The loading and legal screens are not, so never a panel on the right: their textured pieces
+// (letters, the logo) are narrowed in the first frame too, told by nothing of the last one (issue 36).
 inline PieceShape menu_piece_shape(float left, float right, float top, float bottom, float width, float narrow,
-                                   bool textured, const MenuPieces& seen, float wider = 1) {
+                                   bool textured, const MenuPieces& seen, float wider = 1, bool scene = true) {
     if (left <= 0.6f && right >= width - 0.6f) return {};
     const float middle = width / 2;
     const bool covers = std::min(right, width) - std::max(left, 0.0f) >= 0.9f * width;
-    if (!seen.known()) {
+    if (!seen.known() && (scene || !textured || wider < 1)) {
         // A menu's first frame is left as drawn in 16:9, a little wide. On a wider picture it would be half as wide again
         // for a frame: a panel on the right, told by its own pieces (drawn first) as the frame goes, is narrowed towards
         // that side, anything else towards the middle; backgrounds stay.
@@ -160,7 +162,7 @@ inline PieceShape menu_piece_shape(float left, float right, float top, float bot
     }
     // A panel on the right is narrowed whole, towards that side: its texts stay centred in it (towards the middle of the
     // picture they moved left while the panel still reached the side).
-    if (seen.on_the_right(width)) return covers ? PieceShape{} : PieceShape{narrow * wider * kPanelSize, width, kPanelSize};
+    if (seen.known() && seen.on_the_right(width)) return covers ? PieceShape{} : PieceShape{narrow * wider * kPanelSize, width, kPanelSize};
     // The rest is narrowed by kSpread more.
     const float to = narrow * wider * kSpread;
     const auto narrowed = [&](float x) { return middle + (x - middle) * to; };
@@ -217,7 +219,9 @@ public:
             line_ = right, name_ |= !low;
             return !cash_;
         }
-        const bool icon = left >= 59 && right <= 81 && top >= 240;
+        // By the right side alone: the list slides in from the left as the tutorials close, its icons with it, and one
+        // still short of its place was taken for the box, the icons after it with it (issue 36).
+        const bool icon = right <= 81 && top >= 240;
         // The first frame has the L and R boxes and no text yet; of the frame's own nothing lies there.
         if (stage_ == Stage::frame && (textured || left >= 59)) stage_ = Stage::texts;
         if (stage_ == Stage::texts && icon && !textured) stage_ = Stage::icons;
@@ -245,7 +249,9 @@ inline PieceShape map_piece_shape(MapTexts& texts, float left, float right, floa
     if (texts.take(left * across, right * across, top * down, bottom * down, textured))
         return {narrow * wider * kSpread, kMapTextsLeft / across};
     if (!textured && texts.background()) return {};
-    return menu_piece_shape(left, right, top, bottom, width, narrow, textured, no_history, wider);
+    // A short drawn piece is not stretched to the side it leaves by: the tutorials' arrow came out a line as they closed.
+    return menu_piece_shape(left, right, top, bottom, width, narrow, textured || (right - left) * across < 40, no_history,
+                            wider);
 }
 
 }  // namespace xport::pc

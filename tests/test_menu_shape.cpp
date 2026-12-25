@@ -68,6 +68,11 @@ int main() {
     gone.next_frame();
     CHECK(!gone.known());
 
+    // Not on the loading and legal screens (no scene): their letters are in shape from the first frame, their squares stay.
+    CHECK(menu_piece_shape(98, 112, 270, 281, width, narrow, true, fresh, 1, false).factor == spread);
+    CHECK(menu_piece_shape(0.5f, 720.5f, 0, 480, width, narrow, true, fresh, 1, false).factor == 1);
+    CHECK(menu_piece_shape(200, 228.3f, 194.6f, 219.7f, width, narrow, false, fresh, 1, false).factor == 1);
+
     // The black beside the loading screen's picture, barely on the screen: it stays off it.
     const PieceShape beside = shape(700.3f, 1028.7f, false, nothing);
     CHECK(near_to(shown(beside, 700.3f), moved(700.3f)));
@@ -224,6 +229,15 @@ int main() {
     CHECK(!texts.take(428, 451, 421, 441, true));               // Back
     CHECK(texts.take(57, 80, 419, 439, true));                  // Tutorials
     CHECK(texts.take(58, 148, 36, 75, true));                   // the title
+    // The list sliding back in as the tutorials close: an icon's pieces start either side of its place at rest.
+    texts.next_frame();
+    CHECK(!texts.take(0.5f, 720.6f, -59.5f, 78.3f, false));
+    CHECK(texts.take(60, 73, 165.4f, 177.2f, true));            // "Vehicle"
+    CHECK(texts.take(64.3f, 75.7f, 375.1f, 378.4f, false));     // the star, piece by piece
+    CHECK(texts.take(57.4f, 69.4f, 375, 378.4f, false));
+    CHECK(texts.take(56.2f, 77.1f, 326.6f, 345.2f, true));      // the garage's icon
+    CHECK(texts.take(58.6f, 74.3f, 350.5f, 364.5f, false));     // the red dot
+    CHECK(!texts.take(440.8f, 441.5f, 253.4f, 253.6f, false));  // the box
     texts.next_frame();
     CHECK(!texts.take(62, 80, 200, 215, true));
     // The map opened during a race (Detroit, 25 Dec 2026): "Racers" and its icon come before the legend's first line's.
@@ -267,5 +281,9 @@ int main() {
     CHECK(near_to(shaped(65.6f, 84.2f, 113, 133.6f, false).anchor, kMapTextsLeft));  // the L button's box, before any text
     CHECK(near_to(shaped(82, 94, 242, 252, true).anchor, kMapTextsLeft));    // "You"
     CHECK(near_to(shaped(520, 540, 418, 439, true).anchor, 360));            // Back
+    // The tutorials leaving by the right side: the panel still reaches it, the arrow on it keeps its shape.
+    const PieceShape leaving = shaped(600.9f, 1362, 80, 416, false), arrow = shaped(690, 724, 230.8f, 240.2f, false);
+    CHECK(near_to(leaving.anchor, 720) && leaving.factor > 1);
+    CHECK(near_to(arrow.factor, 0.75f * kSpread) && near_to(arrow.anchor, 360));
     return test_result();
 }

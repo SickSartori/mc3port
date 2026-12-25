@@ -62,6 +62,13 @@
   "To Skip" prompt before a race, which goes to the screen's corner.
 - **The map opens in shape in widescreen** (issue 36): for two or three frames its picture and texts were still wide, some
   words split, and the line at the bottom jumped. The radar and the dials counted as still up over it.
+- **More texts keep their shape in widescreen** (issue 36): the title of the garage's help was drawn twice, a little
+  apart; the prompt over a race's car was squeezed for a frame after the map or the pause menu; the legal screen's logo
+  and text were too wide in their first frames; as the map's tutorials closed, their yellow arrow turned into a line.
+  With the game's HUD, "Prepare to Race" had its first and last letters stretched, and now and then a single letter or
+  number came out narrower for a frame.
+- **mc3port's HUD no longer reads the dials while they are being replaced**: one thread could draw from the last frame's
+  values as another freed them. Found while looking for the single letters above; no crash was traced to it.
 - **The replay's list of buttons keeps its shape in 16:9 with the game's HUD** (0.4.4): "Frame Advance" lost its capitals
   to the line above, and "Replay" was stretched. The list was taken for the "To Skip" prompt before a race, which goes to
   the screen's corner, but only from a height that cuts through its lines.

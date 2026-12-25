@@ -935,7 +935,7 @@ void draw(uint32_t count, const VertexSource& source, Fetch fetch) {
     g_k.draw.screen_left = 1, g_k.draw.screen_right = 0;
     static const bool sharp_2d = setting_at_start("sharp_2d") != 0;
     const bool measure = hud_reading() || sharp_2d;
-    if (measure && target.width >= 640 && count <= 1024 && renderer_over_shown_scene(target)) {
+    if (measure && target.width >= 640 && count <= 1024 && over_picture(target)) {
         Vec4 inputs[kVshAttributes];
         Vec4 outputs[kVshOutputs];
         const auto position = [&](uint32_t i) {
