@@ -116,6 +116,36 @@ int main() {
         CHECK(near_to(anchors.at(help_title.bytes), anchors.at(front.bytes)));
     }
 
+    // The help title as the garage draws it: under the panel, in a clip too wide to be a group, its arrow and its text
+    // each alone; over it, both in one clip. The same characters in the same places: the same anchors (issue 36).
+    {
+        const char blink_drawn = 0, arrow_drawn = 0;
+        Node root, help, blink, blink_text, arrow, arrow_shape, scroll, front, over_blink, over_text, over_arrow, over_shape;
+        children(root, {&help, &front});
+        children(help, {&blink, &arrow, &scroll});
+        children(blink, {&blink_text});
+        children(arrow, {&arrow_shape});
+        children(front, {&over_blink, &over_arrow});
+        children(over_blink, {&over_text});
+        children(over_arrow, {&over_shape});
+        blink.character(&blink_drawn), over_blink.character(&blink_drawn);
+        arrow.character(&arrow_drawn), over_arrow.character(&arrow_drawn);
+        FlashExtents leaves;
+        leaves[blink_text.bytes] = {281.2f, 281.2f};
+        leaves[arrow_shape.bytes] = {246.1f, 265.9f};
+        leaves[scroll.bytes] = {555.9f, 574.1f};
+        leaves[over_text.bytes] = {280.9f, 280.9f};
+        leaves[over_shape.bytes] = {245.9f, 265.7f};
+        const FlashAnchors anchors = flash_groups(root.bytes, leaves);
+        CHECK(anchors.count(front.bytes) && !anchors.count(help.bytes));
+        CHECK(near_to(anchors.at(blink.bytes), anchors.at(front.bytes)));
+        CHECK(near_to(anchors.at(arrow.bytes), anchors.at(front.bytes)));
+        CHECK(anchors.at(scroll.bytes) > 560);
+        // Lower down, another of the same character is not its copy.
+        over_blink.world()[5] = 100;
+        CHECK(!near_to(flash_groups(root.bytes, leaves).at(blink.bytes), anchors.at(front.bytes)));
+    }
+
     // The stats: a clip without pieces of its own, its bars each in a clip and its three titles in one; narrower than
     // half the stage, it is one group, so the titles stay beside their bars.
     {
