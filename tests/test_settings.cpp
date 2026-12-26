@@ -3,8 +3,10 @@
 #include <windows.h>
 
 #include <cmath>
+#include <cstring>
 #include <string>
 
+#include "pc/launcher_style.h"
 #include "pc/settings.h"
 #include "test.h"
 
@@ -58,6 +60,25 @@ int main() {
     settings_load(file);
     CHECK(read_file(file).find("settings_revision = 1") != std::string::npos);
     CHECK(same(setting("port_logo"), 0));
+    CHECK(same(setting("headlights"), 120));
+
+    // Style Original from before 0.4.5 has no headlights line: it gets the Xbox's 100, and stays Original. With another
+    // value of its own it is Custom, and gets the default.
+    const auto original = [](const char* skip) {
+        std::string text = "settings_revision = 1\n";
+        for (const StyleValue& v : kStyleValues) {
+            if (std::strcmp(v.key, "headlights") && std::strcmp(v.key, skip)) text += std::string(v.key) + " = " + std::to_string(v.original) + "\n";
+        }
+        return text;
+    };
+    write_file(file, original(""));
+    settings_load(file);
+    CHECK(same(setting("headlights"), 100));
+    CHECK(style_of([](const char* key) { return setting(key); }, false) == kStyleOriginal);
+    CHECK(read_file(file).find("headlights = 100") != std::string::npos);
+    write_file(file, original("anisotropy"));
+    settings_load(file);
+    CHECK(same(setting("headlights"), 120));
 
     return test_result();
 }

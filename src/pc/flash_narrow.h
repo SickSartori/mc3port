@@ -17,6 +17,7 @@
 //   2 centre, 3 justified), as 0x67310 lays its lines.
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <map>
 
@@ -139,6 +140,22 @@ inline FlashAnchors flash_groups(const uint8_t* root, const FlashExtents& leaves
     FlashAnchors anchors;
     flash_detail::subtree(root, leaves, memo);
     flash_detail::groups(root, memo, true, anchors);
+    // Those two do not when only one is a group: over the panel the title is with its arrow in one clip, under it each
+    // alone, narrowed towards other points, and its letters came out doubled (issue 36). The one alone goes as the clip.
+    const auto y = [](const uint8_t* node) { return flash_at<float>(node, kFlashWorld + 20); };
+    for (const auto& [group, anchor] : FlashAnchors(anchors)) {
+        for (const uint8_t* c = flash_at<const uint8_t*>(group, kFlashChild); c; c = flash_at<const uint8_t*>(c, kFlashNext)) {
+            const uint8_t* const character = flash_at<const uint8_t*>(c, kFlashCharacter);
+            const FlashExtent& e = memo.at(c);
+            if (!character || !e.any()) continue;
+            for (auto& [other, to] : anchors) {
+                if (other == group || flash_at<const uint8_t*>(other, kFlashCharacter) != character) continue;
+                const FlashExtent& o = memo.at(other);
+                if (std::fabs(o.left - e.left) < 1 && std::fabs(o.right - e.right) < 1 && std::fabs(y(other) - y(c)) < 1)
+                    to = anchor;
+            }
+        }
+    }
     return anchors;
 }
 

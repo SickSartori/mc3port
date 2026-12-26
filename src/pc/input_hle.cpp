@@ -193,6 +193,10 @@ bool game_has_focus() {
 
 bool key(int virtual_key) { return key_down(virtual_key); }
 
+// The d-pad, Start, Back and left stick click the keyboard added to controller 1's last reading, and those of them whose
+// key another program sent.
+uint16_t g_keyboard_buttons = 0, g_sent_buttons = 0;
+
 void press(XboxGamepad& pad, const std::string& button) {
     if (button == "start") pad.buttons |= kStart;
     else if (button == "back") pad.buttons |= kBack;
@@ -241,17 +245,34 @@ void apply_script(XboxGamepad& pad, uint32_t port) {
 // The keyboard on controller 1, only while the game window is in front: added to a pad's state when one is connected
 // (issue 48: a connected pad, even one not used, made the keyboard do nothing).
 void add_keyboard(XboxGamepad& pad) {
+    const uint16_t before = pad.buttons;
+    g_sent_buttons = 0;
     if (game_has_focus()) {
-        const auto down = [](PadInput input) { return key(bound_key(input)); };
-        if (down(PadInput::kDpadUp)) pad.buttons |= kDpadUp;
-        if (down(PadInput::kDpadDown)) pad.buttons |= kDpadDown;
-        if (down(PadInput::kDpadLeft)) pad.buttons |= kDpadLeft;
-        if (down(PadInput::kDpadRight)) pad.buttons |= kDpadRight;
-        if (down(PadInput::kStart) && !(bound_key(PadInput::kStart) == VK_RETURN && key(VK_MENU))) {
-            pad.buttons |= kStart;  // Alt+Enter is full screen
-        }
-        if (down(PadInput::kBack)) pad.buttons |= kBack;
-        if (down(PadInput::kLeftThumb)) pad.buttons |= kLeftThumb;  // the special ability
+        // A Steam Controller read directly: Steam can turn it into keys too, and its desktop layout has the arrows on the
+        // left stick, which are the d-pad here (issue 61: the map, on the d-pad's up, opens and closes by itself; a
+        // guess, no such controller here to try). The keyboard's own keys stay.
+        const bool doubled = gamepad_doubled_by_steam();
+        const auto down = [doubled](PadInput input) {
+            const int bound = bound_key(input);
+            if (!key(bound)) return false;
+            if (!doubled || !key_sent(bound)) return true;
+            static bool logged = false;
+            if (!logged) log_line("input: keys sent by another program left out: Steam makes them from this controller");
+            logged = true;
+            return false;
+        };
+        const auto button = [&](PadInput input, uint16_t bit) {
+            if (!down(input)) return;
+            pad.buttons |= bit;
+            if (key_sent(bound_key(input))) g_sent_buttons |= bit;
+        };
+        button(PadInput::kDpadUp, kDpadUp);
+        button(PadInput::kDpadDown, kDpadDown);
+        button(PadInput::kDpadLeft, kDpadLeft);
+        button(PadInput::kDpadRight, kDpadRight);
+        if (!(bound_key(PadInput::kStart) == VK_RETURN && key(VK_MENU))) button(PadInput::kStart, kStart);  // Alt+Enter is full screen
+        button(PadInput::kBack, kBack);
+        button(PadInput::kLeftThumb, kLeftThumb);  // the special ability
         if (down(PadInput::kA)) pad.analog[kAnalogA] = 255;
         if (down(PadInput::kB)) pad.analog[kAnalogB] = 255;
         if (down(PadInput::kX)) pad.analog[kAnalogX] = 255;
@@ -267,6 +288,7 @@ void add_keyboard(XboxGamepad& pad) {
         if (down(PadInput::kLookUp)) pad.thumb_ry = 32767;
         if (down(PadInput::kLookDown)) pad.thumb_ry = -32768;
     }
+    g_keyboard_buttons = static_cast<uint16_t>(pad.buttons & ~before);
 }
 
 // Controller 1 without a pad: the keyboard and the test script.
@@ -462,13 +484,19 @@ uint32_t __stdcall XInputGetState(uint32_t handle, XboxInputState* state) {
     }
     if (g_in_garage) pace_garage_directions(port->index, pad);
     if (g_in_garage && port->index == 0) garage_mouse_drag(pad);
-    // In the city and in races the D-pad's left and right change the song (issue 43): the log keeps each press the
-    // game is given, to tell a controller's presses from songs that change by themselves.
-    const uint16_t pressed = static_cast<uint16_t>(pad.buttons & ~port->last.buttons & (kDpadLeft | kDpadRight));
+    // In the city and in races the D-pad's left and right change the song (issue 43), up opens and closes the map over
+    // the picture and Back the whole one (issue 61): the log keeps each press the game is given and where it came from,
+    // to tell a controller's presses from songs and maps that change by themselves.
+    const uint16_t pressed = static_cast<uint16_t>(pad.buttons & ~port->last.buttons &
+                                                   (kDpadLeft | kDpadRight | kDpadUp | kDpadDown | kBack));
     static uint32_t logged = 0;  // a bouncing D-pad would fill the log
     if (pressed && g_in_world && !g_in_garage && logged < 300) {
         ++logged;
-        log_line("input: D-pad %s to the game (controller %u)", pressed & kDpadLeft ? "left" : "right", port->index + 1);
+        const char* name = pressed & kDpadLeft ? "D-pad left" : pressed & kDpadRight ? "D-pad right"
+                         : pressed & kDpadUp ? "D-pad up" : pressed & kDpadDown ? "D-pad down" : "Back";
+        const bool keyboard = port->index == 0 && (pressed & g_keyboard_buttons);
+        log_line("input: %s to the game (controller %u%s)", name, port->index + 1,
+                 !keyboard ? "" : pressed & g_sent_buttons ? ", a key sent by another program" : ", from the keyboard");
     }
     if (std::memcmp(&pad, &port->last, sizeof(pad)) != 0) {
         port->last = pad;
@@ -573,6 +601,7 @@ void install_input_hle(const Xbe& xbe) {
 
 // The keys down, from the game window's messages (input_note_window_message).
 std::atomic<bool> g_down[256];
+std::atomic<bool> g_sent[256];  // key_sent
 
 void set_down(int virtual_key, bool down) {
     if (virtual_key > 0 && virtual_key < 256) g_down[virtual_key] = down;
@@ -599,7 +628,12 @@ void input_note_window_message(void* window, unsigned message, uintptr_t wparam,
     switch (message) {
         case WM_KEYDOWN: case WM_SYSKEYDOWN: case WM_KEYUP: case WM_SYSKEYUP: {
             const bool down = message == WM_KEYDOWN || message == WM_SYSKEYDOWN;
-            set_down(key_from_message(wparam, lparam), down);
+            const int pressed = key_from_message(wparam, lparam);
+            INPUT_MESSAGE_SOURCE source{};
+            if (pressed > 0 && pressed < 256) {
+                g_sent[pressed] = down && GetCurrentInputMessageSource(&source) && source.originId == IMO_INJECTED;
+            }
+            set_down(pressed, down);
             // Shift, Ctrl and Alt are also asked for without a side.
             g_down[VK_SHIFT] = g_down[VK_LSHIFT] || g_down[VK_RSHIFT];
             g_down[VK_CONTROL] = g_down[VK_LCONTROL] || g_down[VK_RCONTROL];
@@ -632,5 +666,6 @@ void input_note_window_message(void* window, unsigned message, uintptr_t wparam,
 }
 
 bool key_down(int virtual_key) { return virtual_key > 0 && virtual_key < 256 && g_down[virtual_key]; }
+bool key_sent(int virtual_key) { return virtual_key > 0 && virtual_key < 256 && g_sent[virtual_key]; }
 
 }  // namespace xport::pc

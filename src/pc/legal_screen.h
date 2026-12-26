@@ -53,4 +53,11 @@ inline float legal_travel(const LegalPage& page, float frame) {
 // `path` is the file the game opened. False, with `why`, for a file this cannot draw as the game does.
 bool legal_page_read(std::string_view path, const std::vector<uint8_t>& file, LegalPage& page, std::string& why);
 
+// Where the game's own screen, as drawn from `file`, has the byte to change into kLegalFadeUntil: SIZE_MAX if it is not
+// there. Its program fades it in only until the game has loaded, which on a fast PC comes first: the screen stayed half
+// faded in, its dark strips see-through and a black line where two of them meet (issue 36). It has to look at whether
+// the lines have scrolled by: its name 7, `scrollstatus`, instead of 6, `StartOfTransitionOut`.
+constexpr uint8_t kLegalFadeUntil = 7;
+size_t legal_fade_byte(const std::vector<uint8_t>& file);
+
 }  // namespace xport::pc

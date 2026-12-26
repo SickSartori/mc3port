@@ -1,5 +1,103 @@
 # Changelog
 
+## 0.4.5 (2026-12-26)
+
+### Added
+
+- **Three new cheats** in the in-game menu's Cheats page: infinite nitrous (the bottles never run out, and every car has
+  at least one), no damage, and the special ability of your choice, Zone, Agro or Roar, for every vehicle from the next
+  race, unlocked or not. They last until the game closes, nothing of them is saved, and in network games the nitrous and
+  the ability stay as the game gives them.
+
+- **The strength of the headlights is a setting** (issue 31), on the Effects page of the settings: 100% is the light the
+  game has on the Xbox, and it goes from 80% to 160%. The default is 120% again, as up to 0.4.2: 0.4.3 and 0.4.4 had
+  160%. Style Original now has the Xbox's 100%.
+
+### Changed
+
+- **The styles show what they set**: Style is the first tab of the settings, with Original, Enhanced and Custom side by
+  side and, row by row, the value each gives every setting they differ in (frame rate, shape, resolution, HUD, effects
+  and the rest). Custom shows the values choosing it brings back. The first-run guide has the same table.
+- **The map's texts sit by the left side in widescreen**: the title, the legend and "Tutorials" keep the distance they
+  have in 4:3 instead of moving towards the middle with the map.
+- **The Cheats page says less**: one line for the whole tab, and next to none under each cheat.
+- **Less work for the thread that reads the game's drawing commands**, the one that limits slower PCs: about 10% less
+  time per draw in a race on the PC used for the measurements. Each time the game went back to the start of its command
+  buffer, the commands before that point were read one word at a time; they are now read in blocks like the others.
+
+### Fixed
+
+- **The road reflects the city again** (issue 59): buildings, signs and street lamps mirrored on the asphalt, as on the
+  Xbox. mc3port took the pass that adds them for a motion blur and faded it with the Motion blur setting, which is 0 by
+  default. That setting now only covers the blur at high speed.
+- **The headlights no longer spread a glow round trees, lampposts, railings and people** (issue 31), nor one that
+  shimmers as you drive past them. The light is made of steps, which show as rings on the road above 1x, and since 0.4.3
+  mc3port blurred it to hide them, past the outlines of what it falls on too. It is now smoothed along each surface only:
+  outlines and leaves are as sharp as in 0.4.2, and the rings on the road are fainter than in 0.4.4.
+- **The faint vertical lines near the right edge at speed are gone** (issue 32), with Motion blur on and above 1x: the
+  thick ones went in 0.4.4, these were already there in 0.4.2. The speed blur lays shrunk copies of the picture over it,
+  and the right edge of each took in a little of the unused strip beside the picture in memory, where the Xbox stops at
+  the picture. Seen in one drive above 150 mph, with and without the change taking turns.
+- **No dark rim round the shadow under the traffic** with Ambient occlusion on: that shadow is a flat shape a little above
+  the road, and its edge was darkened like a step. The tyres still darken the road they stand on, and with Ambient
+  occlusion off nothing changes.
+- **In Portuguese, leaving the performance shop with a Mercedes SL55 AMG or CL55 AMG no longer crashes** (issue 62): in
+  those two cars' translated menu file a changed address had been written one byte before another one. The other 743
+  files of the translation are as before. mc3port makes the translated files again by itself at the next start.
+- **Changing songs in a playlist of your own no longer freezes the game** (0.4.4): XACT reads a song stopped with the
+  D-pad on to its end, but the game has already closed a custom song's file, and the game's WMA decoder went round
+  without end on reads that failed. After 64 empty tries the stopped song now ends with an error, and the next one plays.
+- **The game no longer runs in slow motion when the PC misses the chosen frame rate** (issue 58): its time step stayed a
+  whole 1/60 s (1/120 s at 120 fps) until frames came much slower, so 90 fps out of 120 meant 75% of the speed. The step
+  is now the frames' real time, and still exactly 1/60 or 1/120 s at a steady pace. In races below 30 fps with uneven
+  frames too, where the time of the longest ones was lost. The scene before a race's start still goes by the chosen
+  rate, so that a replay starts as its race did (issue 30): on a slower PC it lasts longer, and B skips it.
+- **Pedestrians walk at their own speed above 30 fps** (issue 57): their animation, which also moves them, went on by a
+  fixed amount every frame, so in the city they walked twice as fast at 60 fps and four times at 120. They now walk
+  about 1 m/s at any frame rate, as at 30 fps.
+- **The camera follows hills and speed in the same time at any frame rate** (issue 41): the tilt on slopes and the
+  distance at speed moved a fixed share of the way every frame, so at 120 fps they reacted four times as fast.
+- **The map's lower lines keep their shape in 16:9** (issue 36): opened while driving, with the game's HUD, the legend's
+  last line sat too far left and "Back" was stretched, its letter away from its button. They were taken for the
+  "To Skip" prompt before a race, which goes to the screen's corner.
+- **The map opens in shape in widescreen** (issue 36): for two or three frames its picture and texts were still wide, some
+  words split, and the line at the bottom jumped. The radar and the dials counted as still up over it.
+- **More texts keep their shape in widescreen** (issue 36): the title of the garage's help was drawn twice, a little
+  apart; the prompt over a race's car was squeezed for a frame after the map or the pause menu; the legal screen's logo
+  and text were too wide in their first frames, as were the subtitles of a tutorial's film; as the map's tutorials or its
+  "Set race as target?" closed, icons were out of place and out of shape for a moment. With the game's HUD, the messages
+  in the middle of a race ("Prepare to Race", "Meet ... at the Race!") had their first and last letters stretched, and
+  now and then a single letter or number came out narrower for a frame.
+- **The game's own legal screen no longer stays half faded in on a fast PC** (issue 36): it stopped fading in as soon as
+  the game had loaded, which on the Xbox came much later. The whole screen stayed dim, with a black line across the text
+  near the top and near the bottom. mc3port's own legal screen, the default, did not have this.
+- **No faint vertical line beside the "Press Back" tip** that comes up when somebody is looking for a challenger (issue
+  36): the right edge of its picture took in a little of the left one.
+- **mc3port's HUD no longer reads the dials while they are being replaced**: one thread could draw from the last frame's
+  values as another freed them. Found while looking for the single letters above; no crash was traced to it.
+- **With mc3port's HUD, a race's time, lap and place keep their shape in 16:9 and wider**: 0.4.4 gave the game's HUD its
+  shape back, but with mc3port's, the default, these texts were still a third too wide. They now have the same shape and
+  place with both. With the game's HUD, the first figure of the time was wider than the others from 10 minutes up and, at
+  21:9, in some races: no more.
+- **The replay's list of buttons keeps its shape in 16:9 with the game's HUD** (0.4.4): "Frame Advance" lost its capitals
+  to the line above, and "Replay" was stretched. The list was taken for the "To Skip" prompt before a race, which goes to
+  the screen's corner, but only from a height that cuts through its lines.
+- **Closing the in-game menu (F1) no longer disturbs the game's own menus and HUD**: the pause menu under it came back
+  too wide for a frame, and mc3port's HUD went away half a second after F1 was pressed. The frames shown while the game
+  is held no longer count as new ones.
+- **The window can't be made smaller than 800x585**, where the in-game menu's page covered the logo and its last lines.
+- **Adding $10,000 no longer lowers a career's money** above $999,999: the button stopped at that figure even when there
+  was more. Now it leaves the money as it is.
+- **A loading screen missing from the disc image no longer closes the game** (issue 52): the game doesn't check that the
+  file opened, and crashed. Another of its loading screens is shown, and the log names the missing file.
+- **With a Steam Controller, Steam's own keys no longer reach the game** (issue 61): Steam can turn that controller into a
+  keyboard for the desktop, and since 0.4.4 the keyboard works next to a controller, so moving the left stick could also
+  press the D-pad, whose up opens and closes the map. The keyboard's own keys work as before. Not tried with the
+  controller itself; the log now tells where each press of the D-pad and Back comes from.
+- **The game no longer stops for good at a loading or a race's start when the PC's sound output is stuck**: Windows listed
+  the device as working but it played nothing, and the game waited for sounds that never ended. It now goes on without
+  sound, and the log says so.
+
 ## 0.4.4 (2026-12-20)
 
 ### Added

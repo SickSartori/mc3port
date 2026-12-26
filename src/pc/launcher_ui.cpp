@@ -30,6 +30,7 @@
 #include <mutex>
 #include <optional>
 #include <random>
+#include <set>
 #include <string>
 #include <thread>
 #include <unordered_map>
@@ -102,6 +103,7 @@ struct Texts {
     const char *fps_counter, *fps_counter_sub, *background_pause, *background_pause_sub, *resume_hint, *tabs_hint, *play_hint;
     const char *pad_keys, *pad_menu_keys, *motion_blur, *pages_hint, *move_hint, *dpad, *enter_hint;
     const char *light_streaks;
+    const char *headlights, *headlights_sub;
     const char *skip_intro, *skip_intro_sub, *legal_screen, *legal_screen_sub, *restart_needed, *restart_lead, *restart_now;
     const char *hud, *hud_sub, *hud_game, *hud_redrawn, *speed_unit, *sharp_2d, *sharp_2d_sub, *sharp_textures, *sharp_textures_sub;
     const char *cheats, *cheats_lead, *cheat_money, *cheat_money_sub, *add_money, *game_codes, *game_codes_lead;
@@ -138,7 +140,7 @@ const Texts kEnglish = {
     "Aspect ratio", "16:9 is the game's own widescreen mode; 21:9 fills a wider screen",
     "Field of view", "How wide the camera sees: 100% is the game's own", "Window mode", "Full screen has no border, so Alt+Tab is instant; Alt+Enter or F11 while playing",
     "Window", "Full screen",
-    "Style", "As on the Xbox: 30 fps, 4:3, 480p, no modern effects", "60 fps, 16:9, your screen's resolution, modern effects", "Your own choices",
+    "Style", "The game as it was on the Xbox", "The best this port can show", "Your own values, kept while you try another style",
     "Original", "Enhanced", "Custom",
     "Internal resolution", "Smoother edges, more graphics card work",
     "Texture filter", "Vertices on the graphics card", "Faster; off only for troubleshooting",
@@ -174,15 +176,17 @@ const Texts kEnglish = {
     "D-pad \xC2\xB7 A \xC2\xB7 B \xC2\xB7 LB RB \xC2\xB7 Start", "Controller: move, select, back, tabs, play", "Motion blur", "Pages", "Move", "D-pad",
     "Move \xC2\xB7 right: into the page",
     "Light streaks",
+    "Headlights",
+    "The light of your headlights: 100% = as on the Xbox",
     "Skip the opening films", "The Rockstar logos and the intro, straight to the title screen",
     "Legal screen", "The game's own, as on the Xbox, or the same with mc3port's credit as its last lines",
     "Restart needed", "For the changes that apply at start; unsaved progress is lost", "Restart now",
     "HUD", "mc3port's: the dials drawn again, sharp at any resolution", "The game's", "HD", "Speed unit",
     "Sharp pictures", "The radar's map, icons, letters and car stickers enlarged with clean edges",
     "Sharp textures", "Roads, buildings and cars from close: enlarged with clean edges (more graphics memory)",
-    "CHEATS", "mc3port's own, with a career loaded, from the menu during the game; and the game's codes, to look up.",
-    "Money", "Added to the career: it stays once the game saves", "+ $10,000", "The game's codes",
-    "Type them in the game's menu, Options > Cheat Codes (as found in the game's own check).",
+    "CHEATS", "They last until you close the game.",
+    "Money", "Stays in your career", "+ $10,000", "The game's codes",
+    "Type them in the game: Options > Cheat Codes.",
     "Loading screens", "At least this long, to read them as on the Xbox",
     "The game crashed last time", "mc3port-crash-report.zip is ready to attach to a report", "Report", "Report the crash",
     "RivaTuner (RTSS) can slow the game down a lot", "If it stutters: set mc3.exe to detection level None in RTSS, or close RTSS",
@@ -238,7 +242,7 @@ const Texts kEnglish = {
     "Gamma", "The 3D scene only, with the modern effects on or off: more is lighter", "Brightness",
     "The 3D scene only: more lifts the dark parts, less darkens it",
     "Automatic setup", "Apply", "Set for this PC: %s", "Your screen runs at %d Hz: %d recommended",
-    "supersampling", "In the in-game menu, with a career loaded", "Your PC",
+    "supersampling", "Load a career first", "Your PC",
 };
 
 const Texts kItalian = {
@@ -254,7 +258,7 @@ const Texts kItalian = {
     "Formato", "16:9 \xC3\xA8 la modalit\xC3\xA0 panoramica del gioco; 21:9 riempie uno schermo pi\xC3\xB9 largo",
     "Campo visivo", "Quanto vede la telecamera: 100% \xC3\xA8 quello del gioco", "Modalit\xC3\xA0 finestra",
     "Lo schermo intero \xC3\xA8 senza bordi, Alt+Tab \xC3\xA8 immediato; Alt+Invio o F11 durante il gioco", "Finestra", "Schermo intero",
-    "Stile", "Come sull'Xbox: 30 fps, 4:3, 480p, senza effetti moderni", "60 fps, 16:9, risoluzione dello schermo, effetti moderni", "Le tue scelte",
+    "Stile", "Il gioco com'era sull'Xbox", "Il meglio che questo port sa mostrare", "I tuoi valori, salvati anche se provi un altro stile",
     "Originale", "Migliorata", "Personalizzata", "Risoluzione interna", "Bordi pi\xC3\xB9 lisci, pi\xC3\xB9 lavoro per la scheda video",
     "Filtro delle texture", "Vertici sulla scheda video", "Pi\xC3\xB9 veloce; da spegnere solo in caso di problemi",
     "Effetti moderni", "Bagliore, nitidezza, colori e ombreggiatura (F10 durante il gioco)", "S\xC3\xAC", "No",
@@ -293,15 +297,17 @@ const Texts kItalian = {
     "Croce \xC2\xB7 A \xC2\xB7 B \xC2\xB7 LB RB \xC2\xB7 Start", "Controller: muoversi, scegliere, tornare, schede, gioca", "Sfocatura in velocit\xC3\xA0", "Pagine", "Muovi",
     "Croce", "Muovi \xC2\xB7 destra: nella pagina",
     "Scie delle luci",
+    "Fari",
+    "La luce dei tuoi fari: 100% = come sulla Xbox",
     "Salta i video iniziali", "I loghi Rockstar e l'introduzione, dritto alla schermata del titolo",
     "Schermata legale", "Quella del gioco, come su Xbox, o la stessa con il credito di mc3port in fondo al testo",
     "Riavvio necessario", "Per le modifiche che valgono all'avvio; i progressi non salvati si perdono", "Riavvia ora",
     "HUD", "Quello di mc3port: quadranti ridisegnati, nitidi a ogni risoluzione", "Del gioco", "HD", "Unit\xC3\xA0 di velocit\xC3\xA0",
     "Immagini nitide", "Mappa del radar, icone, lettere e adesivi delle auto ingranditi con bordi puliti",
     "Texture nitide", "Strade, edifici e auto da vicino: ingranditi con bordi puliti (pi\xC3\xB9 memoria grafica)",
-    "CHEAT", "Quelli di mc3port, con una carriera caricata, dal menu durante il gioco; e i codici del gioco, da consultare.",
-    "Soldi", "Si aggiungono alla carriera: restano quando il gioco salva", "+ 10.000 $", "Codici del gioco",
-    "Da scrivere nel menu del gioco, Opzioni > Codici (come li controlla il gioco stesso).",
+    "CHEAT", "Durano finch\xC3\xA9 non chiudi il gioco.",
+    "Soldi", "Restano nella carriera", "+ 10.000 $", "Codici del gioco",
+    "Da scrivere nel gioco: Opzioni > Codici.",
     "Schermate di caricamento", "Almeno questa durata, per leggerle come sull'Xbox",
     "L'ultima volta il gioco si \xC3\xA8 chiuso per un errore", "mc3port-crash-report.zip \xC3\xA8 pronto da allegare alla segnalazione", "Segnala", "Segnala il crash",
     "RivaTuner (RTSS) pu\xC3\xB2 rallentare molto il gioco", "Se scatta: in RTSS metti mc3.exe su detection level None, o chiudi RTSS",
@@ -358,7 +364,7 @@ const Texts kItalian = {
     "Gamma", "Solo la scena 3D, con gli effetti moderni accesi o spenti: di pi\xC3\xB9 \xC3\xA8 pi\xC3\xB9 chiaro", "Luminosit\xC3\xA0",
     "Solo la scena 3D: di pi\xC3\xB9 schiarisce le parti scure, di meno scurisce",
     "Configurazione automatica", "Applica", "Impostato per questo PC: %s",
-    "Il tuo schermo va a %d Hz: consigliati %d", "supersampling", "Dal menu durante il gioco, con una carriera caricata", "Il tuo PC",
+    "Il tuo schermo va a %d Hz: consigliati %d", "supersampling", "Prima carica una carriera", "Il tuo PC",
 };
 
 // Portuguese (Brazil). The game itself has no Portuguese: its own menus stay in English, and are named so here.
@@ -374,7 +380,7 @@ const Texts kPortuguese = {
     "Proporção", "16:9 é o modo widescreen do próprio jogo; 21:9 preenche uma tela mais larga",
     "Campo de visão", "O quanto a câmera vê: 100% é o do próprio jogo", "Modo de janela", "A tela cheia é sem bordas, o Alt+Tab é imediato; Alt+Enter ou F11 durante o jogo",
     "Janela", "Tela cheia",
-    "Estilo", "Como no Xbox: 30 fps, 4:3, 480p, sem efeitos modernos", "60 fps, 16:9, a resolução da sua tela, efeitos modernos", "As suas escolhas",
+    "Estilo", "O jogo como era no Xbox", "O melhor que este port consegue mostrar", "Os seus valores, guardados enquanto você testa outro estilo",
     "Original", "Melhorado", "Personalizado",
     "Resolução interna", "Bordas mais suaves, mais trabalho para a placa de vídeo",
     "Filtro de texturas", "Vértices na placa de vídeo", "Mais rápido; desligue só para resolver problemas",
@@ -410,15 +416,17 @@ const Texts kPortuguese = {
     "Direcional · A · B · LB RB · Start", "Controle: mover, escolher, voltar, abas, jogar", "Desfoque de movimento", "Páginas", "Mover", "Direcional",
     "Mover · direita: entrar na página",
     "Rastros das luzes",
+    "Far\xC3\xB3is",
+    "A luz dos seus far\xC3\xB3is: 100% = como no Xbox",
     "Pular os vídeos iniciais", "Os logos da Rockstar e a introdução, direto para a tela de título",
     "Tela legal", "A do jogo, como no Xbox, ou a mesma com o crédito do mc3port no fim do texto",
     "Reinício necessário", "Para as mudanças que valem no início; o progresso não salvo é perdido", "Reiniciar agora",
     "HUD", "O do mc3port: mostradores redesenhados, nítidos em qualquer resolução", "O do jogo", "HD", "Unidade de velocidade",
     "Imagens nítidas", "Mapa do radar, ícones, letras e adesivos dos carros ampliados com bordas limpas",
     "Texturas nítidas", "Ruas, prédios e carros de perto: ampliados com bordas limpas (mais memória gráfica)",
-    "TRAPAÇAS", "As do mc3port, com uma carreira carregada, pelo menu durante o jogo; e os códigos do jogo, para consultar.",
-    "Dinheiro", "Somado à carreira: fica quando o jogo salva", "+ US$ 10.000", "Códigos do jogo",
-    "Digite-os no menu do jogo, Options > Cheat Codes (como o próprio jogo os confere).",
+    "TRAPAÇAS", "Duram até você fechar o jogo.",
+    "Dinheiro", "Fica na carreira", "+ US$ 10.000", "Códigos do jogo",
+    "Digite-os no jogo: Options > Cheat Codes.",
     "Telas de carregamento", "Pelo menos este tempo, para lê-las como no Xbox",
     "O jogo fechou com um erro da última vez", "mc3port-crash-report.zip está pronto para anexar a um relato", "Relatar", "Relatar o erro",
     "O RivaTuner (RTSS) pode deixar o jogo muito lento", "Se travar: no RTSS ponha mc3.exe em detection level None, ou feche o RTSS",
@@ -475,7 +483,7 @@ const Texts kPortuguese = {
     "Gama", "Só a cena 3D, com os efeitos modernos ligados ou desligados: mais é mais claro", "Brilho",
     "Só a cena 3D: mais clareia as partes escuras, menos escurece",
     "Configuração automática", "Aplicar", "Ajustado para este PC: %s",
-    "Sua tela vai a %d Hz: recomendado %d", "supersampling", "No menu durante o jogo, com uma carreira carregada", "Seu PC",
+    "Sua tela vai a %d Hz: recomendado %d", "supersampling", "Carregue uma carreira primeiro", "Seu PC",
 };
 
 const Texts kSpanish = {
@@ -490,7 +498,7 @@ const Texts kSpanish = {
     "Relación de aspecto", "16:9 es el modo panorámico del propio juego; 21:9 llena una pantalla más ancha",
     "Campo de visión", "Cuánto ve la cámara: 100% es el del propio juego", "Modo de ventana", "La pantalla completa es sin bordes, Alt+Tab es inmediato; Alt+Intro o F11 mientras juegas",
     "Ventana", "Pantalla completa",
-    "Estilo", "Como en Xbox: 30 fps, 4:3, 480p, sin efectos modernos", "60 fps, 16:9, la resolución de tu pantalla, efectos modernos", "Tus elecciones",
+    "Estilo", "El juego como era en Xbox", "Lo mejor que este port puede mostrar", "Tus valores, guardados aunque pruebes otro estilo",
     "Original", "Mejorado", "Personalizado",
     "Resolución interna", "Bordes más suaves, más trabajo para la tarjeta gráfica",
     "Filtro de texturas", "Vértices en la tarjeta gráfica", "Más rápido; apágalo solo para resolver problemas",
@@ -526,15 +534,17 @@ const Texts kSpanish = {
     "Cruceta · A · B · LB RB · Start", "Mando: moverse, elegir, volver, pestañas, jugar", "Desenfoque de movimiento", "Páginas", "Mover", "Cruceta",
     "Mover · derecha: entrar en la página",
     "Estelas de las luces",
+    "Faros",
+    "La luz de tus faros: 100% = como en la Xbox",
     "Saltar los vídeos iniciales", "Los logotipos de Rockstar y la introducción, directo a la pantalla de título",
     "Pantalla legal", "La del juego, como en Xbox, o la misma con el crédito de mc3port al final del texto",
     "Hace falta reiniciar", "Para los cambios que se aplican al empezar; se pierde el progreso no guardado", "Reiniciar ahora",
     "HUD", "El de mc3port: indicadores redibujados, nítidos a cualquier resolución", "El del juego", "HD", "Unidad de velocidad",
     "Imágenes nítidas", "El mapa del radar, iconos, letras y pegatinas de los coches ampliados con bordes limpios",
     "Texturas nítidas", "Calles, edificios y coches de cerca: ampliados con bordes limpios (más memoria gráfica)",
-    "TRUCOS", "Los de mc3port, con una carrera cargada, desde el menú durante el juego; y los códigos del juego, para consultar.",
-    "Dinero", "Se suma a la carrera: se queda cuando el juego guarda", "+ 10.000 $", "Códigos del juego",
-    "Escríbelos en el menú del juego, en las opciones de trucos (tal como los comprueba el propio juego).",
+    "TRUCOS", "Duran hasta que cierres el juego.",
+    "Dinero", "Se queda en la carrera", "+ 10.000 $", "Códigos del juego",
+    "Escríbelos en el juego, en las opciones de trucos.",
     "Pantallas de carga", "Al menos este tiempo, para leerlas como en Xbox",
     "La última vez el juego se cerró por un error", "mc3port-crash-report.zip está listo para adjuntar a un informe", "Informar", "Informar del error",
     "RivaTuner (RTSS) puede ralentizar mucho el juego", "Si da tirones: en RTSS pon mc3.exe en detection level None, o cierra RTSS",
@@ -591,7 +601,7 @@ const Texts kSpanish = {
     "Gamma", "Solo la escena 3D, con los efectos modernos activados o no: más es más claro", "Brillo",
     "Solo la escena 3D: más aclara las partes oscuras, menos oscurece",
     "Configuración automática", "Aplicar", "Ajustado para este PC: %s",
-    "Tu pantalla va a %d Hz: se recomiendan %d", "supersampling", "En el menú durante el juego, con una carrera cargada", "Tu PC",
+    "Tu pantalla va a %d Hz: se recomiendan %d", "supersampling", "Carga antes una carrera", "Tu PC",
 };
 
 // The launcher's language: Windows', or MC3_LAUNCHER_LANGUAGE=en|it|pt|es for test screenshots.
@@ -900,7 +910,7 @@ float ease_out(float t) {
 
 // Everything scales with the window, designed on 1600x900: by its height, unless the logo, the menu and the page's
 // column (1230 design px side by side) need a smaller size to fit its width. Below 0.65 text would be too small to
-// read (very small windows crop).
+// read: the window is never smaller than that needs, 800x585 (nv2a.cpp, WM_GETMINMAXINFO).
 float launcher_scale(float width, float height) { return std::max(0.65f, std::min(width / 1230.0f, height / 900.0f)); }
 
 bool g_confirming = false;  // a confirmation is up: the menu, the page and the bar under it take no input
@@ -1441,8 +1451,7 @@ private:
     void set_setting(const char* key, float value) { setting_save(key, value); }
     int style() const;
     void apply_style(int style);
-    void style_row();
-    void style_cards();
+    void style_table();
     void style_summary();
 
     HWND window_;
@@ -2357,62 +2366,126 @@ void Launcher::apply_style(int next) {
     renderer_set_effects(setting("effects") != 0);
 }
 
-void Launcher::style_row() {
+// A style's value in words, for style_table.
+std::string style_value_text(const std::string& key, float value, const SystemInfo& screen) {
     const Texts& t = T();
-    int current = style();
-    const char* detail = current == kStyleOriginal ? t.original_sub : current == kStyleEnhanced ? t.enhanced_sub : t.custom_sub;
-    enter_item();
-    const float y = origin_.y + cursor_;
-    text(body_bold_, px(20), ImVec2(origin_.x, y), kInk, t.style);
-    text(body_, px(17), ImVec2(origin_.x + measure(body_bold_, px(20), t.style).x + px(14), y + px(3)), kDim, detail);
-    cursor_ += px(26);
-    const char* styles[] = {t.original, t.enhanced, t.custom};
-    if (segmented("##style", styles, 3, &current, nullptr, 560)) apply_style(current);
+    char number[16];
+    if (key == "widescreen") return value >= 2 ? (wider_than_16_9(screen) ? wide_name(screen) : "21:9") : value != 0 ? "16:9" : "4:3";
+    if (key == "hud_style") return value != 0 ? "mc3port" : t.hud_game;
+    if (key == "render_scale" && value <= 0) return in_language("Screen's", "Schermo", "Da tela", "Pantalla");
+    if (key == "render_scale") return kResolutions[resolution_index(value)].lines;
+    if (key == "skip_intro" || key == "sharp_2d" || key == "effects") return value != 0 ? t.on : t.off;
+    if (key == "frame_rate") {
+        std::snprintf(number, sizeof(number), "%.0f", value);
+    } else if (key == "anisotropy") {
+        std::snprintf(number, sizeof(number), "%.0fx", value);
+    } else if (key == "loading_screen_seconds") {
+        if (value <= 0) return t.off;
+        std::snprintf(number, sizeof(number), "%g s", value);
+    } else if (key == "headlights") {
+        std::snprintf(number, sizeof(number), "%.0f%%", value);
+    } else if (value <= 0) {
+        return t.off;
+    } else {
+        std::snprintf(number, sizeof(number), "%.0f%%", value * 100);
+    }
+    return number;
 }
 
-// The first-run guide's choice: the three styles side by side, each with its name and what it turns on.
-// One item, like segmented(): left and right change the style, the mouse picks a card.
-void Launcher::style_cards() {
+// The three styles side by side, and under each what it sets, a setting a row: those the ready-made styles differ in,
+// and those Custom has changed. Custom's column is what choosing it brings back. One item, like segmented(): left and
+// right change the style, the mouse picks a column.
+void Launcher::style_table() {
+    static const std::pair<const char*, const char* Texts::*> kLabels[] = {
+        {"frame_rate", &Texts::fps}, {"widescreen", &Texts::aspect}, {"render_scale", &Texts::scale},
+        {"anisotropy", &Texts::anisotropy}, {"sharp_2d", &Texts::sharp_2d}, {"hud_style", &Texts::hud},
+        {"skip_intro", &Texts::skip_intro}, {"loading_screen_seconds", &Texts::loading_screens},
+        {"effects", &Texts::effects}, {"sharpen", &Texts::sharpen}, {"bloom", &Texts::bloom},
+        {"bloom_threshold", &Texts::bloom_threshold}, {"saturation", &Texts::saturation}, {"contrast", &Texts::contrast},
+        {"vignette", &Texts::vignette}, {"motion_blur", &Texts::motion_blur}, {"light_streaks", &Texts::light_streaks},
+        {"headlights", &Texts::headlights},
+        {"ambient_occlusion", &Texts::occlusion}, {"ambient_occlusion_radius", &Texts::occlusion_radius},
+    };
+    static_assert(std::size(kLabels) == std::size(kStyleValues));
     const Texts& t = T();
-    enter_item();
     int current = style();
+    std::unordered_map<std::string, float> mine;
+    for (const StyleValue& v : kStyleValues) mine[v.key] = setting(v.key);
+    if (current != kStyleCustom) style_restore(setting_text("custom_style"), [&](const char* key, float value) { mine[key] = value; });
+    struct Line {
+        const char* label;
+        std::string values[3];
+    };
+    std::vector<Line> lines;
+    for (const StyleValue& v : kStyleValues) {
+        Line line{"", {style_value_text(v.key, v.original, system_), style_value_text(v.key, v.enhanced, system_), style_value_text(v.key, mine[v.key], system_)}};
+        if (line.values[0] == line.values[1] && line.values[1] == line.values[2]) continue;
+        // With the modern effects off their values do not count; the speed blur and the light streaks are the game's own.
+        static const std::set<std::string> kOfEffects = {"sharpen", "bloom", "bloom_threshold", "saturation", "contrast",
+                                                         "vignette", "ambient_occlusion", "ambient_occlusion_radius"};
+        if (kOfEffects.contains(v.key)) {
+            line.values[0] = "\xE2\x80\x93";  // Original has them off
+            if (mine["effects"] == 0) line.values[2] = line.values[0];
+        }
+        for (const auto& [key, label] : kLabels) {
+            if (!std::strcmp(key, v.key)) line.label = t.*label;
+        }
+        lines.push_back(std::move(line));
+    }
+
+    enter_item();
     const char* names[] = {t.original, t.enhanced, t.custom};
     const char* details[] = {t.original_sub, t.enhanced_sub, t.custom_sub};
-    const float gap = px(12), card = (panel_width_ - 2 * gap) / 3, height = px(118);
-    const ImVec2 a(origin_.x, origin_.y + cursor_);
-    ImGui::PushID("##style_cards");
+    const float labels = px(212), cell = (panel_width_ - labels) / 3, head = px(50), line_height = px(30);
+    const float height = head + line_height * static_cast<float>(lines.size()) + px(10);
+    const ImVec2 a(origin_.x + labels, origin_.y + cursor_);
+    ImGui::PushID("##style_table");
     ImGui::SetCursorScreenPos(a);
     claim_focus();
-    const bool pressed = ImGui::InvisibleButton("##value", ImVec2(panel_width_, height), kNavigable);
+    const bool pressed = ImGui::InvisibleButton("##value", ImVec2(cell * 3, height), kNavigable);
     const bool hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_NoNavOverride);
     if (hovered) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
-    const bool selected = nav_selected();  // the frame of the other rows would cross the cards: a border on the chosen one
-    const int hovered_card =
-        hovered ? std::clamp(static_cast<int>((ImGui::GetIO().MousePos.x - a.x) / (card + gap)), 0, 2) : -1;
+    const bool selected = nav_selected();  // a lit row would cross the columns: a border on the chosen one
+    const int hovered_column = hovered ? std::clamp(static_cast<int>((ImGui::GetIO().MousePos.x - a.x) / cell), 0, 2) : -1;
     int next = current;
-    if (pressed && hovered_card >= 0) next = hovered_card;
+    if (pressed && hovered_column >= 0) next = hovered_column;
     next = std::clamp(next + value_step(), 0, 2);
     if (next != current) {
         apply_style(next);
         current = next;
         value_moved_frame_ = ImGui::GetFrameCount();
     }
+    const float x = a.x + cell * glide(ImGui::GetID("##slide"), static_cast<float>(current));
+    list_->AddRectFilled(ImVec2(x, a.y + head), ImVec2(x + cell, a.y + height), fade(IM_COL32(255, 255, 255, 18)));
+    list_->AddRectFilledMultiColor(ImVec2(x, a.y), ImVec2(x + cell, a.y + head), fade(kRed), fade(kRedDark), fade(kRedDark), fade(kRed));
+    if (selected) list_->AddRect(ImVec2(x, a.y), ImVec2(x + cell, a.y + height), fade(IM_COL32(255, 255, 255, 230)), 0, 0, px(2));
+    ImU32 inks[3];
     for (int i = 0; i < 3; ++i) {
-        const ImVec2 c(a.x + static_cast<float>(i) * (card + gap), a.y), d(c.x + card, a.y + height);
         ImGui::PushID(i);
-        const float hot = anim(ImGui::GetID("##hot"), hovered_card == i);
-        const float on = anim(ImGui::GetID("##on"), current == i, 16);
+        const float hot = anim(ImGui::GetID("##hot"), hovered_column == i), on = anim(ImGui::GetID("##on"), current == i, 16);
         ImGui::PopID();
-        const ImU32 idle = IM_COL32(255, 255, 255, 14 + static_cast<int>(16 * hot));
-        list_->AddRectFilledMultiColor(c, d, fade(mix(idle, kRed, on)), fade(mix(idle, kRedDark, on)),
-                                       fade(mix(idle, kRedDark, on)), fade(mix(idle, kRed, on)));
-        if (selected && current == i) list_->AddRect(c, d, fade(IM_COL32(255, 255, 255, 230)), 0, 0, px(2));
-        const ImU32 ink = mix(kDim, IM_COL32(255, 255, 255, 255), std::max(on, hot));
-        text(body_bold_, px(21), ImVec2(c.x + px(18), c.y + px(16)), ink, names[i]);
-        text(body_, px(15), ImVec2(c.x + px(18), c.y + px(48)), fade(ink, 0.85f), details[i], card - px(32));
+        const ImVec2 c(a.x + cell * static_cast<float>(i), a.y);
+        if (hot > 0.01f) list_->AddRectFilled(c, ImVec2(c.x + cell, c.y + height), fade(IM_COL32(255, 255, 255, 14), hot));
+        inks[i] = mix(kDim, IM_COL32(255, 255, 255, 255), std::max(on, hot));
+        const float size = std::min(px(19), px(19) * (cell - px(10)) / measure(body_bold_, px(19), names[i]).x);
+        const ImVec2 name = measure(body_bold_, size, names[i]);
+        text(body_bold_, size, ImVec2(c.x + (cell - name.x) / 2, c.y + (head - name.y) / 2), inks[i], names[i]);
     }
     ImGui::PopID();
-    cursor_ += height + px(28);
+    float y = a.y + head + px(5);
+    for (const Line& line : lines) {
+        text(body_, px(17), ImVec2(origin_.x, y + px(4)), kDim, line.label);
+        for (int i = 0; i < 3; ++i) {
+            const char* value = line.values[i].c_str();
+            text(body_bold_, px(17), ImVec2(a.x + cell * (static_cast<float>(i) + 0.5f) - measure(body_bold_, px(17), value).x / 2, y + px(4)),
+                 inks[i], value);
+        }
+        y += line_height;
+        list_->AddLine(ImVec2(origin_.x, y), ImVec2(origin_.x + panel_width_, y), fade(IM_COL32(255, 255, 255, 14)));
+    }
+    cursor_ += height + px(12);
+    text(body_, px(17), ImVec2(origin_.x, origin_.y + cursor_), kInk, details[current], panel_width_);
+    cursor_ += px(40);
 }
 
 // On the first page and the pause page: what is on, and the way to the settings.
@@ -2426,6 +2499,7 @@ void Launcher::style_summary() {
                   setting("frame_rate") >= 120 ? 120.0f : setting("frame_rate") >= 60 ? 60.0f : 30.0f, setting("effects") != 0 ? " \xC2\xB7 " : "", setting("effects") != 0 ? t.effects : "");
     if (status(true, summary, detail, t.edit, "##edit")) {
         page_ = Page::kSettings;
+        settings_tab_ = 0;
         page_since_ = static_cast<float>(ImGui::GetTime());
     }
 }
@@ -2651,7 +2725,7 @@ void Launcher::page_play() {
     style_summary();
     if (!system_line_.empty() && status(true, t.your_pc, system_line_.c_str(), t.edit, "##pc")) {
         page_ = Page::kSettings;
-        settings_tab_ = 0;  // where the automatic setup is
+        settings_tab_ = 1;  // where the automatic setup is
         page_since_ = static_cast<float>(ImGui::GetTime());
     }
     cursor_ = std::max(cursor_, view_bottom_ - origin_.y - px(130));  // Play at the foot of the column
@@ -2666,29 +2740,29 @@ void Launcher::page_play() {
 
 void Launcher::page_settings() {
     const Texts& t = T();
-    const int tab_before = settings_tab_;
     title(t.settings);
     // LB and RB (L1 and R1), Q and E: the previous and next tab.
     if (rebinding_ < 0 && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId)) {
-        const int step = key_pressed({ImGuiKey_GamepadL1, ImGuiKey_Q, ImGuiKey_PageUp})     ? 4
+        const int step = key_pressed({ImGuiKey_GamepadL1, ImGuiKey_Q, ImGuiKey_PageUp})     ? 5
                          : key_pressed({ImGuiKey_GamepadR1, ImGuiKey_E, ImGuiKey_PageDown}) ? 1
                                                                                             : 0;
         if (step) {
-            settings_tab_ = (settings_tab_ + step) % 5;
+            settings_tab_ = (settings_tab_ + step) % 6;
             if (!menu_has_focus_) focus_panel_ = true;
         }
     }
-    // After LB or RB the selection goes to the tabs, not to the first row above them.
-    const bool to_tabs = focus_panel_ && settings_tab_ != tab_before;
-    if (to_tabs) focus_panel_ = false;
-    style_row();
-    cursor_ += px(8);
-    if (to_tabs) focus_panel_ = true;
-    // Five short tabs: the screen's and the graphics' rows were one tab, longer than a 720p window.
-    const char* tab_labels[] = {t.tab_display, t.tab_graphics, t.tab_effects, t.tab_game, t.tab_audio};
-    tabs(tab_labels, 5, &settings_tab_);
+    if (settings_tab_ != 0) {  // the other tabs change the style too: its name by the title
+        const int current = style();
+        const std::string name = std::string(t.style) + ": " + (current == kStyleOriginal ? t.original : current == kStyleEnhanced ? t.enhanced : t.custom);
+        text(body_, px(17), ImVec2(origin_.x + panel_width_ - measure(body_, px(17), name.c_str()).x, origin_.y + px(22)), kDim, name.c_str());
+    }
+    // Six short tabs: the screen's and the graphics' rows were one tab, longer than a 720p window.
+    const char* tab_labels[] = {t.style, t.tab_display, t.tab_graphics, t.tab_effects, t.tab_game, t.tab_audio};
+    tabs(tab_labels, 6, &settings_tab_);
     const char* toggle[] = {t.off, t.on};
     if (settings_tab_ == 0) {
+        style_table();
+    } else if (settings_tab_ == 1) {
         if (system_.height > 0 &&
             button_row(t.auto_config, auto_line_.empty() ? system_line_.c_str() : auto_line_.c_str(), t.auto_apply, "##auto")) {
             auto_line_ = apply_auto();
@@ -2722,7 +2796,7 @@ void Launcher::page_settings() {
         row(t.vsync, t.vsync_sub, true);
         int vsync = setting("vsync") != 0 ? 1 : 0;
         if (segmented("##vsync", toggle, 2, &vsync)) set_setting("vsync", static_cast<float>(vsync));
-    } else if (settings_tab_ == 1) {
+    } else if (settings_tab_ == 2) {
         // Upscaling, as games have it: Off, or DLSS; with DLSS a second row for its profile, which sets the
         // drawn resolution instead of the internal resolution row.
         section(in_language("Resolution", "Risoluzione", "Resolução", "Resolución"));
@@ -2785,14 +2859,17 @@ void Launcher::page_settings() {
         row(t.gpu_vertices, t.gpu_vertices_sub);
         int gpu = setting("gpu_vertices") != 0 ? 1 : 0;
         if (segmented("##gpu", toggle, 2, &gpu)) set_setting("gpu_vertices", static_cast<float>(gpu));
-    } else if (settings_tab_ == 2) {
-        // The player's screen, apart from the effects: no style sets them (launcher_style.h).
+    } else if (settings_tab_ == 3) {
+        // The player's screen, apart from the effects: no style sets the first two (launcher_style.h).
         row(t.gamma, t.gamma_sub);
         float gamma = setting("gamma");
         if (slider("##gamma", &gamma, 0.8f, 1.4f, "%.2f")) set_setting("gamma", std::round(gamma * 100) / 100);
         row(t.brightness, t.brightness_sub);
         float brightness = setting("brightness");
         if (slider("##brightness", &brightness, 80, 120, "%.0f%%")) set_setting("brightness", std::round(brightness));
+        row(t.headlights, t.headlights_sub);
+        float headlights = setting("headlights");
+        if (slider("##headlights", &headlights, 80, 160, "%.0f%%")) set_setting("headlights", std::round(headlights));
         row(t.effects, t.effects_sub);
         int modern = setting("effects") != 0 ? 1 : 0;
         if (segmented("##effects", toggle, 2, &modern)) {
@@ -2829,7 +2906,7 @@ void Launcher::page_settings() {
         }
         g_alpha = page_alpha_ = alpha;
         cursor_ += px(62);
-    } else if (settings_tab_ == 3) {
+    } else if (settings_tab_ == 4) {
         section(in_language("Language and HUD", "Lingua e HUD", "Idioma e HUD", "Idioma y HUD"));
         row(t.game_language, t.game_language_sub, true);
         // 7: Português (Brasil), a translation over the game's English (translation.cpp).
@@ -2963,7 +3040,6 @@ bool Launcher::button_row(const char* heading, const char* detail, const char* l
 void Launcher::page_cheats() {
     const Texts& t = T();
     title(t.cheats);
-    lead(t.cheats_lead);
     if (!ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId) &&
         key_pressed({ImGuiKey_GamepadL1, ImGuiKey_GamepadR1, ImGuiKey_Q, ImGuiKey_E, ImGuiKey_PageUp, ImGuiKey_PageDown})) {
         cheats_tab_ = 1 - cheats_tab_;
@@ -2971,9 +3047,17 @@ void Launcher::page_cheats() {
     }
     const char* tab_labels[] = {"mc3port", t.game_codes};
     tabs(tab_labels, 2, &cheats_tab_);
+    // One line for the whole tab, so that the rows need next to none.
+    const char* const note =
+        cheats_tab_ == 1 ? t.game_codes_lead
+        : in_game_       ? t.cheats_lead
+                         : in_language("Turn them on while playing: F1, or Back+Start on a controller.",
+                                       "Si attivano mentre giochi: F1, o Back+Start sul controller.",
+                                       "Ative-as durante o jogo: F1, ou Back+Start no controle.",
+                                       "Se activan mientras juegas: F1, o Back+Start en el mando.");
+    text(body_, px(17), ImVec2(origin_.x, origin_.y + cursor_), kDim, note, panel_width_);
+    cursor_ += measure(body_, px(17), note, panel_width_).y + px(16);
     if (cheats_tab_ == 1) {  // the game's own codes, to look up
-        text(body_, px(17), ImVec2(origin_.x, origin_.y + cursor_), kDim, t.game_codes_lead, panel_width_);
-        cursor_ += measure(body_, px(17), t.game_codes_lead, panel_width_).y + px(16);
         for (const CheatCode& c : kCheatCodes) {
             const float y = origin_.y + cursor_;
             text(body_bold_, px(18), ImVec2(origin_.x, y), kInk, c.code);
@@ -2989,12 +3073,34 @@ void Launcher::page_cheats() {
         std::snprintf(heading, sizeof(heading), "%s: $%d", t.cheat_money, *money);
         // shortcut: capped at $999,999, the most the game's six-digit counters are sure to show; raise once checked.
         if (button_row(heading, t.cheat_money_sub, t.add_money, "##add_money")) {
-            *money = std::min(*money + 10000, 999999);
+            *money = std::max(*money, std::min(*money, 989999) + 10000);  // never less than there was
             achievements_casual("cheats");
         }
     } else {
-        button_row(t.cheat_money, t.cheats_in_game, nullptr, nullptr);  // outside the game: what there is, and where
+        button_row(t.cheat_money, in_game_ ? t.cheats_in_game : nullptr, nullptr, nullptr);
     }
+    const char* nitro = in_language("Infinite nitrous", "Nitro infinito", "Nitro infinito", "Nitro infinito");
+    const char* damage = in_language("No damage", "Nessun danno", "Sem danos", "Sin daños");
+    const char* ability = in_language("Special ability", "Abilit\xC3\xA0 speciale", "Habilidade especial", "Habilidad especial");
+    if (!in_game_) {
+        for (const char* name : {nitro, damage, ability}) button_row(name, nullptr, nullptr, nullptr);
+        return;
+    }
+    const auto choose = [this](Cheat which, const char* id, const char* const* labels, int count, int first, float wide) {
+        int value = cheat(which) - first;
+        if (!segmented(id, labels, count, &value, nullptr, wide)) return;
+        set_cheat(which, value + first);
+        achievements_casual("cheats");
+    };
+    const char* toggle[] = {t.off, t.on};
+    row(nitro, nullptr);
+    choose(Cheat::kInfiniteNitro, "##infinite_nitro", toggle, 2, 0, 0);
+    row(damage, nullptr);
+    choose(Cheat::kNoDamage, "##no_damage", toggle, 2, 0, 0);
+    row(ability, in_language("From the next race", "Dalla prossima gara", "A partir da próxima corrida", "Desde la próxima carrera"),
+        false, 360);
+    const char* abilities[] = {in_language("Normal", "Normale", "Normal", "Normal"), "Zone", "Agro", "Roar"};
+    choose(Cheat::kAbility, "##ability", abilities, 4, -1, 360);
 }
 
 void Launcher::page_controls() {
@@ -3394,7 +3500,7 @@ void Launcher::page_wizard() {
     } else if (wizard_step_ == 1) {
         title(t.style_title);
         lead(t.style_lead);
-        style_cards();
+        style_table();
         if (big_button(t.next, "##next", false)) {
             if (settings_file_new() && style() != kStyleOriginal) apply_auto();  // the style's own fps and shape fitted
             wizard_ = false;  // the menu next, with every page, not straight into the game
@@ -5229,8 +5335,8 @@ std::optional<GameDisc> Launcher::run() {
     char page[16] = {};  // MC3_LAUNCHER_PAGE=settings|controls|cheats|codes|about: test screenshots
     if (GetEnvironmentVariableA("MC3_LAUNCHER_PAGE", page, sizeof(page)) && !wizard_) {
         cheats_tab_ = !std::strcmp(page, "codes") ? 1 : 0;
-        char tab[4] = {};  // MC3_LAUNCHER_TAB=0..4: the settings tab
-        if (GetEnvironmentVariableA("MC3_LAUNCHER_TAB", tab, sizeof(tab))) settings_tab_ = std::clamp(std::atoi(tab), 0, 4);
+        char tab[4] = {};  // MC3_LAUNCHER_TAB=0..5: the settings tab
+        if (GetEnvironmentVariableA("MC3_LAUNCHER_TAB", tab, sizeof(tab))) settings_tab_ = std::clamp(std::atoi(tab), 0, 5);
         page_ = !std::strcmp(page, "settings") ? Page::kSettings : !std::strcmp(page, "controls") ? Page::kControls
                 : !std::strcmp(page, "about") ? Page::kAbout : !std::strcmp(page, "cheats") || cheats_tab_ ? Page::kCheats : Page::kPlay;
     }

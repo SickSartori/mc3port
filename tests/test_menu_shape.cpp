@@ -68,6 +68,11 @@ int main() {
     gone.next_frame();
     CHECK(!gone.known());
 
+    // Not on the loading and legal screens (no scene): their letters are in shape from the first frame, their squares stay.
+    CHECK(menu_piece_shape(98, 112, 270, 281, width, narrow, true, fresh, 1, false).factor == spread);
+    CHECK(menu_piece_shape(0.5f, 720.5f, 0, 480, width, narrow, true, fresh, 1, false).factor == 1);
+    CHECK(menu_piece_shape(200, 228.3f, 194.6f, 219.7f, width, narrow, false, fresh, 1, false).factor == 1);
+
     // The black beside the loading screen's picture, barely on the screen: it stays off it.
     const PieceShape beside = shape(700.3f, 1028.7f, false, nothing);
     CHECK(near_to(shown(beside, 700.3f), moved(700.3f)));
@@ -204,5 +209,81 @@ int main() {
         squares.next_frame();
         CHECK(squares.alike(19, 19) >= kPatternAlike);
     }
+
+    // The map's texts, in the order the game draws (positions seen in San Diego, 20 Dec 2026).
+    MapTexts texts;
+    texts.next_frame();
+    CHECK(!texts.take(198.5f, 678.5f, 100.5f, 480.5f, true));   // the map
+    CHECK(!texts.take(62, 80, 200, 215, true));                 // a marker over the legend's place
+    CHECK(!texts.take(0.5f, 720.6f, -59.5f, 78.3f, false));     // the header's band
+    CHECK(!texts.take(47, 68, -9, 10, false));                  // one of its squares
+    CHECK(!texts.take(33, 727, 410, 415, false));               // the line at the bottom
+    CHECK(!texts.take(-4, 727, 78, 81, false));
+    CHECK(texts.take(61.2f, 74.5f, 165.4f, 177.2f, true));      // "Vehicle"
+    CHECK(texts.take(66, 87, 113, 134, false));                 // the L button's box
+    CHECK(texts.take(204.5f, 213.4f, 119.4f, 127.2f, true));    // the end of "Change City"
+    CHECK(texts.take(60, 75, 281, 295, false));                 // a drawn icon of the legend
+    CHECK(texts.take(59, 80, 327, 345, true));
+    CHECK(!texts.take(138, 138.5f, 255, 256, false));           // the box over the map, however far left
+    CHECK(!texts.take(145, 158, 234, 244, true));               // its letters
+    CHECK(!texts.take(428, 451, 421, 441, true));               // Back
+    CHECK(texts.take(57, 80, 419, 439, true));                  // Tutorials
+    CHECK(texts.take(58, 148, 36, 75, true));                   // the title
+    // The list sliding back in as the tutorials close: an icon's pieces start either side of its place at rest.
+    texts.next_frame();
+    CHECK(!texts.take(0.5f, 720.6f, -59.5f, 78.3f, false));
+    CHECK(texts.take(60, 73, 165.4f, 177.2f, true));            // "Vehicle"
+    CHECK(texts.take(64.3f, 75.7f, 375.1f, 378.4f, false));     // the star, piece by piece
+    CHECK(texts.take(57.4f, 69.4f, 375, 378.4f, false));
+    CHECK(texts.take(56.2f, 77.1f, 326.6f, 345.2f, true));      // the garage's icon
+    CHECK(texts.take(58.6f, 74.3f, 350.5f, 364.5f, false));     // the red dot
+    CHECK(!texts.take(440.8f, 441.5f, 253.4f, 253.6f, false));  // the box
+    texts.next_frame();
+    CHECK(!texts.take(62, 80, 200, 215, true));
+    // The map opened during a race (Detroit, 25 Dec 2026): "Racers" and its icon come before the legend's first line's.
+    texts.next_frame();
+    CHECK(!texts.take(-0.5f, 721, -42, 78, false));             // the header's band
+    CHECK(texts.take(144.9f, 147.4f, 427, 433.8f, true));       // the end of "Vehicle:"
+    CHECK(texts.take(153.5f, 165.5f, 422.3f, 433, true));       // the car's name
+    CHECK(texts.take(168.1f, 178.8f, 422.3f, 433, true));
+    CHECK(texts.take(179.6f, 179.6f, 433, 433, true));          // a space
+    CHECK(texts.take(187.9f, 197.8f, 422.4f, 433, true));
+    CHECK(!texts.take(337.2f, 346.2f, 424.3f, 433.8f, true));   // the cash
+    CHECK(!texts.take(347.7f, 357.3f, 425.5f, 433.8f, true));
+    CHECK(texts.take(83, 94, 264, 274, true));                  // "Racers"
+    CHECK(texts.take(60, 75, 264, 278, false));                 // its icon
+    CHECK(texts.take(60, 75, 242, 256, false));                 // "You"'s, above it
+    CHECK(texts.take(62, 73, 396, 406, false));                 // "Final"'s
+    CHECK(texts.take(62, 103, 114, 126, true));                 // the race's name
+    CHECK(!texts.take(520, 540, 418, 439, true));               // Back
+
+    // A longer name than any seen, which ends right before the cash.
+    texts.next_frame();
+    CHECK(!texts.take(-0.5f, 721, -42, 78, false));
+    CHECK(texts.take(144.9f, 147.4f, 427, 433.8f, true));
+    for (float x = 153.5f; x < 320; x += 13) CHECK(texts.take(x, x + 11, 422.3f, 433, true));
+    CHECK(texts.take(328, 328, 433, 433, true));                // the space after it
+    CHECK(!texts.take(337.2f, 346.2f, 424.3f, 433.8f, true));
+    CHECK(!texts.take(387, 398, 424.2f, 433.7f, true));
+
+    // The map's first frame is shaped as the next ones: its frame's pieces kept, its picture narrowed, its texts by the left.
+    MapTexts opened;
+    opened.next_frame();
+    const auto shaped = [&](float l, float r, float t, float b, bool textured) {
+        return map_piece_shape(opened, l, r, t, b, 720, 480, 0.75f, textured);
+    };
+    CHECK(shaped(0.5f, 720.6f, 0.5f, 480.5f, true).factor == 1);             // the background
+    CHECK(near_to(shaped(168, 686, 68, 480, true).factor, 0.75f * kSpread));  // the city
+    CHECK(shaped(-0.5f, 721, -42, 78, false).factor == 1);                   // the header's band
+    CHECK(shaped(359, 380.3f, -8, 11, false).factor == 1);                   // one of its squares
+    CHECK(shaped(9.3f, 15.3f, 395, 400.6f, false).factor == 1);              // the curve by the left side
+    CHECK(shaped(-6.2f, 53.5f, 0.4f, 78.1f, false).factor == 1);             // the grey block
+    CHECK(near_to(shaped(65.6f, 84.2f, 113, 133.6f, false).anchor, kMapTextsLeft));  // the L button's box, before any text
+    CHECK(near_to(shaped(82, 94, 242, 252, true).anchor, kMapTextsLeft));    // "You"
+    CHECK(near_to(shaped(520, 540, 418, 439, true).anchor, 360));            // Back
+    // The tutorials leaving by the right side: the panel still reaches it, the arrow on it keeps its shape.
+    const PieceShape leaving = shaped(600.9f, 1362, 80, 416, false), arrow = shaped(690, 724, 230.8f, 240.2f, false);
+    CHECK(near_to(leaving.anchor, 720) && leaving.factor > 1);
+    CHECK(near_to(arrow.factor, 0.75f * kSpread) && near_to(arrow.anchor, 360));
     return test_result();
 }

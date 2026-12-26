@@ -144,12 +144,14 @@ constexpr float kPanelMiddle = 0.41f;  // of the picture's height: the pause pan
 // On a picture wider than 16:9, `narrow` is still 16:9's and `wider` (below 1) what the screen adds to it: the pieces
 // are chosen as in 16:9, and those that move are narrowed by both. Chosen by the wider strips, the legend's icons and
 // the L and R boxes of the map stayed at the side while their texts moved.
+// `scene`: over a 3D scene. The loading and legal screens are not, so never a panel on the right: their textured pieces
+// (letters, the logo) are narrowed in the first frame too, told by nothing of the last one (issue 36).
 inline PieceShape menu_piece_shape(float left, float right, float top, float bottom, float width, float narrow,
-                                   bool textured, const MenuPieces& seen, float wider = 1) {
+                                   bool textured, const MenuPieces& seen, float wider = 1, bool scene = true) {
     if (left <= 0.6f && right >= width - 0.6f) return {};
     const float middle = width / 2;
     const bool covers = std::min(right, width) - std::max(left, 0.0f) >= 0.9f * width;
-    if (!seen.known()) {
+    if (!seen.known() && (scene || !textured || wider < 1)) {
         // A menu's first frame is left as drawn in 16:9, a little wide. On a wider picture it would be half as wide again
         // for a frame: a panel on the right, told by its own pieces (drawn first) as the frame goes, is narrowed towards
         // that side, anything else towards the middle; backgrounds stay.
@@ -160,7 +162,7 @@ inline PieceShape menu_piece_shape(float left, float right, float top, float bot
     }
     // A panel on the right is narrowed whole, towards that side: its texts stay centred in it (towards the middle of the
     // picture they moved left while the panel still reached the side).
-    if (seen.on_the_right(width)) return covers ? PieceShape{} : PieceShape{narrow * wider * kPanelSize, width, kPanelSize};
+    if (seen.known() && seen.on_the_right(width)) return covers ? PieceShape{} : PieceShape{narrow * wider * kPanelSize, width, kPanelSize};
     // The rest is narrowed by kSpread more.
     const float to = narrow * wider * kSpread;
     const auto narrowed = [&](float x) { return middle + (x - middle) * to; };
@@ -186,6 +188,70 @@ inline PieceShape menu_piece_shape(float left, float right, float top, float bot
         return {narrowed(right) / right, 0};
     }
     return {to, middle};
+}
+
+// The map's own texts: its title, the column on the left (the city, the car, the legend) and the prompt under it. In a
+// picture wider than 4:3 they keep the 4:3 distance from the left side (asked 20 Dec 2026); narrowed towards the middle
+// with the map they left that side bare. Told from the box over the map, whose letters share their font and their place,
+// by the order the game draws in: the map and its markers, the header's band, the texts, the legend's icons, the box,
+// the prompts, the title. During a race the map is another file (navsys_inrace_x): no box, the legend starts higher (its
+// first icon from 242, "Racers" drawn before it), the race's name, prize and kind come after the icons, and a lower
+// line comes before the texts: the car's name, by the left too, then the cash. Positions are of a picture of 720 by 480.
+constexpr float kMapTextsLeft = 58;
+class MapTexts {
+public:
+    void next_frame() { stage_ = Stage::map, line_ = 0, name_ = cash_ = false; }
+    // Whether what is drawn now, when untextured, is the picture's own frame (the bands with their squares, the lines, the
+    // curve by the side, the grey block the title meets), which stays as drawn: the first thing drawn after the map.
+    bool background() const { return stage_ == Stage::frame; }
+    // Whether the next piece drawn is one of them.
+    bool take(float left, float right, float top, float bottom, bool textured) {
+        if (!textured && left < 1 && right > 719 && top < 0 && bottom < 100) stage_ = Stage::frame;
+        if (stage_ == Stage::map) return false;
+        if (bottom <= 79) return textured;
+        if (top >= 415) {
+            if (!textured || stage_ != Stage::frame) return textured && right <= 240;  // the prompts
+            // The race's lower line, letter by letter: the cash starts past a gap (a space is 8 wide), or back over the
+            // end of a long name. Its label ends at a fixed place, so where it starts goes with the language. Right after
+            // a name that ends beside it, by its letters' foot: 433.7 and lower, the name's 433.0.
+            const bool low = bottom > 433.4f;
+            if (line_ > 0 && (left > line_ + 12 || left < line_ - 12 || name_ && low && left > 300)) cash_ = true;
+            line_ = right, name_ |= !low;
+            return !cash_;
+        }
+        // By the right side alone: the list slides in from the left as the tutorials close, its icons with it, and one
+        // still short of its place was taken for the box, the icons after it with it (issue 36).
+        const bool icon = right <= 81 && top >= 240;
+        // The first frame has the L and R boxes and no text yet; of the frame's own nothing lies there.
+        if (stage_ == Stage::frame && (textured || left >= 59)) stage_ = Stage::texts;
+        if (stage_ == Stage::texts && icon && !textured) stage_ = Stage::icons;
+        if (!textured && (stage_ == Stage::texts && right > 240 || stage_ == Stage::icons && !icon)) stage_ = Stage::box;
+        return stage_ == Stage::texts || stage_ == Stage::icons;
+    }
+
+private:
+    enum class Stage { map, frame, texts, icons, box } stage_ = Stage::map;
+    float line_ = 0;     // where the last letter of the race's lower line ended
+    bool name_ = false, cash_ = false;  // whether that line has come to the car's name, and past it
+};
+
+// How a piece of the map is narrowed, `texts` following its order: by that order alone, not by the frames before, so the
+// first frame after it opens is as the next ones (its lines, squares and picture were out of place in it: issue 36).
+inline PieceShape map_piece_shape(MapTexts& texts, float left, float right, float top, float bottom, float width,
+                                  float height, float narrow, bool textured, float wider = 1) {
+    static const MenuPieces no_history = [] {
+        MenuPieces none;
+        none.note(0, 0, 1);
+        none.next_frame();
+        return none;
+    }();
+    const float across = 720 / width, down = 480 / height;
+    if (texts.take(left * across, right * across, top * down, bottom * down, textured))
+        return {narrow * wider * kSpread, kMapTextsLeft / across};
+    if (!textured && texts.background()) return {};
+    // A short drawn piece is not stretched to the side it leaves by: the tutorials' arrow came out a line as they closed.
+    return menu_piece_shape(left, right, top, bottom, width, narrow, textured || (right - left) * across < 40, no_history,
+                            wider);
 }
 
 }  // namespace xport::pc

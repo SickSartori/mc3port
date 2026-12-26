@@ -558,6 +558,9 @@ void output_thread(HANDLE ready, bool* ok) {
     uint32_t next = 0;
     WavDump dump;
     bool primed = false;
+    std::array<float, kFramesPerChunk * 2> nothing;
+    constexpr uint32_t kPatience = 25;  // waits in a row, half a second
+    uint32_t unanswered = 0;
     for (;;) {
         XAUDIO2_VOICE_STATE state;
         source->GetState(&state, XAUDIO2_VOICE_NOSAMPLESPLAYED);
@@ -578,7 +581,16 @@ void output_thread(HANDLE ready, bool* ok) {
             source->SubmitSourceBuffer(&buffer);
             ++state.BuffersQueued;
         }
-        WaitForSingleObject(chunk_done, 20);
+        if (WaitForSingleObject(chunk_done, 20) == WAIT_OBJECT_0) {
+            if (unanswered >= kPatience) log_line("audio: the output device plays again");
+            unanswered = 0;
+            continue;
+        }
+        // The device is there and takes nothing (its driver restarted, or it changed state): the voices move on all the same,
+        // 20 ms a wait, as with no device above.
+        if (++unanswered < kPatience) continue;
+        if (unanswered == kPatience) log_line("audio: the output device takes no sound, the game goes on without");
+        for (int chunk = 0; chunk < 2 && !game_paused(); ++chunk) mix(nothing.data(), kFramesPerChunk);
     }
 }
 

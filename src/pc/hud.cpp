@@ -66,8 +66,14 @@ struct Reading {
     std::vector<std::pair<uint32_t, float>> early_needles;  // (texture, angle): drawn before their face
 };
 Reading g_reading;
+// The thread that reads the game's draws writes these two, the one that draws reads them.
+std::mutex g_players_mutex;
 std::vector<Player> g_players;          // the last shown frame's
-std::vector<HudBox> g_boxes;            // and where its dials were
+// And where its dials were: each reading fills the next list and then points at it. Rebuilt in place, one frame in a
+// hundred had a piece drawn while the list was empty or half full, and a letter came out narrow (issue 36).
+const std::vector<HudBox> g_no_boxes;
+std::vector<HudBox> g_box_lists[4];
+std::atomic<const std::vector<HudBox>*> g_boxes{&g_no_boxes};
 std::set<uint32_t> g_gear_textures;     // seen with a gear digit: their other quads (the circle) are the gear's too
 std::set<uint32_t> g_dial_textures;     // seen with a needle: their squares are dial faces
 std::set<uint32_t> g_logged_cells;
@@ -223,15 +229,20 @@ void publish(Reading& r) {
                  largest);
     }
     if (!players.empty() && !smaller) {
-        g_players = std::move(players);
-        g_boxes.clear();
-        for (const Dial& face : r.faces) {
-            if (face.has_needle) g_boxes.push_back({face.left, face.top, face.right, face.bottom});
+        {
+            std::lock_guard<std::mutex> lock(g_players_mutex);
+            g_players = std::move(players);
         }
-        g_boxes.insert(g_boxes.end(), r.gear_circles.begin(), r.gear_circles.end());
-        for (const Reading::Arc& arc : r.arcs) g_boxes.push_back({arc.left, arc.top, arc.right, arc.bottom, true});
+        static unsigned list = 0;
+        std::vector<HudBox>& boxes = g_box_lists[++list % std::size(g_box_lists)];
+        boxes.clear();
+        for (const Dial& face : r.faces) {
+            if (face.has_needle) boxes.push_back({face.left, face.top, face.right, face.bottom});
+        }
+        boxes.insert(boxes.end(), r.gear_circles.begin(), r.gear_circles.end());
+        for (const Reading::Arc& arc : r.arcs) boxes.push_back({arc.left, arc.top, arc.right, arc.bottom, true});
         for (const Reading::Nitro& nitro : r.nitros) {
-            g_boxes.push_back({nitro.left, nitro.bottom - largest * kNitroHeight, nitro.right, nitro.bottom});
+            boxes.push_back({nitro.left, nitro.bottom - largest * kNitroHeight, nitro.right, nitro.bottom});
         }
         if (!r.segments.empty()) {
             HudBox bar{1e9f, 1e9f, -1e9f, -1e9f};
@@ -239,8 +250,9 @@ void publish(Reading& r) {
                 bar = {std::min(bar.left, s.x - 12), std::min(bar.top, s.y - 12), std::max(bar.right, s.x + 12),
                        std::max(bar.bottom, s.y + 12)};
             }
-            g_boxes.push_back(bar);
+            boxes.push_back(bar);
         }
+        g_boxes = &boxes;
     }
     // A needle drawn before its face belongs to the frame that face starts.
     std::vector<std::pair<uint32_t, float>> early = std::move(r.early_needles);
@@ -309,8 +321,7 @@ bool hud_reading() {
 // None once the game has stopped drawing its dials: kept until the reading was forgotten, they narrowed what the map
 // or a menu drew in their place for 30 frames (issue 36: the OK button and the words low on the right).
 const std::vector<HudBox>& hud_boxes() {
-    static const std::vector<HudBox> none;
-    return g_presents_without < kGoneAfter ? g_boxes : none;
+    return g_presents_without < kGoneAfter ? *g_boxes.load() : g_no_boxes;
 }
 
 bool hud_take_quad(const HudQuad& q) {
@@ -509,8 +520,11 @@ void hud_frame_shown() {
     }
     // A menu or a loading screen: no dials for a while.
     if (hud_reading() && ++g_presents_without > 30 && !g_players.empty()) {
-        g_players.clear();
-        g_boxes.clear();
+        {
+            std::lock_guard<std::mutex> lock(g_players_mutex);
+            g_players.clear();
+        }
+        g_boxes = &g_no_boxes;
         g_special = Special{};
         log_line("hud: no dials for 30 presents, the HUD is hidden");
     }
@@ -649,7 +663,12 @@ void hud_draw(ImDrawList* list, const HudFonts& fonts) {
     draw_song_title(list, fonts, pic, colour(static_cast<int>(std::clamp(g_hud_colour[0], 0.0f, 1.0f) * 255),
                                              static_cast<int>(std::clamp(g_hud_colour[1], 0.0f, 1.0f) * 255),
                                              static_cast<int>(std::clamp(g_hud_colour[2], 0.0f, 1.0f) * 255)));
-    if (g_players.empty() || g_presents_without >= kGoneAfter) return;
+    std::vector<Player> players;  // a copy: the next frame's reading replaces them meanwhile
+    {
+        std::lock_guard<std::mutex> lock(g_players_mutex);
+        players = g_players;
+    }
+    if (players.empty() || g_presents_without >= kGoneAfter) return;
     const float scale_x = pic.window_width / pic.surface_width, scale_y = pic.window_height / pic.surface_height;
     // Where a surface pixel shows: with hud_aspect the game's HUD is narrowed towards the right (renderer_d3d11.cpp).
     const float full_width = pic.surface_width + 2 * pic.surface_left;
@@ -719,13 +738,13 @@ void hud_draw(ImDrawList* list, const HudFonts& fonts) {
         list->AddCircle(m, mr, accent, 32, 0.02f * radar_r);
         centred_text(list, fonts.numbers, 0.12f * radar_r, m, ready ? colour(17, 17, 17) : colour(244, 244, 244), "SP");
     }
-    for (const Player& p : g_players) {
+    for (const Player& p : players) {
         // Style A's sizes (1280 x 720) around the speedometer, s = 1 for a face of radius 118. One player with the
         // radar showing: the speedometer is the radar's mirror image (its radius, its height, as far from the right
         // as the radar from the left). Otherwise near where the game's own was, kept inside the picture.
         float s;
         ImVec2 speed_centre;
-        if (radar_r > 0 && g_players.size() == 1) {
+        if (radar_r > 0 && players.size() == 1) {
             s = radar_r / 118;
             speed_centre = ImVec2(2 * pic.window_left + pic.window_width - radar_c.x, radar_c.y);
         } else {

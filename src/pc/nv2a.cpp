@@ -841,11 +841,14 @@ void run_push_buffer(uint32_t put) {
             get = put;
             break;
         }
+        // How many words of the current method can be taken at once. PUT behind GET means that the game has gone back to
+        // the start of its buffer: it does not split a method there (a jump follows its last word), so all of them are
+        // written. Word by word, as this stretch was read before, cost the GPU thread about 10% of its time in a race.
+        const uint32_t ready = put > get ? std::min(s.method_count, (put - get) / 4) : s.method_count;
         // Two thirds of the words are indices and inline vertices of one method: taken as a block, not word by word.
         if (s.method_count > 1 && s.non_increasing && (s.method == kInlineArray || s.method == kArrayElement16) &&
-            g_subchannel_class[s.subchannel & 7] == kClassKelvin && !g_collect_statistics && g_trace_budget <= 0 &&
-            put > get) {
-            const uint32_t count = std::min(s.method_count, (put - get) / 4);
+            g_subchannel_class[s.subchannel & 7] == kClassKelvin && !g_collect_statistics && g_trace_budget <= 0) {
+            const uint32_t count = ready;
             if (count && physical_pointer(get + count * 4 - 1)) {
                 wait_for_pgraph_access();
                 const auto* words = reinterpret_cast<const uint32_t*>(pointer);
@@ -860,9 +863,9 @@ void run_push_buffer(uint32_t put) {
         // kelvin_method, the checks above made once for the run and not for every word. The methods execute_method
         // answers itself (flips, semaphores, below 0x180) and those Kelvin does not know end the block: the word
         // path below takes them.
-        if (s.method_count && put > get && g_subchannel_class[s.subchannel & 7] == kClassKelvin &&
+        if (s.method_count && g_subchannel_class[s.subchannel & 7] == kClassKelvin &&
             !g_collect_statistics && g_trace_budget <= 0) {
-            const uint32_t count = std::min(s.method_count, (put - get) / 4);
+            const uint32_t count = ready;
             if (count && physical_pointer(get + count * 4 - 1)) {
                 const auto* words = reinterpret_cast<const uint32_t*>(pointer);
                 const uint32_t step = s.non_increasing ? 0 : 4;
@@ -1128,6 +1131,11 @@ LRESULT CALLBACK window_procedure(HWND window, UINT message, WPARAM wparam, LPAR
     } else if (message == WM_SETCURSOR && g_pointer_hidden && LOWORD(lparam) == HTCLIENT) {
         SetCursor(nullptr);
         return TRUE;
+    } else if (message == WM_GETMINMAXINFO) {  // no smaller than the menu's smallest layout (launcher_scale)
+        RECT least{0, 0, 800, 585};
+        AdjustWindowRectExForDpi(&least, static_cast<DWORD>(GetWindowLongW(window, GWL_STYLE)), FALSE, 0, GetDpiForWindow(window));
+        reinterpret_cast<MINMAXINFO*>(lparam)->ptMinTrackSize = {least.right - least.left, least.bottom - least.top};
+        return 0;
     } else if (message == WM_DISPLAYCHANGE) {
         if (g_full_screen) cover_monitor(window);
         else keep_window_on_screen(window);

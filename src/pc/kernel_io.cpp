@@ -32,6 +32,7 @@
 #include "pc/handles.h"
 #include "pc/kernel_internal.h"
 #include "pc/launcher_ui.h"
+#include "pc/legal_screen.h"
 #include "pc/loading_screen.h"
 #include "pc/log.h"
 #include "pc/profile.h"
@@ -121,6 +122,7 @@ struct FileObject {
     bool delete_on_close = false;
     std::mutex mutex;
     std::shared_ptr<const ArchiveOverlay> archive_mods;  // one of the game's archives with entries from mods
+    uint64_t legal_fade = ~0ull;                         // the legal screen's byte to change (legal_fade_byte)
 
     std::vector<DirectoryItem> listing;
     size_t next_item = 0;
@@ -720,13 +722,36 @@ bool skip_intro_video(const std::string& xbox_path) {
            (path == "\\device\\cdrom0\\video\\mc3intro.bik" && !g_start_films_over);
 }
 
+// A loading screen missing from the disc image (issue 52: an image without loadscreen_career_tournament_AtlDubOne.xbck).
+// The game does not check that the file opened and crashes at 0x66A04 reading an empty movie. Another one is opened
+// instead: one of the game's plain city pictures, of the same city when the name tells it (..._d05, ..._AtlDubOne).
+// The files are the same movie with another picture.
+NTSTATUS open_other_loading_screen(Location& location, uint32_t disposition, uint32_t options, FileObject& file,
+                                   uint32_t* information) {
+    const std::string path = lower(location.xbox_path);
+    if (path.find("\\flash\\loadscreen_") == std::string::npos) return kStatusObjectNameNotFound;
+    char city = path[path.rfind('_') + 1];
+    if (city != 'a' && city != 'd' && city != 't') city = 's';
+    for (const char* kind : {"loadscreen_career_filler_", "loadscreen_arcade_"}) {
+        Location other = location;
+        other.components.back() = std::string(kind) + city + ".xbck";
+        other.xbox_path = location.xbox_path.substr(0, path.rfind('\\') + 1) + other.components.back();
+        if (open_disc(other, disposition, options, file, information) < 0) continue;
+        log_line("disc: %s is not in the disc image, %s shown instead", location.components.back().c_str(),
+                 other.components.back().c_str());
+        location = file.location = other;
+        return kStatusSuccess;
+    }
+    return kStatusObjectNameNotFound;
+}
+
 NTSTATUS __stdcall NtCreateFile(uint32_t* file_handle, uint32_t desired_access, const XObjectAttributes* attributes,
                                 XIoStatusBlock* io_status, const int64_t* /*allocation_size*/,
                                 uint32_t /*file_attributes*/, uint32_t /*share_access*/, uint32_t disposition,
                                 uint32_t options) {
     hold_loading_screen();
     const std::string name = ansi_string(guest<XAnsiString>(attributes->object_name));
-    const std::optional<Location> location = resolve_attributes(attributes);
+    std::optional<Location> location = resolve_attributes(attributes);
     if (!location) {
         log_line("NtCreateFile: cannot resolve '%s' (root directory %08X)", name.c_str(), attributes->root_directory);
         complete(io_status, kStatusObjectPathNotFound, 0);
@@ -738,6 +763,9 @@ NTSTATUS __stdcall NtCreateFile(uint32_t* file_handle, uint32_t desired_access, 
     NTSTATUS status = location->device == Device::Disc
                           ? open_disc(*location, disposition, options, *file, &information)
                           : open_host(*location, desired_access, disposition, options, *file, &information);
+    if (status == kStatusObjectNameNotFound && location->device == Device::Disc) {
+        status = open_other_loading_screen(*location, disposition, options, *file, &information);
+    }
     if (status >= 0 && skip_intro_video(location->xbox_path)) status = kStatusObjectNameNotFound;
     if (status >= 0 && location->device == Device::Disc) attach_archive_mods(*file);
     log_line("NtCreateFile('%s' -> %s, disposition %u, options %X) = %08X", name.c_str(),
@@ -751,6 +779,7 @@ NTSTATUS __stdcall NtCreateFile(uint32_t* file_handle, uint32_t desired_access, 
             if (file->kind == FileObject::Kind::DiscFile) {
                 bytes.resize(static_cast<size_t>(std::min<uint64_t>(unmodded_size(*file), 1 << 20)));
                 bytes.resize(read_unmodded(*file, 0, bytes.data(), bytes.size()));
+                if (const size_t at = legal_fade_byte(bytes); at != SIZE_MAX) file->legal_fade = at;
             }
             legal_screen_opened(path, bytes);
             g_start_films_over = true;
@@ -888,6 +917,8 @@ NTSTATUS __stdcall NtReadFile(uint32_t handle, uint32_t event, uint32_t apc_rout
         status = kStatusInvalidParameter;
     }
     file->position = offset + read;
+    if (file->legal_fade >= offset && file->legal_fade < offset + read)
+        static_cast<uint8_t*>(buffer)[file->legal_fade - offset] = kLegalFadeUntil;
     if (file->kind != FileObject::Kind::DiscFile) {
         if (read) achievements_file_read(file->location.xbox_path);
         trace_saves(_ReturnAddress(), "read %s offset %llX length %X -> %08X, %X bytes", file->location.xbox_path.c_str(),

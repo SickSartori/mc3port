@@ -874,6 +874,20 @@ void draw(uint32_t count, const VertexSource& source, Fetch fetch) {
     const SurfaceState target = surface();
     if (!target.width || !target.height) return;
 
+    // The shadow under the traffic is a flat shape a little above the road that writes its depth, unlike the one under
+    // the player's car: the ambient occlusion took its edge for a step and drew a dark rim round it. With the occlusion
+    // on it leaves the depth alone, as the player's does. (Undone after this draw: depth_write is the game's own state.)
+    struct DepthWrite {
+        bool& on;
+        const bool was = on;
+        ~DepthWrite() { on = was; }
+    } depth_write{g_k.draw.depth_write};
+    constexpr uint32_t kNotEqual = 0x205, kColourOnly = 0x00010101, kShadowTexture = 0x06610F29;  // 64x64, DXT5
+    const bool traffic_shadow = fixed_function && g_k.draw.depth_write && g_k.draw.color_mask == kColourOnly &&
+                                g_k.alpha_test && g_k.alpha_function == kNotEqual &&
+                                (g_k.texture_control0[0] & 0x40000000) && g_k.texture_format[0] == kShadowTexture;
+    if (traffic_shadow && setting("ambient_occlusion") > 0) g_k.draw.depth_write = false;
+
     // A frame with a vertex in perspective is a 3D scene: with setting widescreen 2 shown as wide as the screen, films
     // and loading screens are flat (w 1) and stay 16:9. The first vertex of each draw, until one is in perspective. On
     // every screen shape: the garage's menus are told from the loading screen before them by it.
@@ -921,7 +935,12 @@ void draw(uint32_t count, const VertexSource& source, Fetch fetch) {
     g_k.draw.screen_left = 1, g_k.draw.screen_right = 0;
     static const bool sharp_2d = setting_at_start("sharp_2d") != 0;
     const bool measure = hud_reading() || sharp_2d;
-    if (measure && target.width >= 640 && count <= 1024 && renderer_over_shown_scene(target)) {
+    struct Kept {  // the game's own value, back after this draw
+        uint32_t& now;
+        const uint32_t was;
+        ~Kept() { now = was; }
+    } address{g_k.draw.textures[0].address_mode, g_k.draw.textures[0].address_mode};
+    if (measure && target.width >= 640 && count <= 1024 && over_picture(target)) {
         Vec4 inputs[kVshAttributes];
         Vec4 outputs[kVshOutputs];
         const auto position = [&](uint32_t i) {
@@ -946,6 +965,35 @@ void draw(uint32_t count, const VertexSource& source, Fetch fetch) {
         if (flat) {
             g_k.draw.screen_left = left, g_k.draw.screen_right = right;
             g_k.draw.screen_top = top, g_k.draw.screen_bottom = bottom;
+        }
+        // A piece that shows the whole of its texture once while the game has it repeat: the last column of pixels took in
+        // the first one's colours, a faint line beside the "Press Back" tip (issue 36). Such edges are held instead. Not
+        // for a part of a texture: letters at the edge of their sheet would come out thicker.
+        constexpr uint32_t kRepeat = 1, kHold = 3;
+        if (flat && count == 4 && g_k.draw.textures[0].enabled &&
+            ((address.was & 0xF) == kRepeat || (address.was >> 8 & 0xF) == kRepeat)) {
+            float low[2] = {1, 1}, high[2] = {0, 0};
+            for (uint32_t i = 0; i < 4; ++i) {
+                std::copy(std::begin(g_k.attribute), std::end(g_k.attribute), inputs);
+                fetch(i, inputs);
+                if (fixed_function) {
+                    transform_fixed_function(inputs, outputs);
+                } else {
+                    g_k.vertex_program.execute(inputs, g_k.constants, outputs);
+                }
+                for (int axis = 0; axis < 2; ++axis) {
+                    low[axis] = std::min(low[axis], outputs[kOutTexture0][axis]);
+                    high[axis] = std::max(high[axis], outputs[kOutTexture0][axis]);
+                }
+            }
+            for (int axis = 0; axis < 2; ++axis) {
+                const int shift = 8 * axis;
+                const bool whole_once =
+                    low[axis] > -0.0001f && low[axis] < 0.01f && high[axis] > 0.99f && high[axis] < 1.0001f;
+                if (whole_once && (address.was >> shift & 0xF) == kRepeat) {
+                    address.now = (address.now & ~(0xFu << shift)) | kHold << shift;
+                }
+            }
         }
         // Setting hud_style: the game's dials are read here and left out (hud.cpp).
         if (flat && count == 4 && hud_reading()) {
@@ -972,6 +1020,7 @@ void draw(uint32_t count, const VertexSource& source, Fetch fetch) {
                     if (i == 0) std::memcpy(quad.colour, outputs[kOutDiffuse].data(), sizeof(quad.colour));
                 }
                 if (hud_take_quad(quad)) {
+                    hud_begun(target.color_address);
                     ++g_draws;
                     return;
                 }

@@ -37,5 +37,11 @@ int main() {
     // Nothing saved yet: nothing changes.
     style_restore("", set);
     CHECK(values["sharpen"] == 0.25f);
+
+    // A snapshot from 0.4.4 has no headlights: the default, not style Original's value.
+    for (const StyleValue& v : kStyleValues) values[v.key] = v.original;
+    style_restore(",frame_rate=120,light_streaks=0,", set);
+    CHECK(values["frame_rate"] == 120);
+    CHECK(values["headlights"] == 120);
     return test_result();
 }
