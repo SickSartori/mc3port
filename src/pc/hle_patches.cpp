@@ -971,6 +971,74 @@ __declspec(naked) void camera_shake_wave_hook() {
     }
 }
 
+// --- how much of a shake stays in the camera, at 60 and 120 fps (issue 67) ---
+//
+// The shakes are added to the camera's own matrix (0x2C4F50, its only call at 0x2C5C67), and the next frame the camera
+// moves on from there: it goes back to its place by a part of the way that follows the frame's time, while a whole
+// shake is added every frame. At 120 fps they piled up, up to four times as far as in a race on the Xbox: at a turbo's
+// start the camera swung round to the car's side. The frame shown keeps the whole shake; the camera now goes on with
+// the frame's part of an Xbox frame of it, so that as much stays in a second at any frame rate.
+
+struct ShakenCamera {
+    float* matrix = nullptr;  // the camera's: three axes and the position
+    float shown[12], next[12];
+};
+std::map<uint32_t, ShakenCamera> g_shaken_cameras;  // by the player's cameras (0x2C5B30), one a player
+
+void __cdecl camera_shake(uint32_t cameras, float* matrix, const float* car) {
+    ShakenCamera& camera = g_shaken_cameras[cameras];
+    float before[12];
+    std::copy(matrix, matrix + 12, before);
+    void* const shakes = *reinterpret_cast<void**>(cameras + 0x14);
+    reinterpret_cast<void(__thiscall*)(void*, float*, const float*)>(0x2C4F50)(shakes, matrix, car);
+    camera.matrix = matrix;
+    std::copy(matrix, matrix + 12, camera.shown);
+    // The axes in between two are a hair short of 1: the camera takes its angles from them and makes them anew (0x362940).
+    const float part = std::clamp(*g_frame_time * g_xbox_frame_rate, 0.0f, 1.0f);
+    for (int i = 0; i < 12; ++i) camera.next[i] = before[i] + (matrix[i] - before[i]) * part;
+}
+
+// Before the cameras move on: the matrix the last shake left, unless the camera changed or something else moved it.
+void __cdecl camera_shake_kept(uint32_t cameras) {
+    const auto found = g_shaken_cameras.find(cameras);
+    if (found == g_shaken_cameras.end() || !found->second.matrix) return;
+    ShakenCamera& camera = found->second;
+    const uint32_t view = *reinterpret_cast<uint32_t*>(cameras + 0xC);
+    float* const matrix = reinterpret_cast<float*>(*reinterpret_cast<uint32_t*>(view + 0x2C) + 0xC);
+    if (matrix == camera.matrix && std::memcmp(matrix, camera.shown, sizeof(camera.shown)) == 0)
+        std::copy(camera.next, camera.next + 12, matrix);
+    camera.matrix = nullptr;
+}
+
+// Replaces the call at 0x2C5C62 (esi the player's cameras, ecx the matrix, edx the car's position), back at 0x2C5C6C.
+__declspec(naked) void camera_shake_hook() {
+    __asm {
+        push edx
+        push ecx
+        push esi
+        call camera_shake
+        add esp, 12
+        push 0x002C5C6C
+        ret
+    }
+}
+
+// The start of the cameras' update (0x2C5B30, ecx the player's cameras), then its first instructions.
+__declspec(naked) void cameras_update_hook() {
+    __asm {
+        push ecx
+        push ecx
+        call camera_shake_kept
+        add esp, 4
+        pop ecx
+        push esi
+        mov esi, ecx
+        mov eax, dword ptr [esi + 5Ch]
+        push 0x002C5B36
+        ret
+    }
+}
+
 // --- camera on hills and at speed, at 60 and 120 fps (issue 41) ---
 //
 // The chase camera tilts with the slope under the car's wheels (tune HillMin, HillMax, HillLerp; 0x3554E0) and sets its
@@ -1476,6 +1544,9 @@ const JumpPatch kJumpPatches[] = {
      reinterpret_cast<const void*>(&particle_picture)},
     {"camera shake, random by Xbox frames", 0x002C4DB0, {0x83, 0xEC, 0x0C, 0xF3, 0x0F, 0x10, 0x05, 0x70, 0x2D, 0x4B, 0x00},
      reinterpret_cast<const void*>(&camera_shake_wave_hook)},
+    {"camera shake, what stays of it", 0x002C5C62, {0x52, 0x51, 0x8B, 0x4E, 0x14, 0xE8, 0xE4, 0xF2, 0xFF, 0xFF},
+     reinterpret_cast<const void*>(&camera_shake_hook)},
+    {"cameras' update", 0x002C5B30, {0x56, 0x8B, 0xF1, 0x8B, 0x46, 0x5C}, reinterpret_cast<const void*>(&cameras_update_hook)},
     {"hill camera, by the frame's time", 0x003555A8, {0x85, 0xC0, 0xF3, 0x0F, 0x11, 0x4C, 0x24, 0x04},
      reinterpret_cast<const void*>(&hill_camera_share)},
     {"camera at speed, by the frame's time", 0x002CF7AE, {0xF3, 0x0F, 0x10, 0x8E, 0x68, 0x02, 0x00, 0x00},

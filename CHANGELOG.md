@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.6
+
+### Fixed
+
+- **The camera shake no longer builds up above 30 fps** (issue 67): with the game's camera shake on, each frame's shake
+  was added to what the frames before had left, and at 120 fps the camera swung more than three times as far as at 30
+  fps, up to showing the car's side when a turbo starts. The shake near top speed was stronger too.
+
 ## 0.4.5 (2026-12-26)
 
 ### Added
