@@ -42,6 +42,7 @@ ULONGLONG g_radar_seen[2]{};
 unsigned g_frame = 0, g_radar_frame[2]{~0u / 2, ~0u / 2};
 bool radar_shown(size_t i) { return g_frame - g_radar_frame[i] <= 1; }
 unsigned g_replay_list_frame = ~0u / 2;  // the last frame with a replay's list of buttons
+unsigned g_race_clock_frame = ~0u / 2;  // the last frame with a race's clock
 MenuPieces g_menu_pieces;  // what the menus drawn over the scene showed last (menu_shape.h)
 // The buffer drawn into last, and whether the map's background is in it: see `intro` in aspect_narrowing.
 uint32_t g_flat_surface = 0;
@@ -293,13 +294,18 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     const bool in_hud = dials.empty() || surface.color_address == g_dials_surface;
     // Nor a message in the picture's upper half or across its middle line ("Meet Vanessa at the Race!", "Prepare to
     // Race"): its ends reached the bands between and came out wide (issue 36). It starts under the race's time and place
-    // (down to 84 of 480). In split screen, or before the first dials tell, only what crosses the middle line: the
-    // players' HUDs reach it from both sides.
+    // (down to 84 of 480), but where no race's clock is up, higher: the name in "Vanessa is looking for a challenger!" (from
+    // 79) slides in from the right, and was taken for the times. The clock is the first piece of a race's HUD drawn. In
+    // split screen, or before the first dials tell, only what crosses the middle line: the players' HUDs reach it from
+    // both sides.
+    if (over_shown_scene && texture != 0 && (radar_up || !dials.empty()) && top >= 0.07f * height && bottom <= 0.14f * height)
+        g_race_clock_frame = g_frame;
+    const bool race_clock = g_frame - g_race_clock_frame <= 1;
     const bool split = dials.empty() || radar_shown(0) || std::any_of(dials.begin(), dials.end(), [&](const HudBox& box) {
                            return box.bottom < height / 2;
                        });
     const bool message = texture != 0 && top <= 0.495f * height && bottom - top <= 0.08f * height &&
-                         (split ? bottom >= 0.51f * height : top >= 0.2f * height);
+                         (split ? bottom >= 0.51f * height : top >= (race_clock ? 0.2f : 0.15f) * height);
     if (over_shown_scene && narrow < 0.99f && (radar_up || !dials.empty() || intro) && in_hud &&
         n.factor == 1 && !message &&
         !radar && !dial && !song_title && right - left > 0.5f) {
@@ -307,7 +313,7 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
         // did on their own: one mapping for both, or a line across the band (the upper player's song title in split
         // screen) tore where the two met.
         // The race's times at the top (down to 84 of 480) reach past the outer part, more so from 10 minutes on: their
-        // first or last figure came out wider than the others. Nothing up there crosses from a side to the middle.
+        // first or last figure came out wider than the others. Nothing of a race's crosses up there from a side to the middle.
         const float from_top = radar_shown(0) && top >= height / 2 ? top - height / 2 : top;  // the lower player's too
         const float outer = (from_top < 0.175f * height ? 0.37f : 0.30f) * width, inner = 0.38f * width, middle = width / 2;
         const auto mapped = [&](float x) {

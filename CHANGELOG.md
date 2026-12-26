@@ -71,6 +71,8 @@
 - **The game's own legal screen no longer stays half faded in on a fast PC** (issue 36): it stopped fading in as soon as
   the game had loaded, which on the Xbox came much later. The whole screen stayed dim, with a black line across the text
   near the top and near the bottom. mc3port's own legal screen, the default, did not have this.
+- **"Vanessa is looking for a challenger!" keeps its shape as it slides in** in widescreen (issue 36): the letters of the
+  name came out much wider than the others as they passed a little off the middle.
 - **No faint vertical line beside the "Press Back" tip** that comes up when somebody is looking for a challenger (issue
   36): the right edge of its picture took in a little of the left one.
 - **mc3port's HUD no longer reads the dials while they are being replaced**: one thread could draw from the last frame's
