@@ -7,6 +7,8 @@
 - **The camera shake no longer builds up above 30 fps** (issue 67): with the game's camera shake on, each frame's shake
   was added to what the frames before had left, and at 120 fps the camera swung more than three times as far as at 30
   fps, up to showing the car's side when a turbo starts. The shake near top speed was stronger too.
+- **The flights over the city in the menus last as long at any frame rate** (issue 67): a second and a half, as at 60
+  fps. At 120 fps they took half of it, at 30 fps twice as long.
 
 ## 0.4.5 (2026-12-26)
 

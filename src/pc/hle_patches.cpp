@@ -1039,6 +1039,28 @@ __declspec(naked) void cameras_update_hook() {
     }
 }
 
+// --- flights over the city in the menus, by time (issue 67) ---
+//
+// The camera's flight from one menu to another (mc3FeView, 0x15A1E0) lasts CityTransitions (3) counted 0.033 a frame:
+// a second and a half at the 60 frames a second the menus had on the Xbox, half of it at 120 fps.
+
+const float* const g_flight_step = reinterpret_cast<const float*>(0x448CA0);  // the game's 0.033
+
+// Replaces "addss xmm1, [0x448CA0]" at 0x15A799 (the flags of the comparison before it are used after), back at
+// 0x15A7A1.
+__declspec(naked) void city_flight_step() {
+    __asm {
+        mov eax, g_flight_step
+        movss xmm2, dword ptr [eax]
+        mov eax, g_frame_time
+        mulss xmm2, dword ptr [eax]
+        mulss xmm2, g_xbox_frame_rate
+        addss xmm1, xmm2
+        push 0x0015A7A1
+        ret
+    }
+}
+
 // --- camera on hills and at speed, at 60 and 120 fps (issue 41) ---
 //
 // The chase camera tilts with the slope under the car's wheels (tune HillMin, HillMax, HillLerp; 0x3554E0) and sets its
@@ -1547,6 +1569,8 @@ const JumpPatch kJumpPatches[] = {
     {"camera shake, what stays of it", 0x002C5C62, {0x52, 0x51, 0x8B, 0x4E, 0x14, 0xE8, 0xE4, 0xF2, 0xFF, 0xFF},
      reinterpret_cast<const void*>(&camera_shake_hook)},
     {"cameras' update", 0x002C5B30, {0x56, 0x8B, 0xF1, 0x8B, 0x46, 0x5C}, reinterpret_cast<const void*>(&cameras_update_hook)},
+    {"city flights in the menus, by time", 0x0015A799, {0xF3, 0x0F, 0x58, 0x0D, 0xA0, 0x8C, 0x44, 0x00},
+     reinterpret_cast<const void*>(&city_flight_step)},
     {"hill camera, by the frame's time", 0x003555A8, {0x85, 0xC0, 0xF3, 0x0F, 0x11, 0x4C, 0x24, 0x04},
      reinterpret_cast<const void*>(&hill_camera_share)},
     {"camera at speed, by the frame's time", 0x002CF7AE, {0xF3, 0x0F, 0x10, 0x8E, 0x68, 0x02, 0x00, 0x00},
