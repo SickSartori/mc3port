@@ -7,6 +7,12 @@
 - **HUD mc3port shows the car's real speed and revs.** It read them from the game's needles as if every car had the same
   dials: the speed was 8% low, and 36% in the fastest cars, whose dial goes to 250 mph (198 mph showed as 127). The
   speedometer now ends at 180, 200 or 250 mph and the rev counter where the car's engine does.
+- **Fewer short stops while driving on some PCs** (issues 29 and 68): the game reads its music from the disc image while
+  it makes the picture, 360 KB every 20 seconds or so, and in the logs of both issues each of those reads stood still for 200
+  ms, on fast drives, for a reason not known yet. mc3port now reads the next piece ahead, on a thread of its own, and
+  keeps it in memory. In the last of those logs that covers 31 of the 40 long stops of the music: the first piece of a
+  song can't be known before, and the short stops of the voices and the city's data stay. Tried here with that delay
+  added to the music's reads: it never happened by itself on our PCs.
 - **The camera shake no longer builds up above 30 fps** (issue 67): with the game's camera shake on, each frame's shake
   was added to what the frames before had left, and at 120 fps the camera swung more than three times as far as at 30
   fps, up to showing the car's side when a turbo starts. The shake near top speed was stronger too.
