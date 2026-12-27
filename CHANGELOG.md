@@ -12,6 +12,8 @@
 - **A film's voices stay with the picture after a gap in the sound**: when a busy PC let the sound run out for a moment
   during one of the game's films, it resumed from where it was, and stayed that late on the picture to the film's end. It
   now skips what the gap took, for gaps of up to 0.3 seconds.
+- **The squares behind LOADING reach its letters again** (issue 36): in 16:9 and 21:9 the box and the word had their right
+  shape and the squares behind them did not, so they were wider and started halfway through the word.
 
 ## 0.4.5 (2026-12-26)
 

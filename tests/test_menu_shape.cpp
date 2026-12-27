@@ -154,19 +154,29 @@ int main() {
     CHECK(!box.on_the_right(width));
 
     MenuPieces sizes;
-    const auto square = [&](float w, float h) { sizes.add(300, 300 + w, 100, 100 + h, width, strip); };
-    CHECK(sizes.alike(15, 13.5f) == 0);
+    const auto square = [&](float w, float h) { sizes.add(100, 100 + w, 100, 100 + h, width, strip); };
+    CHECK(sizes.alike(15, 13.5f).count == 0);
     for (int i = 0; i < 20; ++i) square(15, 13.5f);
     for (int i = 0; i < 6; ++i) square(15.2f, 13.45f);  // the same squares between pixels
     square(14.4f, 14.2f);                               // pieces of the panel's curve
     square(15.8f, 13.6f);
-    CHECK(sizes.alike(15, 13.5f) == 0);  // this frame's count at the next
+    CHECK(sizes.alike(15, 13.5f).count == 0);  // this frame's count at the next
     CHECK(!sizes.known());
     sizes.next_frame();
-    CHECK(sizes.alike(15, 13.5f) == 26);
-    CHECK(sizes.alike(14.4f, 14.2f) == 1);
-    CHECK(sizes.alike(15.8f, 13.6f) == 1);
+    CHECK(sizes.alike(15, 13.5f).count == 26);
+    CHECK(sizes.alike(14.4f, 14.2f).count == 1);
+    CHECK(sizes.alike(15.8f, 13.6f).count == 1);
     CHECK(menu_piece_shape(300, 315, 100, 113.5f, width, narrow, false, sizes).factor == 1);  // a square stays
+
+    // The loading screen: the squares of the band across the picture stay, those behind LOADING go with its box, which
+    // starts at 447.5 (issue 36).
+    MenuPieces loading;
+    for (int i = 0; i < 36; ++i) loading.add(20.4f * i - 0.5f, 20.4f * i + 16.2f, 345.6f, 360.6f, width, strip);
+    for (int i = 0; i < 30; ++i) loading.add(462.7f + 24.6f * (i % 11), 482.9f + 24.6f * (i % 11), 72, 90, width, strip);
+    loading.next_frame();
+    CHECK(menu_piece_shape(469, 485.7f, 345.6f, 360.6f, width, narrow, false, loading).factor == 1);
+    const PieceShape behind = menu_piece_shape(462.7f, 482.9f, 72, 90, width, narrow, false, loading);
+    CHECK(behind.factor == spread && behind.anchor == width / 2);
 
     // 4:3 and 16:9 shapes: a letter 20 pixels wide of a 720-wide picture is 20 / 720 * 4/3 of the screen's height in 4:3;
     // in 16:9 narrowed by `narrow` it is 1.125 of that, and the menus that are not the pause family come back to 1.
@@ -207,7 +217,7 @@ int main() {
         squares.next_frame();
         squares.note(300, 310, width);
         squares.next_frame();
-        CHECK(squares.alike(19, 19) >= kPatternAlike);
+        CHECK(squares.alike(19, 19).count >= kPatternAlike);
     }
 
     // The map's texts, in the order the game draws (positions seen in San Diego, 20 Dec 2026).
