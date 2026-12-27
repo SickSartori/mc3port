@@ -834,9 +834,7 @@ void slow_disc_read(uint64_t position, uint32_t bytes) {
 
 // The music's next piece, read ahead by a thread of its own (read_ahead.h). Only the pieces a song goes on with, 360 KB
 // one after the other: a song's first one is not known before, and the short reads (voices, the banks' headers) jump.
-// Two of them: a song that fades out is still read to its end while the next one starts.
-ReadAhead g_music_ahead[2];
-std::atomic<int> g_music_last{0};  // the one used last: a new song takes the other
+SongsAhead g_music_ahead;
 constexpr uint32_t kMusicPiece = 0x10000;  // the shorter ones are not a song's
 
 bool is_music(const FileObject& file, uint32_t length) {
@@ -846,15 +844,14 @@ bool is_music(const FileObject& file, uint32_t length) {
 void read_music_ahead(int song, const XdvdfsImage::Entry& entry, uint64_t offset, uint32_t length) {
     static std::once_flag started;
     std::call_once(started, [] {
-        for (ReadAhead& ahead : g_music_ahead) {
-            std::thread([&ahead] {
+        for (int i = 0; i < SongsAhead::kSongs; ++i) {
+            std::thread([i] {
                 if (const unsigned long cores = emulation_cores()) SetThreadAffinityMask(GetCurrentThread(), cores);
-                for (;;) ahead.read_next();
+                for (;;) g_music_ahead.read_next(i);
             }).detach();
         }
     });
-    g_music_last = song;
-    g_music_ahead[song].ask(entry.sector, offset, length, [entry](uint64_t at, void* destination, size_t size) {
+    g_music_ahead.ask(song, entry.sector, offset, length, [entry](uint64_t at, void* destination, size_t size) {
         LARGE_INTEGER start, end, frequency;
         QueryPerformanceCounter(&start);
         const size_t read = g_disc->read(entry, at, destination, size);
@@ -891,8 +888,7 @@ NTSTATUS __stdcall NtReadFile(uint32_t handle, uint32_t event, uint32_t apc_rout
         if (read == 0 && length) status = offset >= file->archive_mods->size ? kStatusEndOfFile : kStatusUnsuccessful;
     } else if (file->kind == FileObject::Kind::DiscFile) {
         const bool music = is_music(*file, length);
-        const auto in_memory = [&](int i) { return music && g_music_ahead[i].take(file->disc_entry.sector, offset, buffer, length); };
-        const int song = in_memory(0) ? 0 : in_memory(1) ? 1 : -1;
+        const int song = music ? g_music_ahead.take(file->disc_entry.sector, offset, buffer, length) : -1;
         if (offset >= file->disc_entry.size && length) {
             status = kStatusEndOfFile;
         } else if (song >= 0) {
@@ -940,7 +936,7 @@ NTSTATUS __stdcall NtReadFile(uint32_t handle, uint32_t event, uint32_t apc_rout
                          event || apc_routine ? ", asked async" : "");
             }
         }
-        if (music && read == length) read_music_ahead(song >= 0 ? song : 1 - g_music_last, file->disc_entry, offset + read, length);
+        if (music && read == length) read_music_ahead(song, file->disc_entry, offset + read, length);
     } else if (file->host != INVALID_HANDLE_VALUE) {
         OVERLAPPED overlapped{};
         overlapped.Offset = static_cast<DWORD>(offset);

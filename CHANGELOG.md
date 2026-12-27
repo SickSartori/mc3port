@@ -10,7 +10,7 @@
 - **Fewer stops of the picture while driving on some PCs** (issues 29 and 68): the game reads its music from the disc
   image while it makes the picture, 360 KB every 20 seconds or so, and in the logs of both issues each of those reads
   stood still for 200 ms, on fast drives, for a reason not known yet. mc3port now reads a song's next piece ahead, on a
-  thread of its own, and keeps it in memory. In the last of those logs that covers 31 of the 40 long reads of the
+  thread of its own, and keeps it in memory, for the last four songs. In the last of those logs that covers 31 of the 40 long reads of the
   music: the first piece of a song can't be known before, and the voices and some of the city's data can still stop the
   picture as before. Tried here with a delay added to the reads: it never happened by itself on our PCs.
 - **The camera shake no longer builds up above 30 fps** (issue 67): with the game's camera shake on, each frame's shake

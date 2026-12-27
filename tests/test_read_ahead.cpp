@@ -75,5 +75,19 @@ int main() {
     CHECK(ahead.take(1, 700, out.data(), 100) && same(700, 100));
     CHECK(!ahead.take(1, 300, out.data(), 100));
     reader.join();
+
+    // Songs read in turns, in the order of issue 68's log: a song's next piece is there however many started since, up
+    // to four, and a new song takes the place of the one read the longest ago.
+    SongsAhead songs;
+    const auto play = [&](uint64_t offset) {
+        const int song = songs.take(1, offset, out.data(), 10);
+        if (song >= 0) CHECK(same(offset, 10));
+        songs.read_next(songs.ask(song, 1, offset + 10, 10, read));
+        return song >= 0;
+    };
+    CHECK(!play(100) && !play(200) && play(110) && play(210) && play(120) && play(220));
+    CHECK(!play(300) && play(230) && play(130) && play(240) && play(310) && play(140) && play(250) && play(320));
+    CHECK(!play(400) && play(150) && play(260) && play(330) && play(410));
+    CHECK(!play(500) && !play(160) && play(340) && play(420) && play(510));  // the fifth took the first one's place
     return test_result();
 }

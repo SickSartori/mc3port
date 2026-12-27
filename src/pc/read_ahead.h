@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include <algorithm>
+#include <atomic>
 #include <condition_variable>
 #include <cstdint>
 #include <cstring>
@@ -68,6 +70,36 @@ private:
     size_t size_ = 0;
     std::vector<uint8_t> data_;
     Read read_;  // set until the piece is here
+};
+
+// One piece ahead for each of the last songs. A song that fades out is still read while the next one starts, and in the
+// log of issue 68 three of them were read in turns for a minute and a half.
+class SongsAhead {
+public:
+    static constexpr int kSongs = 4;
+
+    // The song that had the bytes, or -1.
+    int take(uint64_t file, uint64_t offset, void* destination, size_t size) {
+        for (int song = 0; song < kSongs; ++song) {
+            if (ahead_[song].take(file, offset, destination, size)) return song;
+        }
+        return -1;
+    }
+
+    // The next piece of the song take() found; a new one (-1) takes the place of the song read the longest ago.
+    // Returns the song.
+    int ask(int song, uint64_t file, uint64_t offset, size_t size, ReadAhead::Read read) {
+        if (song < 0) song = static_cast<int>(std::min_element(used_, used_ + kSongs) - used_);
+        used_[song] = ++reads_;
+        ahead_[song].ask(file, offset, size, std::move(read));
+        return song;
+    }
+
+    void read_next(int song) { ahead_[song].read_next(); }
+
+private:
+    ReadAhead ahead_[kSongs];
+    std::atomic<uint64_t> used_[kSongs]{}, reads_{0};
 };
 
 }  // namespace xport::pc
