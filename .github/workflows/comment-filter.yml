@@ -30,6 +30,11 @@ jobs:
             const { comment, issue, discussion } = context.payload
             const thread = issue ?? discussion
             const { title, body, node_id: id, user, author_association: role } = comment ?? issue
+            // Trusted people, by account number: a name can be given up and taken by someone else.
+            const trusted = [
+              205714290,  // PlatypusFNC
+            ]
+            if (trusted.includes(user.id)) return
             const { post, all } = await github.graphql(`
               query($id: ID!, $thread: ID!) {
                 post: node(id: $id) { ... on Comment { bodyText } }
