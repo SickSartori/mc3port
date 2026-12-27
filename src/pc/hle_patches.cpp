@@ -586,6 +586,44 @@ __declspec(naked) void nitro_gauge_hook() {
     }
 }
 
+// The dials: the speedometer's draw (0xDA500, ebx = the widget, its player at +0xC) where it takes the car (+0x440, its
+// speed in m/s at +0xB0; none in the garage) to turn the needle by speed over the dial's end (one over it at +0x3C), and
+// the rev counter's (0xD3C20) where it takes the engine (+0x43C: its speed at +8 and the most at +0x40, in radians a
+// second). mc3port's HUD shows them in figures and on dials of its own. The same bytes in the European and USA executables.
+void __stdcall speedometer_drawn(const uint8_t* widget) {
+    const uint8_t* car = *reinterpret_cast<const uint8_t* const*>(widget + 0x440);
+    hud_speed(*reinterpret_cast<const uint32_t*>(widget + 0x0C), car ? *reinterpret_cast<const float*>(car + 0xB0) * 2.237f : 0,
+              1 / *reinterpret_cast<const float*>(widget + 0x3C));
+}
+__declspec(naked) void speedometer_hook() {
+    __asm {
+        pushad
+        push ebx
+        call speedometer_drawn
+        popad
+        mov eax, dword ptr [ebx + 440h]  // the 6 bytes the jump covers
+        push 0x000DA51A
+        ret
+    }
+}
+void __stdcall rev_counter_drawn(const uint8_t* widget) {
+    const uint8_t* engine = *reinterpret_cast<const uint8_t* const*>(widget + 0x43C);
+    constexpr float kRpm = 9.5493f;  // a radian a second
+    hud_revs(*reinterpret_cast<const uint32_t*>(widget + 0x0C), *reinterpret_cast<const float*>(engine + 0x08) * kRpm,
+             *reinterpret_cast<const float*>(engine + 0x40) * kRpm);
+}
+__declspec(naked) void rev_counter_hook() {
+    __asm {
+        pushad
+        push ebx
+        call rev_counter_drawn
+        popad
+        mov ecx, dword ptr [ebx + 43Ch]  // the 6 bytes the jump covers
+        push 0x000D3C3A
+        ret
+    }
+}
+
 // The cheats are for one's own games: off in a network one, as the game does with its own "no damage" code.
 bool in_network_game() {
     const auto* session = *reinterpret_cast<const uint8_t* const*>(0x0053F2E0);
@@ -1550,6 +1588,10 @@ const JumpPatch kJumpPatches[] = {
     {"special ability chosen", 0x00289EB0, {0xA0, 0xF0, 0xF2, 0x53, 0x00}, reinterpret_cast<const void*>(&ability_unlocked)},
     {"nitrous bottles, for the HUD", 0x000D4486, {0x8B, 0x8F, 0x80, 0x01, 0x00, 0x00},
      reinterpret_cast<const void*>(&nitro_gauge_hook)},
+    {"speedometer, for the HUD", 0x000DA514, {0x8B, 0x83, 0x40, 0x04, 0x00, 0x00},
+     reinterpret_cast<const void*>(&speedometer_hook)},
+    {"rev counter, for the HUD", 0x000D3C34, {0x8B, 0x8B, 0x3C, 0x04, 0x00, 0x00},
+     reinterpret_cast<const void*>(&rev_counter_hook)},
     {"XACT RegisterWaveBank", 0x00407590, {0x56, 0x57, 0xE8, 0xE9, 0xE4, 0xFF, 0xFF},
      reinterpret_cast<const void*>(&register_wave_bank)},
     {"XACT RegisterStreamedWaveBank", 0x004075D3, {0x56, 0x57, 0xE8, 0xA6, 0xE4, 0xFF, 0xFF},

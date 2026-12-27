@@ -34,6 +34,7 @@ struct Dial {
 };
 struct Player {
     Dial speed, rpm;
+    int slot = 0;  // whose g_nitro and g_gauges are this one's
     int gear = 0;  // 1-6; 0 none seen, -1 reverse, -2 neutral, -3 a cell not known yet
     float slipstream = -1;  // the slipstream turbo's charge, 0 to 1; -1 none seen
     float nitro = -1;    // nitrous bottles left, the burning one's rest as a fraction; -1 none seen (no nitrous)
@@ -124,6 +125,13 @@ struct NitroState {
     std::atomic<float> left{0};
 };
 NitroState g_nitro[2];  // by the game's player
+// The car's speed and revs, from the game itself (hud_speed, hud_revs): its needles say them on dials whose end changes
+// with the car. Read from the angle, as on one dial for all, the speed was 8% low, and 36% in a car on the 250 mph one.
+struct Gauges {
+    std::atomic<float> mph{0}, dial_end{175}, rpm{0}, most_rpm{7000};
+};
+Gauges g_gauges[2];
+std::atomic<int> g_last_gauges{0};  // the one just written: the only one there is without split screen
 // The HUD colour the player chose in the garage: the game tints only the nitrous gauge (and the radar's ring) with it,
 // so it is read there and kept for cars without nitrous. Orange until one is seen, the game's default.
 float g_hud_colour[3] = {1.0f, 0.54f, 0.0f};
@@ -179,6 +187,8 @@ void publish(Reading& r) {
         }
         return best;
     };
+    // In split screen the upper speedometer is the game's first player's.
+    if (players.size() == 2) players[players[0].speed.top > players[1].speed.top ? 0 : 1].slot = 1;
     for (const Dial& face : r.faces) {
         if (!face.has_needle || face.size() > largest * 0.8f) continue;
         if (Player* p = nearest(face.centre_x(), face.centre_y())) p->rpm = face;
@@ -200,10 +210,7 @@ void publish(Reading& r) {
     }
     for (const Reading::Nitro& nitro : r.nitros) {
         if (Player* p = nearest((nitro.left + nitro.right) / 2, nitro.bottom)) {
-            // shortcut: in split screen the upper speedometer is taken as the game's first player (not seen in play)
-            const bool lower = players.size() == 2 &&
-                               p->speed.top > std::min(players[0].speed.top, players[1].speed.top);
-            const NitroState& state = g_nitro[lower ? 1 : 0];
+            const NitroState& state = g_nitro[p->slot];
             p->bottles = std::max(1, state.bottles.load());
             p->nitro = state.left.load();
             std::copy(nitro.colour, nitro.colour + 3, p->nitro_colour);
@@ -513,6 +520,17 @@ void hud_nitro(uint32_t player, int bottles, float left) {
     g_nitro[player].left = std::clamp(left, 0.0f, 5.0f);
 }
 
+void hud_speed(uint32_t player, float mph, float dial_end) {
+    Gauges& gauges = g_gauges[player & 1];
+    gauges.mph = std::max(mph, 0.0f), gauges.dial_end = dial_end;
+    g_last_gauges = player & 1;
+}
+
+void hud_revs(uint32_t player, float rpm, float most) {
+    Gauges& gauges = g_gauges[player & 1];
+    gauges.rpm = std::max(rpm, 0.0f), gauges.most_rpm = most;
+}
+
 void hud_frame_shown() {
     if (g_special.presents_since < 1000) ++g_special.presents_since;
     for (Radar& radar : g_radars) {
@@ -753,10 +771,11 @@ void hud_draw(ImDrawList* list, const HudFonts& fonts) {
             const float lowest = pic.window_top + pic.window_height - 140 * s;
             speed_centre = ImVec2(original.x - 16 * s, std::min(original.y - 17 * s, lowest));
         }
-        const float mph = std::max(0.0f, (p.speed.angle + 130) / 270 * 175);
-        const float shown = kmh ? mph * 1.609344f : mph;
-        dial(list, fonts, speed_centre, 118 * s, s, shown, kmh ? 300.0f : 180.0f, 10, kmh ? 50.0f : 20.0f, 0, accent,
-             true);
+        const Gauges& gauges = g_gauges[players.size() == 2 ? p.slot : g_last_gauges.load()];
+        const float shown = kmh ? gauges.mph * 1.609344f : gauges.mph.load();
+        const bool fast = gauges.dial_end > 210, middling = gauges.dial_end > 180;
+        const float speed_end = kmh ? (fast ? 400.0f : middling ? 350.0f : 300.0f) : fast ? 250.0f : middling ? 200.0f : 180.0f;
+        dial(list, fonts, speed_centre, 118 * s, s, shown, speed_end, 10, kmh || fast ? 50.0f : 20.0f, 0, accent, true);
         char number[16];
         std::snprintf(number, sizeof(number), "%.0f", shown);
         const ImVec2 number_at(speed_centre.x, speed_centre.y + 62 * s);
@@ -765,9 +784,10 @@ void hud_draw(ImDrawList* list, const HudFonts& fonts) {
                      kmh ? "KM/H" : "MPH");
 
         if (p.rpm.seen) {
-            const float rpm = std::max(0.0f, (p.rpm.angle + 130) / 270 * 6);
+            // In thousands: the dial ends at the first one the engine doesn't pass, the last is the red zone.
+            const float revs = gauges.rpm / 1000, revs_end = std::max(2.0f, std::ceil(gauges.most_rpm / 1000 - 0.01f));
             const ImVec2 c(speed_centre.x + 41 * s, speed_centre.y - 183 * s);
-            dial(list, fonts, c, 54 * s, s, rpm, 7, 0.5f, 1, 6, accent, false);
+            dial(list, fonts, c, 54 * s, s, revs, revs_end, 0.5f, revs_end > 10 ? 2.0f : 1.0f, revs_end - 1, accent, false);
             centred_text(list, fonts.labels, 9 * s, ImVec2(c.x, c.y + 33 * s), colour(201, 201, 201), "x1000 RPM");
         }
         if (p.gear != 0) {

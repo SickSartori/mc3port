@@ -57,6 +57,10 @@ void hud_draw(ImDrawList* list, const HudFonts& fonts);
 // The nitrous of a player's car, as the game's gauge is about to draw it (hle_patches.cpp, on the game's thread):
 // the bottles the car can hold (1 to 5) and how many are left, the burning one's rest as a fraction.
 void hud_nitro(uint32_t player, int bottles, float left);
+// The same for a player's dials: the car's speed and the end of the game's speedometer for it (175, 200 or 250 mph), and
+// the engine's revs and the most it turns at.
+void hud_speed(uint32_t player, float mph, float dial_end);
+void hud_revs(uint32_t player, float rpm, float most);
 // The game set the song's title it shows on a song change (its text, UTF-8): mc3port's HUD draws it in its own style.
 void hud_song_title(const char* text);
 // A title is on screen now: hud_draw is needed with the game's HUDs too.
