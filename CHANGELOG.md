@@ -9,6 +9,9 @@
   fps, up to showing the car's side when a turbo starts. The shake near top speed was stronger too.
 - **The flights over the city in the menus last as long at any frame rate** (issue 67): a second and a half, as at 60
   fps. At 120 fps they took half of it, at 30 fps twice as long.
+- **A film's voices stay with the picture after a gap in the sound**: when a busy PC let the sound run out for a moment
+  during one of the game's films, it resumed from where it was, and stayed that late on the picture to the film's end. It
+  now skips what the gap took, for gaps of up to 0.3 seconds.
 
 ## 0.4.5 (2026-12-26)
 
