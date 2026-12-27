@@ -16,6 +16,11 @@
   shape and the squares behind them did not, so they were wider and started halfway through the word. They are square
   again, and there they fill the whole box: the Xbox leaves its left side and its corners black, and so does 4:3 here.
 
+### Changed
+
+- **On RecompLauncher** the game's page has a button for the mods folder and says what PC the game needs, and a crash is no
+  longer explained as Direct3D 11 not starting: the two ended with the same exit code.
+
 ## 0.4.5 (2026-12-26)
 
 ### Added

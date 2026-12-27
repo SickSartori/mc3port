@@ -28,7 +28,7 @@ if [ ! -f "$WINEPREFIX/system.reg" ]; then
     wineserver -w
 fi
 
-# Whether Direct3D 11 starts in this Wine: mc3.exe --check-graphics ends with code 3 when it does not (any other
+# Whether Direct3D 11 starts in this Wine: mc3.exe --check-graphics ends with code 4 when it does not (any other
 # result, an older mc3.exe included, says nothing). Without it the game's window stays black: said here, with what
 # to install, and the installation goes on all the same.
 graphics=0
@@ -37,7 +37,7 @@ if command -v timeout >/dev/null 2>&1; then
 else
     (cd "$dest" && wine mc3.exe --check-graphics) >/dev/null 2>&1 || graphics=$?
 fi
-if [ "$graphics" -eq 3 ]; then
+if [ "$graphics" -eq 4 ]; then
     echo ""
     echo "WARNING: Direct3D 11 does not start in this Wine, so the game's window would stay black."
     echo "mc3port is a 32-bit program: it needs the 32-bit Vulkan and OpenGL libraries, and a graphics driver with Vulkan."

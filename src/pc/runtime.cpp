@@ -598,8 +598,8 @@ void log_graphics_layer() {
     }
 }
 
-// mc3.exe --check-graphics: whether Direct3D 11 can start here, without the game. Exit code 0 when it can, 3 when not
-// (the Linux install script asks, to say what is missing before the first black window).
+// mc3.exe --check-graphics: whether Direct3D 11 can start here, without the game. Exit code 0 when it can, 4 when not
+// (the Linux install script asks, to say what is missing before the first black window). Not 3: abort() ends with it.
 void check_graphics_if_asked() {
     if (!std::wcsstr(GetCommandLineW(), L"--check-graphics")) return;
     Microsoft::WRL::ComPtr<ID3D11Device> device;
@@ -608,7 +608,7 @@ void check_graphics_if_asked() {
                                              &device, nullptr, nullptr);
     log_line("graphics check: Direct3D 11 %s (%08lX)", SUCCEEDED(result) ? "starts" : "does not start",
              static_cast<unsigned long>(result));
-    end_process(SUCCEEDED(result) ? 0 : 3);
+    end_process(SUCCEEDED(result) ? 0 : 4);
 }
 
 DWORD WINAPI xbox_main_thread(void* parameter) {
