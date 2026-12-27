@@ -200,6 +200,29 @@ inline PieceShape menu_piece_shape(float left, float right, float top, float bot
     return {to, middle};
 }
 
+// The squares behind LOADING stand in steps, 9, 10 and 11 to a row: the game leaves the box black in its upper left corner,
+// along its left side and by the rounded corner. Asked on 27 Dec 2026: the squares all over the box. Each place left bare is
+// filled with a copy of the square three further on in its row, with that one's colour. `add`(across, left, top, right,
+// bottom) for the square drawn at `left` and `top`, once its narrowing by `factor` is known: how far the copy goes and
+// what of the screen it shows in, the box's black. Its lower left corner is round, 30 by 18 (measured on the picture),
+// and followed half a pixel at a time. Positions are of a picture of 720 by 480.
+template <class Add>
+void loading_square_copies(float left, float top, float factor, Add add) {
+    constexpr float kFirst = 462.7f, kAcross = 24.57f, kFirstRow = 29.2f, kDown = 21.45f, kWide = 20.2f;
+    constexpr float kBoxLeft = 448.6f, kBoxBottom = 92.3f, kRoundWide = 30, kRoundTall = 18;
+    const long row = std::lround((top - kFirstRow) / kDown), column = std::lround((left - kFirst) / kAcross) - 3;
+    if (row < 0 || row > 2 || column < -1 || column >= 2 - row) return;
+    const auto shown = [&](float x) { return 360 + (x - 360) * factor; };
+    const float across = -3 * kAcross * factor, round_top = kBoxBottom - kRoundTall;
+    add(across, shown(kBoxLeft), 0.0f, 720.0f, row < 2 ? 480.0f : round_top);
+    for (float y = round_top; row == 2 && y < kBoxBottom; y += 0.5f) {
+        const float down = std::min(1.0f, (y + 0.5f - round_top) / kRoundTall);
+        const float edge = kBoxLeft + kRoundWide * (1 - std::sqrt(1 - down * down));
+        if (edge >= kFirst + column * kAcross + kWide) break;
+        add(across, shown(edge), y, 720.0f, y + 0.5f);
+    }
+}
+
 // The map's own texts: its title, the column on the left (the city, the car, the legend) and the prompt under it. In a
 // picture wider than 4:3 they keep the 4:3 distance from the left side (asked 20 Dec 2026); narrowed towards the middle
 // with the map they left that side bare. Told from the box over the map, whose letters share their font and their place,

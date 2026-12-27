@@ -178,6 +178,25 @@ int main() {
     const PieceShape behind = menu_piece_shape(462.7f, 482.9f, 72, 90, width, narrow, false, loading);
     CHECK(behind.factor == spread && behind.anchor == width / 2);
 
+    // The box is filled to its left side: over the three rows, copies for the 6 places left bare, each once, and only the
+    // lowest row's, by the rounded corner, in slices that follow it.
+    int filled = 0;
+    for (int row = 0; row < 3; ++row) {
+        for (int column = 2 - row; column <= 10; ++column) {
+            int slices = 0;
+            float last = 0;
+            loading_square_copies(462.7f + 24.57f * column, 29.2f + 21.45f * row, spread,
+                                  [&](float across, float left, float top, float right, float bottom) {
+                                      CHECK(std::fabs(across + 3 * 24.57f * spread) < 0.01f);
+                                      CHECK(left >= last && left < right && top < bottom);
+                                      last = left, ++slices;
+                                  });
+            filled += slices > 0;
+            CHECK(slices <= 1 || (row == 2 && column == 2 && slices <= 37));
+        }
+    }
+    CHECK(filled == 6);
+
     // 4:3 and 16:9 shapes: a letter 20 pixels wide of a 720-wide picture is 20 / 720 * 4/3 of the screen's height in 4:3;
     // in 16:9 narrowed by `narrow` it is 1.125 of that, and the menus that are not the pause family come back to 1.
     const float letter_43 = 4.0f / 3.0f, letter_169 = 16.0f / 9.0f;

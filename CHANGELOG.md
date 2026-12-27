@@ -13,7 +13,8 @@
   during one of the game's films, it resumed from where it was, and stayed that late on the picture to the film's end. It
   now skips what the gap took, for gaps of up to 0.3 seconds.
 - **The squares behind LOADING reach its letters again** (issue 36): in 16:9 and 21:9 the box and the word had their right
-  shape and the squares behind them did not, so they were wider and started halfway through the word.
+  shape and the squares behind them did not, so they were wider and started halfway through the word. They are square
+  again, and there they fill the whole box: the Xbox leaves its left side and its corners black, and so does 4:3 here.
 
 ## 0.4.5 (2026-12-26)
 

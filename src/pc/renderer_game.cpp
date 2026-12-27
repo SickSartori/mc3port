@@ -392,6 +392,16 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
                                      width, menu_narrow, texture != 0, g_menu_pieces, wider, scene_now);
         }
         if (shape.factor != 1) n.factor = shape.factor, n.anchor = shape.anchor;
+        // The only pattern narrowed: the squares behind LOADING (menu_piece_shape), 20.2 by 18.
+        if (shape.factor != 1 && !texture && !scene_now && width == 720 && std::fabs(right - left - 20.2f) < 1 &&
+            std::fabs(bottom - top - 18) < 1 &&
+            g_menu_pieces.alike(right - left, bottom - top).count >= kPatternAlike) {
+            static RendererCopy copies[40];  // read before the next draw
+            n.copies = copies;
+            loading_square_copies(left, top, shape.factor, [&](float across, float l, float t, float r, float b) {
+                if (n.copy_count < static_cast<int>(std::size(copies))) copies[n.copy_count++] = {across, l, t, r, b};
+            });
+        }
         if (shape.grow != 1) n.factor_y = shape.grow, n.anchor_y = kPanelMiddle * height;
     }
     // Over the HUD on a screen wider than 16:9, the race's texts (its prompts, the countdown, the time and the place)
