@@ -79,7 +79,7 @@ jobs:
             const paste = /\b(paste this|copy (and|&) paste|ctrl ?\+ ?v|(run|execute|type|enter) (this|the|these) (following|command|code|script|line)s?|pega est[eo]|copia y pega|cole (isso|este)|(ejecuta|execute) (este|el|o) (comando|codigo))\b/i
             // Code in one line: a longer block is a log.
             const code = /`[^`\n]*[$|&%{}<>^~@][^`\n]*`|```[^\n]*\n[^`\n]*[$|&%{}<>^~@][^`\n]*\n?```/
-            const handout = /\b(password|contrasena|senha|(download|get|grab|install|run|descarga|baixe) ((the|this|my|el|este|o) )?(fix|patch|tool|installer|update|loader|crack|arreglo|parche))\b/i
+            const handout = /\b(password|contrasena|senha|(download|get|grab|install|run|try|use|descarga|baixe) ((the|this|my|el|este|o) )?(fix|patch|tool|installer|update|loader|crack|arreglo|parche))\b/i
 
             // Links that never count: these projects, files attached here, issues, the store, videos, pictures and drivers.
             const known = /^(https?:\/\/)?(github\.com\/(SickSartori|user-attachments|notifications|[\w.-]+\/[\w.-]+\/(issues|pull|discussions))|(private-)?user-images\.githubusercontent\.com|([\w-]+\.)*(recomplauncher|microsoft|xbox|nvidia|amd|intel|youtube|imgur|ko-fi)\.com|recomp\.fyi|aka\.ms|youtu\.be)(?=[\/?#]|$)/i
@@ -87,8 +87,14 @@ jobs:
               .map((link) => link.replace(/[.,;:!?*_~]+$/, '')).filter((link) => !known.test(link))
             const program = /\.(exe|msi|msix|appx|bat|cmd|ps1|vbs|js|hta|scr|lnk|jar|com|reg|sh|dmg|pkg|deb|rpm)$/i
 
+            // Only the owner and the contributors hand out fixes. Who opened the issue can still send their logs in an archive.
+            const contributor = role === 'CONTRIBUTOR'
+            const opener = thread.user.login === user.login
+            const logs = opener && has(/\blogs?\b|report|dump/i)
+            const archive = /\bgithub\.com\/[\w.-]+(\/[\w.-]+)?\/files\/[^\s<>()[\]"']+\.(zip|7z|rar|t?gz)\b/i
+
             const newcomer = async () => {
-              if (role === 'CONTRIBUTOR' || thread.user.login === user.login) return false
+              if (contributor || opener) return false
               const { data: account } = await github.rest.users.getByUsername({ username: user.login })
               if (Date.now() - new Date(account.created_at) < 30 * 24 * 3600 * 1000) return true
               if (posts.some((p) => p.author?.login === user.login && p.id !== id)) return false
@@ -101,7 +107,8 @@ jobs:
               : has(...commands) ? 'a command or a line of code'
               : has(paste) && code.test(written.replace(/\r/g, '')) ? 'something to paste or run'
               : links.some((link) => program.test(unescape(link.replace(/[?#].*/, '')).replace(/^(https?:\/\/)?[^\/]*/, ''))) ? 'a link to a program'
-              : links.length && has(handout) ? 'a link handed out as a fix or with a password'
+              : !contributor && links.length && has(handout) ? 'a link handed out as a fix or with a password'
+              : !contributor && !logs && has(archive) && has(handout) ? 'an archive handed out as a fix or with a password'
               : comment && links.length && await newcomer() ? 'a link from a new account or from who never wrote here'
               : null
             if (!reason) return
