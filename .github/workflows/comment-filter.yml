@@ -1,0 +1,119 @@
+# Removes what bots leave under the issues as the "fix": commands to paste, or links to what they want opened. Nothing
+# here ever needs a command, so a comment goes for as little as the name of a console, even in a warning about it. What
+# repeats the owner's words is left alone. An issue is emptied, closed, locked and given to the owner to delete, as a
+# workflow cannot: its edit history keeps the text. The text is only matched, never run.
+# GitHub starts this from the default branch only, whatever the other branches have.
+name: Comment filter
+
+on:
+  issues:
+    types: [opened, edited]
+  issue_comment:
+    types: [created, edited]
+  discussion_comment:
+    types: [created, edited]
+
+permissions:
+  issues: write
+  pull-requests: write
+  discussions: write
+
+jobs:
+  filter:
+    if: ${{ !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association || github.event.issue.author_association) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9.0.0
+        with:
+          script: |
+            const { comment, issue, discussion } = context.payload
+            const thread = issue ?? discussion
+            const { title, body, node_id: id, user, author_association: role } = comment ?? issue
+            const { post, all } = await github.graphql(`
+              query($id: ID!, $thread: ID!) {
+                post: node(id: $id) { ... on Comment { bodyText } }
+                all: node(id: $thread) {
+                  ...Post
+                  ... on Issue { comments(last: 100) { nodes { ...Post } } }
+                  ... on PullRequest { comments(last: 100) { nodes { ...Post } } }
+                  ... on Discussion { comments(last: 100) { nodes { ...Post replies(last: 100) { nodes { ...Post } } } } }
+                }
+              }
+              fragment Post on Comment { id body bodyText authorAssociation author { login } }`, { id, thread: thread.node_id })
+            const posts = [all, ...all.comments.nodes.flatMap((p) => [p, ...(p.replies?.nodes ?? [])])]
+
+            // Both as written and as the page shows it, without the lines that are the owner's.
+            const flat = (text) => text.replace(/\s+/g, ' ').trim()
+            const owners = posts.filter((p) => p.authorAssociation === 'OWNER').flatMap((p) => [flat(p.body), flat(p.bodyText)])
+            const theirs = (text) => (text ?? '').split('\n')
+              .filter((line) => !owners.some((words) => words.includes(flat(line.replace(/^[\s>]+/, ''))))).join('\n')
+            // Letters of other alphabets that look like Latin ones, and the marks and joins that split a word.
+            const twins = Object.fromEntries([...'авекмнорстухіјѕԁһӏԛԝαβεικνορτυχ'].map((c, i) => [c, 'abekmhopctyxijsdhlqwabeikvoptyx'[i]]))
+            const plain = (text) => flat(text.normalize('NFKD').replace(/[\p{M}\p{Cf}`^]/gu, '')
+              .replace(/[\u0370-\u052f]/g, (c) => twins[c.toLowerCase()] ?? c)).replace(/["'] *\+ *["']/g, '')
+              .replace(/\b(sudo +)?chmod +[augo]*\+x\b/g, '')  // how a player starts the game on Linux
+            const written = theirs(body)
+            const texts = [title ?? '', written, theirs(post?.bodyText)].map(plain)
+            const has = (...patterns) => patterns.some((pattern) => texts.some((text) => pattern.test(text)))
+
+            // A name however it is written: P0wer$hell, C.M.D, p o w e r s h e l l.
+            const shapes = { a: '[a4@]', e: '[e3]', i: '[i1l|!]', l: '[l1i|!]', o: '[o0]', s: '[s5$]', t: '[t7]' }
+            const name = (word) =>
+              new RegExp(`(?<![a-z0-9])${[...word].map((c) => shapes[c] ?? c).join('[\\W_]{0,3}')}(?![a-z0-9])`, 'i')
+            const consoles = ['powershell', 'pwsh', 'cmd', 'commandprompt', 'terminal', 'simbolodelsistema', 'promptdecomando',
+              'invitedecommande', 'invitedecommandes'].map(name)
+            const commands = [
+              /\bwin(dows)?[ _-]*(key|logo|tecla)?[ _-]*\+[ _-]*[rx]\b/i,
+              /\b(run|ejecutar|executar) (dialog|box|prompt)\b/i,
+              /\b(iex|irm|iwr|gcm|curl|wget|chmod|sudo|bash|zsh|xterm|konsole|netcat|wmic|vssadmin|bcdedit|icacls|takeown|netsh)\b/i,
+              /\b(taskkill|regedit|mshta|certutil|bitsadmin|regsvr32|rundll32|msiexec|wscript|cscript|schtasks|osascript)\b/i,
+              /\b(invoke|start|stop|new|set|get|add|remove|import|expand|register|out|copy|move)-(process|object|expression|webrequest|restmethod|bitstransfer|mppreference|item|itemproperty|executionpolicy|childitem|content|alias|command|scheduledtask|service|archive|module)\b/i,
+              /\b(reg(\.exe)? +(add|delete|import)|rm +-[rf]+|(rd|rmdir) +\/s|del +\/[a-z]|(python3?|node|perl|ruby|php) +-[ce]|base64 +(-d|--decode))\b/i,
+              /\b(start(\.exe)? +""|(start|explorer)\.exe) *(https?:|\\\\)/i,
+              /\b(downloadstring|downloadfile|net\.webclient|frombase64string|(javascript|vbscript):)/i,
+              /\$env:|\$\(|\[(scriptblock|char|convert)\]|\| *((sudo|env) +)*(\/[^ ]*\/)?(ba|z|da|k)?sh\b/i,
+              /\{\d+\}[^ ]*["'] *\)? *-f\b/i,  // a word put together from pieces
+              /(&|(^|[ ;|{(])\.) *\( *(["'(]|\$[a-z{(])/i,
+            ]
+            const paste = /\b(paste this|copy (and|&) paste|ctrl ?\+ ?v|(run|execute|type|enter) (this|the|these) (following|command|code|script|line)s?|pega est[eo]|copia y pega|cole (isso|este)|(ejecuta|execute) (este|el|o) (comando|codigo))\b/i
+            // Code in one line: a longer block is a log.
+            const code = /`[^`\n]*[$|&%{}<>^~@][^`\n]*`|```[^\n]*\n[^`\n]*[$|&%{}<>^~@][^`\n]*\n?```/
+            const handout = /\b(password|contrasena|senha|(download|get|grab|install|run|descarga|baixe) ((the|this|my|el|este|o) )?(fix|patch|tool|installer|update|loader|crack|arreglo|parche))\b/i
+
+            // Links that never count: these projects, files attached here, issues, the store, videos, pictures and drivers.
+            const known = /^(https?:\/\/)?(github\.com\/(SickSartori|user-attachments|notifications|[\w.-]+\/[\w.-]+\/(issues|pull|discussions))|(private-)?user-images\.githubusercontent\.com|([\w-]+\.)*(recomplauncher|microsoft|xbox|nvidia|amd|intel|youtube|imgur|ko-fi)\.com|recomp\.fyi|aka\.ms|youtu\.be)(?=[\/?#]|$)/i
+            const links = texts.flatMap((text) => text.match(/\b(https?:\/\/|www\.)[^\s<>()[\]"']+/gi) ?? [])
+              .map((link) => link.replace(/[.,;:!?*_~]+$/, '')).filter((link) => !known.test(link))
+            const program = /\.(exe|msi|msix|appx|bat|cmd|ps1|vbs|js|hta|scr|lnk|jar|com|reg|sh|dmg|pkg|deb|rpm)$/i
+
+            const newcomer = async () => {
+              if (role === 'CONTRIBUTOR' || thread.user.login === user.login) return false
+              const { data: account } = await github.rest.users.getByUsername({ username: user.login })
+              if (Date.now() - new Date(account.created_at) < 30 * 24 * 3600 * 1000) return true
+              if (posts.some((p) => p.author?.login === user.login && p.id !== id)) return false
+              const { data: found } = await github.rest.search.issuesAndPullRequests({
+                q: `repo:${context.repo.owner}/${context.repo.repo} is:issue involves:${user.login}` })
+              return !found.items.some((other) => other.number !== thread.number)
+            }
+
+            const reason = has(...consoles) ? 'it names a console'
+              : has(...commands) ? 'a command or a line of code'
+              : has(paste) && code.test(written.replace(/\r/g, '')) ? 'something to paste or run'
+              : links.some((link) => program.test(unescape(link.replace(/[?#].*/, '')).replace(/^(https?:\/\/)?[^\/]*/, ''))) ? 'a link to a program'
+              : links.length && has(handout) ? 'a link handed out as a fix or with a password'
+              : comment && links.length && await newcomer() ? 'a link from a new account or from who never wrote here'
+              : null
+            if (!reason) return
+            if (comment) {
+              await github.graphql(`mutation($id: ID!) {
+                delete${discussion ? 'Discussion' : 'Issue'}Comment(input: { id: $id }) { clientMutationId } }`, { id })
+            } else {
+              const target = { ...context.repo, issue_number: issue.number }
+              await github.rest.issues.update({ ...target, title: 'Removed by the comment filter', state: 'closed',
+                state_reason: 'not_planned', assignees: [context.repo.owner],
+                body: 'This issue had a command, the name of a console (PowerShell, CMD, terminal) or a link that looked ' +
+                  'unsafe. If it was a real report, please open it again without that.' })
+              await github.rest.issues.lock({ ...target, lock_reason: 'spam' })
+            }
+            core.notice(`Removed what ${user.login} wrote: ${reason}`)
