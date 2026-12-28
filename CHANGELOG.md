@@ -24,11 +24,11 @@
 - **The squares behind LOADING reach its letters again** (issue 36): in 16:9 and 21:9 the box and the word had their right
   shape and the squares behind them did not, so they were wider and started halfway through the word. They are square
   again, and there they fill the whole box: the Xbox leaves its left side and its corners black, and so does 4:3 here.
-- **Sounds that stop being heard after some hours**: when a sound of the street starts in the place of one that has just
-  ended, as in a big crash, the game can forget the voice the old one held, one of 168. In the logs of four players they
-  were all gone, and most sounds with them. mc3port now gives that voice back. It happened here once in four minutes of
-  driving; made to happen at every sound, it used up the voices in 40 seconds, and no longer does. Whether it is all that
-  happened to those players is not known yet.
+- **A sound's voice the game could lose is given back**: when a sound of the street starts in the place of one that has
+  just ended, as in a big crash, the game can forget the voice the old one held, one of 168. It happened here once in four
+  minutes of driving; made to happen at every sound, it used up the voices in 15 seconds and the sounds went missing, and
+  now it doesn't. It may be part of what some players hear after a long session, when sounds go missing: in the logs of
+  four of them nearly all the voices were gone. Those logs show more than this explains.
 - **With Wine the picture is right**: old pictures showed through the sky and the cars' paint, and HUD mc3port had no
   dials, because Wine leaves out the way mc3port cleared the picture. Proton was not touched by it.
 - **Without Vulkan under Proton, mc3port says what is missing** instead of closing with nothing on the screen.
