@@ -18,7 +18,8 @@ mkdir -p "$dest" "$bin" "$apps"
 rm -rf "$dest/licenses" "$dest/docs" "$dest"/*.md "$dest/LICENSE"
 # The package's shaders come from Microsoft's compiler, and compiler.txt says so: without it mc3.exe takes them for Wine's, some
 # of which are wrong, and removes them all. Those already there from another compiler, or from who knows which, go now.
-[ "$(cat "$dest/shader_cache/compiler.txt" 2>/dev/null)" = microsoft ] || rm -rf "$dest/shader_cache"
+# mc3.exe writes that line too, ended as Windows does.
+[ "$(cat "$dest/shader_cache/compiler.txt" 2>/dev/null | tr -d '\r')" = microsoft ] || rm -rf "$dest/shader_cache"
 mkdir -p "$dest/shader_cache" && echo microsoft > "$dest/shader_cache/compiler.txt"
 # The whole package: the program, its pictures, translations and shaders. What the player added there stays, and
 # settings and saves of a game played in this folder do not take the place of the installed ones.
