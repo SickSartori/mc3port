@@ -24,6 +24,7 @@
 #include "pc/nv2a.h"
 #include "pc/renderer_d3d11.h"
 #include "pc/settings.h"
+#include "pc/xact_voices.h"
 
 namespace xport::pc {
 namespace {
@@ -685,14 +686,21 @@ uint32_t xact_list_length(const uint8_t* head) {
     return count;
 }
 
+// The game's 80 sound slots (0x564508, 0xBC bytes each) begin with the source that places the slot's sound: a voice too.
+uint32_t slots_with_source() {
+    uint32_t count = 0;
+    for (uint32_t slot = 0; slot < 80; ++slot) count += *reinterpret_cast<const uint32_t*>(0x564508 + slot * 0xBC) != 0;
+    return count;
+}
+
 void log_xact_state(const char* what) {
     const uint8_t* engine = *reinterpret_cast<const uint8_t* const*>(0x410FA8);
     if (!engine) return;
     const auto value = [engine](uint32_t at) { return *reinterpret_cast<const uint32_t*>(engine + at); };
     log_line("xact: %s: %u 2D and %u 3D voices free, %u released voices kept, %u waiting for a read, %u wave banks, "
-             "%u sounds",
+             "%u sounds, %u slots with a source",
              what, value(0x80), value(0x88), xact_list_length(engine + 0x1C), xact_list_length(engine + 0x24),
-             xact_list_length(engine + 0x44), xact_list_length(engine + 0x5C));
+             xact_list_length(engine + 0x44), xact_list_length(engine + 0x5C), slots_with_source());
 }
 
 void log_wave_bank_failure(int32_t result) {
@@ -1678,8 +1686,14 @@ const Patch kPatches[] = {
 
 }  // namespace
 
-// MC3_TRACE_XACT=1: XACT's counts every 10 s (diagnostic), from DirectSoundDoWork on the game's thread.
-void trace_xact() {
+// From DirectSoundDoWork, on the game's thread and inside XACT's lock (0x4073D9). MC3_TRACE_XACT=1 (diagnostic): XACT's
+// counts every 10 s as well.
+void watch_xact_voices() {
+    static uint64_t report_at = 0;
+    const uint8_t* engine = *reinterpret_cast<const uint8_t* const*>(0x410FA8);
+    if (engine && voices_running_out(*reinterpret_cast<const uint32_t*>(engine + 0x80), GetTickCount64(), report_at)) {
+        log_xact_state("few voices left");
+    }
     static const bool enabled = GetEnvironmentVariableA("MC3_TRACE_XACT", nullptr, 0) != 0;
     static uint64_t next = 0;
     if (!enabled || GetTickCount64() < next) return;

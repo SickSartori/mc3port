@@ -29,6 +29,8 @@
 
 - **On RecompLauncher** the game's page has a button for the mods folder and says what PC the game needs, and a crash is no
   longer explained as Direct3D 11 not starting: the two ended with the same exit code.
+- **The log says what holds the game's sound voices** when few of them have been free for ten seconds, for the reports of
+  sounds that go missing.
 
 ## 0.4.5 (2026-12-26)
 

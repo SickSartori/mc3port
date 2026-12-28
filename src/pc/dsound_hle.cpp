@@ -372,7 +372,7 @@ HRESULT32 __stdcall DirectSoundCreateStream(const XDsStreamDesc* desc, uint32_t*
 
 // Delivers stream packet callbacks on the calling game thread, as the Xbox does from its DirectSound work.
 void __stdcall DirectSoundDoWork() {
-    trace_xact();
+    watch_xact_voices();
     std::vector<CompletedPacket> completed;
     {
         GameLock lock(audio_lock());
