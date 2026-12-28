@@ -32,6 +32,8 @@
 - **With Wine the picture is right**: old pictures showed through the sky and the cars' paint, and HUD mc3port had no
   dials, because Wine leaves out the way mc3port cleared the picture. Proton was not touched by it.
 - **Without Vulkan under Proton, mc3port says what is missing** instead of closing with nothing on the screen.
+- **The Linux package's script installs all of the package**: the ready-made shaders, the HUDs' pictures, the launcher's
+  backgrounds and the Brazilian Portuguese translation were left out.
 
 ### Changed
 
