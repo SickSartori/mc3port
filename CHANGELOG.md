@@ -29,6 +29,9 @@
   were all gone, and most sounds with them. mc3port now gives that voice back. It happened here once in four minutes of
   driving; made to happen at every sound, it used up the voices in 40 seconds, and no longer does. Whether it is all that
   happened to those players is not known yet.
+- **With Wine the picture is right**: old pictures showed through the sky and the cars' paint, and HUD mc3port had no
+  dials, because Wine leaves out the way mc3port cleared the picture. Proton was not touched by it.
+- **Without Vulkan under Proton, mc3port says what is missing** instead of closing with nothing on the screen.
 
 ### Changed
 

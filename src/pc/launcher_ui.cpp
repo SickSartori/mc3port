@@ -1562,7 +1562,8 @@ std::vector<char> load_font_resource(int id) {
 
 bool Launcher::start_graphics() {
     const D3D_FEATURE_LEVEL levels[] = {D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_0};
-    if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels, 2,
+    if (!dxgi_starts() ||
+        FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels, 2,
                                  D3D11_SDK_VERSION, &device_, nullptr, &context_))) {
         return false;
     }
