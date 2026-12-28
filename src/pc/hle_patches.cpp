@@ -687,6 +687,10 @@ uint32_t xact_list_length(const uint8_t* head) {
 }
 
 // The game's 80 sound slots (0x564508, 0xBC bytes each) begin with the source that places the slot's sound: a voice too.
+// A slot that gets a new source writes it over the old one (0x33A47D), which it releases only once a frame, if its sound
+// has ended by then (0x33A6F0): the voice of a source lost that way never came back.
+uint32_t g_lost_sources_freed = 0, g_lost_sources_held = 0;  // held: by its sound, which frees it when it ends
+
 uint32_t slots_with_source() {
     uint32_t count = 0;
     for (uint32_t slot = 0; slot < 80; ++slot) count += *reinterpret_cast<const uint32_t*>(0x564508 + slot * 0xBC) != 0;
@@ -698,9 +702,10 @@ void log_xact_state(const char* what) {
     if (!engine) return;
     const auto value = [engine](uint32_t at) { return *reinterpret_cast<const uint32_t*>(engine + at); };
     log_line("xact: %s: %u 2D and %u 3D voices free, %u released voices kept, %u waiting for a read, %u wave banks, "
-             "%u sounds, %u slots with a source",
+             "%u sounds, %u slots with a source, %u lost sources released (%u still playing)",
              what, value(0x80), value(0x88), xact_list_length(engine + 0x1C), xact_list_length(engine + 0x24),
-             xact_list_length(engine + 0x44), xact_list_length(engine + 0x5C), slots_with_source());
+             xact_list_length(engine + 0x44), xact_list_length(engine + 0x5C), slots_with_source(),
+             g_lost_sources_freed + g_lost_sources_held, g_lost_sources_held);
 }
 
 void log_wave_bank_failure(int32_t result) {
@@ -729,6 +734,27 @@ __declspec(naked) void register_streamed_wave_bank_original() {
         push 0x00405A80
         ret
     }
+}
+
+__declspec(naked) void create_sound_source_original() {
+    __asm {
+        push esi
+        push edi
+        push 0x00407515
+        push 0x00405A80
+        ret
+    }
+}
+
+// IXACTEngine::CreateSoundSource, which only the slots' code calls: the source still in the slot is released first.
+int32_t __stdcall create_sound_source(void* engine, uint32_t flags, void** source) {
+    if (*source) {
+        const uint32_t references = reinterpret_cast<uint32_t(__stdcall*)(void*)>(0x4079FB)(*source);
+        ++(references ? g_lost_sources_held : g_lost_sources_freed);
+        *source = nullptr;
+    }
+    using Function = int32_t(__stdcall*)(void*, uint32_t, void**);
+    return reinterpret_cast<Function>(&create_sound_source_original)(engine, flags, source);
 }
 
 int32_t __stdcall register_wave_bank(void* engine, void* data, uint32_t size, void** bank) {
@@ -1600,6 +1626,8 @@ const JumpPatch kJumpPatches[] = {
      reinterpret_cast<const void*>(&speedometer_hook)},
     {"rev counter, for the HUD", 0x000D3C34, {0x8B, 0x8B, 0x3C, 0x04, 0x00, 0x00},
      reinterpret_cast<const void*>(&rev_counter_hook)},
+    {"XACT CreateSoundSource", 0x0040750E, {0x56, 0x57, 0xE8, 0x6B, 0xE5, 0xFF, 0xFF},
+     reinterpret_cast<const void*>(&create_sound_source)},
     {"XACT RegisterWaveBank", 0x00407590, {0x56, 0x57, 0xE8, 0xE9, 0xE4, 0xFF, 0xFF},
      reinterpret_cast<const void*>(&register_wave_bank)},
     {"XACT RegisterStreamedWaveBank", 0x004075D3, {0x56, 0x57, 0xE8, 0xA6, 0xE4, 0xFF, 0xFF},
