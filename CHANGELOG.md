@@ -29,6 +29,10 @@
   minutes of driving; made to happen at every sound, it used up the voices in 15 seconds and the sounds went missing, and
   now it doesn't. It may be part of what some players hear after a long session, when sounds go missing: in the logs of
   four of them nearly all the voices were gone. Those logs show more than this explains.
+- **At a low volume, loud effects no longer cover the music** (issue 71): mc3port turns down the effects when crashes and
+  scraping pile up, so that the music stays audible, but it did so after applying the volume, and at a low one it never
+  stepped in: at 5%, in that issue's log, scraping reached nine times the level it should have next to the music. The
+  balance is now the same at every volume. At 100 nothing changes. It may not be all of the popping that issue is about.
 - **With Wine the picture is right**: old pictures showed through the sky and the cars' paint, and HUD mc3port had no
   dials, because Wine leaves out the way mc3port cleared the picture. Proton was not touched by it.
 - **Without Vulkan under Proton, mc3port says what is missing** instead of closing with nothing on the screen.

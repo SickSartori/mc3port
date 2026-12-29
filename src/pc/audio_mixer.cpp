@@ -429,13 +429,14 @@ void mix(float* out, uint32_t frames) {
     loading_music_mix(out, frames, kOutputRate);
     // Master level, then the effects' limiter on their own, then both added and the last limiter (LimitedBuses) for
     // the moments when a loud effect and a loud music peak fall together. With headroom and mix-in voices applied the
-    // game's own levels leave room, so little is taken off. Read every chunk: the in-game menu changes it.
-    const float master_gain = kFullVolumeGain * std::clamp(setting("volume"), 0.0f, 100.0f) / 100.0f;
+    // game's own levels leave room, so little is taken off.
     for (uint32_t i = 0; i < frames * 2; ++i) {
-        out[i] *= master_gain;
-        effects[i] *= master_gain;
+        out[i] *= kFullVolumeGain;
+        effects[i] *= kFullVolumeGain;
     }
-    const LimitedBuses::Turned turned = g_buses.combine(out, effects, frames);
+    // The volume is read every chunk: the in-game menu changes it.
+    const float volume = std::clamp(setting("volume"), 0.0f, 100.0f) / 100.0f;
+    const LimitedBuses::Turned turned = g_buses.combine(out, effects, frames, volume);
     g_statistics.limited_effects += turned.effects;
     g_statistics.limited_samples += turned.mix;
     float peak = 0;
