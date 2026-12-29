@@ -31,7 +31,7 @@
   four of them nearly all the voices were gone. Those logs show more than this explains.
 - **HUD mc3port no longer flickers on a slow PC, nor goes away when the game stops for a moment**: when frames took longer
   than a tenth of a second, the last picture, shown again meanwhile, counted as new frames, and the dials and the radar went
-  away until the next one. On integrated graphics at 20 to 35 fps they did so 22 times in 48 seconds, and now not once.
+  away until the next one. On an overloaded PC, at 7 to 17 fps, they did so 22 times in 48 seconds, and now not once.
 - **At a low volume, loud effects no longer cover the music** (issue 71): mc3port turns down the effects when crashes and
   scraping pile up, so that the music stays audible, but it did so after applying the volume, and at a low one it never
   stepped in: at 5%, in that issue's log, scraping reached nine times the level it should have next to the music. The
