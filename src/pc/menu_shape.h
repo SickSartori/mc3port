@@ -40,9 +40,10 @@ public:
         drawn_ = true;
         place(left, right, width);
         const float wide = right - left, tall = bottom - top;
-        ++now_.sizes[key(quarters(wide), quarters(tall))];
+        Alike& same = now_.sizes[key(quarters(wide), quarters(tall))];
+        ++same.count, same.left = std::min(same.left, left);
         // A small piece across a side; not a square of a pattern, which lies anywhere.
-        if (wide >= 2 * strip || tall >= strip || alike(wide, tall) >= kPatternAlike) return;
+        if (wide >= 2 * strip || tall >= strip || alike(wide, tall).count >= kPatternAlike) return;
         for (int side = 0; side < 2; ++side) {
             const float x = side ? width : 0.0f;
             if (left < x - 0.6f && right > x - 0.6f && (side == 0 || left < x + 0.6f)) now_.bands[side].take(top, bottom);
@@ -75,17 +76,23 @@ public:
     // no more, and the pause menu's drawn curve has pieces half a pixel off its header's squares.
     // Of the frame before too, the larger: the garage now and then draws a frame without its grey squares, and the
     // next one's would be narrowed as letters for a frame.
-    int alike(float width, float height) const {
-        int most = 0;
+    // And where the first of them starts, of either frame.
+    struct Alike {
+        int count = 0;
+        float left = 1e9f;
+    };
+    Alike alike(float width, float height) const {
+        Alike most;
         for (const auto* sizes : {&last_.sizes, &earlier_sizes_}) {
             int count = 0;
             for (long dx = -1; dx <= 1; ++dx) {
                 for (long dy = -1; dy <= 1; ++dy) {
                     const auto found = sizes->find(key(quarters(width) + dx, quarters(height) + dy));
-                    if (found != sizes->end()) count += found->second;
+                    if (found == sizes->end()) continue;
+                    count += found->second.count, most.left = std::min(most.left, found->second.left);
                 }
             }
-            most = std::max(most, count);
+            most.count = std::max(most.count, count);
         }
         return most;
     }
@@ -101,7 +108,7 @@ private:
         void take(float from, float to) { top = std::min(top, from), bottom = std::max(bottom, to); }
     };
     struct Frame {
-        std::unordered_map<uint64_t, int> sizes;
+        std::unordered_map<uint64_t, Alike> sizes;
         Band bands[2];
         float leftmost = 1e9f;
         bool off_right = false;
@@ -169,7 +176,10 @@ inline PieceShape menu_piece_shape(float left, float right, float top, float bot
     if (textured) {
         if (covers) return {};
     } else {
-        if (seen.alike(right - left, bottom - top) >= kPatternAlike) return {};
+        // Not one that starts away from the left side: the squares behind LOADING (30, from 463 of 720) go with their
+        // box and its letters, or they start short of the L (issue 36).
+        const auto pattern = seen.alike(right - left, bottom - top);
+        if (pattern.count >= kPatternAlike && pattern.left < width / 5) return {};
         const float strip = width * (1 - narrow) / 2;
         if (left < strip && (right <= strip || covers) && seen.by_a_line(0, top, bottom)) return {};
         if (right > width - strip && (left >= width - strip || covers) && seen.by_a_line(1, top, bottom)) return {};
@@ -188,6 +198,29 @@ inline PieceShape menu_piece_shape(float left, float right, float top, float bot
         return {narrowed(right) / right, 0};
     }
     return {to, middle};
+}
+
+// The squares behind LOADING stand in steps, 9, 10 and 11 to a row: the game leaves the box black in its upper left corner,
+// along its left side and by the rounded corner. Asked on 27 Dec 2026: the squares all over the box. Each place left bare is
+// filled with a copy of the square three further on in its row, with that one's colour. `add`(across, left, top, right,
+// bottom) for the square drawn at `left` and `top`, once its narrowing by `factor` is known: how far the copy goes and
+// what of the screen it shows in, the box's black. Its lower left corner is round, 30 by 18 (measured on the picture),
+// and followed half a pixel at a time. Positions are of a picture of 720 by 480.
+template <class Add>
+void loading_square_copies(float left, float top, float factor, Add add) {
+    constexpr float kFirst = 462.7f, kAcross = 24.57f, kFirstRow = 29.2f, kDown = 21.45f, kWide = 20.2f;
+    constexpr float kBoxLeft = 448.6f, kBoxBottom = 92.3f, kRoundWide = 30, kRoundTall = 18;
+    const long row = std::lround((top - kFirstRow) / kDown), column = std::lround((left - kFirst) / kAcross) - 3;
+    if (row < 0 || row > 2 || column < -1 || column >= 2 - row) return;
+    const auto shown = [&](float x) { return 360 + (x - 360) * factor; };
+    const float across = -3 * kAcross * factor, round_top = kBoxBottom - kRoundTall;
+    add(across, shown(kBoxLeft), 0.0f, 720.0f, row < 2 ? 480.0f : round_top);
+    for (float y = round_top; row == 2 && y < kBoxBottom; y += 0.5f) {
+        const float down = std::min(1.0f, (y + 0.5f - round_top) / kRoundTall);
+        const float edge = kBoxLeft + kRoundWide * (1 - std::sqrt(1 - down * down));
+        if (edge >= kFirst + column * kAcross + kWide) break;
+        add(across, shown(edge), y, 720.0f, y + 0.5f);
+    }
 }
 
 // The map's own texts: its title, the column on the left (the city, the car, the legend) and the prompt under it. In a

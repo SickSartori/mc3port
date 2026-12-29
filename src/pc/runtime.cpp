@@ -45,6 +45,7 @@
 #include "pc/nic.h"
 #include "pc/mmio.h"
 #include "pc/nv2a.h"
+#include "pc/renderer_d3d11.h"
 #include "pc/paths.h"
 #include "pc/physical_memory.h"
 #include "pc/privileged.h"
@@ -510,7 +511,7 @@ void log_host() {
              system.dwNumberOfProcessors, static_cast<unsigned long long>(memory.ullTotalPhys >> 20));
 
     Microsoft::WRL::ComPtr<IDXGIFactory1> factory;
-    if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory)))) {
+    if (!dxgi_starts() || FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory)))) {
         log_line("host: no DXGI factory");
         return;
     }
@@ -598,17 +599,18 @@ void log_graphics_layer() {
     }
 }
 
-// mc3.exe --check-graphics: whether Direct3D 11 can start here, without the game. Exit code 0 when it can, 3 when not
-// (the Linux install script asks, to say what is missing before the first black window).
+// mc3.exe --check-graphics: whether Direct3D 11 can start here, without the game. Exit code 0 when it can, 4 when not
+// (the Linux install script asks, to say what is missing before the first black window). Not 3: abort() ends with it.
 void check_graphics_if_asked() {
     if (!std::wcsstr(GetCommandLineW(), L"--check-graphics")) return;
     Microsoft::WRL::ComPtr<ID3D11Device> device;
     const D3D_FEATURE_LEVEL level = D3D_FEATURE_LEVEL_11_0;
-    const HRESULT result = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, &level, 1, D3D11_SDK_VERSION,
-                                             &device, nullptr, nullptr);
+    const HRESULT result = !dxgi_starts() ? DXGI_ERROR_UNSUPPORTED
+                                          : D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, &level, 1,
+                                                              D3D11_SDK_VERSION, &device, nullptr, nullptr);
     log_line("graphics check: Direct3D 11 %s (%08lX)", SUCCEEDED(result) ? "starts" : "does not start",
              static_cast<unsigned long>(result));
-    end_process(SUCCEEDED(result) ? 0 : 3);
+    end_process(SUCCEEDED(result) ? 0 : 4);
 }
 
 DWORD WINAPI xbox_main_thread(void* parameter) {

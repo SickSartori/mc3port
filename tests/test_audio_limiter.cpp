@@ -112,6 +112,17 @@ void test_an_impact_turns_down_the_effects_and_not_the_music() {
     CHECK(loudest <= LimitedBuses::kMixCeiling + 0.0001f);
 }
 
+void test_a_low_volume_keeps_the_balance() {
+    std::vector<float> full = sine(0.5f, 220, 0.8), low = full;
+    std::vector<float> effects = impact(4.4f, 0.2, 0.4, 0.8), same_effects = effects;
+    LimitedBuses at_full, at_low;
+    at_full.combine(full.data(), effects.data(), static_cast<uint32_t>(full.size() / 2));
+    at_low.combine(low.data(), same_effects.data(), static_cast<uint32_t>(low.size() / 2), 0.05f);
+    bool same = true;
+    for (size_t i = 0; i < full.size(); ++i) same = same && low[i] == full[i] * 0.05f;
+    CHECK(same);
+}
+
 void test_engine_level_effects_are_left_alone() {
     const std::vector<float> music = sine(0.5f, 220, 0.5);
     const std::vector<float> effects = sine(0.3f, 130, 0.5);  // together under the last ceiling
@@ -132,6 +143,7 @@ int main() {
     test_quiet_signal_is_only_delayed();
     test_loud_signal_stays_under_the_ceiling_and_recovers();
     test_an_impact_turns_down_the_effects_and_not_the_music();
+    test_a_low_volume_keeps_the_balance();
     test_engine_level_effects_are_left_alone();
     return test_result();
 }

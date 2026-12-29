@@ -89,11 +89,13 @@ public:
     };
 
     // Adds `effects` to `music`, both of `frames` stereo frames, and leaves the sum in `music`. `effects` is left limited.
-    Turned combine(float* music, float* effects, uint32_t frames) {
+    // `volume` comes after the limiters: before them, a low one kept loud effects under their ceiling, and they covered the music.
+    Turned combine(float* music, float* effects, uint32_t frames, float volume = 1) {
         Turned turned;
         turned.effects = effects_.process(effects, frames);
         for (uint32_t i = 0; i < frames * 2; ++i) music[i] += effects[i];
         turned.mix = mix_.process(music, frames);
+        for (uint32_t i = 0; i < frames * 2; ++i) music[i] *= volume;
         return turned;
     }
 

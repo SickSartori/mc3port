@@ -10,12 +10,12 @@
 #include <vector>
 
 #include "pc/decal_pages.h"
-#include "pc/game_pause.h"
 #include "pc/hle_patches.h"
 #include "pc/hud.h"
 #include "pc/input_hle.h"
 #include "pc/log.h"
 #include "pc/menu_shape.h"
+#include "pc/nv2a.h"
 #include "pc/physical_memory.h"
 #include "pc/renderer_d3d11.h"
 #include "pc/settings.h"
@@ -392,6 +392,16 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
                                      width, menu_narrow, texture != 0, g_menu_pieces, wider, scene_now);
         }
         if (shape.factor != 1) n.factor = shape.factor, n.anchor = shape.anchor;
+        // The only pattern narrowed: the squares behind LOADING (menu_piece_shape), 20.2 by 18.
+        if (shape.factor != 1 && !texture && !scene_now && width == 720 && std::fabs(right - left - 20.2f) < 1 &&
+            std::fabs(bottom - top - 18) < 1 &&
+            g_menu_pieces.alike(right - left, bottom - top).count >= kPatternAlike) {
+            static RendererCopy copies[40];  // read before the next draw
+            n.copies = copies;
+            loading_square_copies(left, top, shape.factor, [&](float across, float l, float t, float r, float b) {
+                if (n.copy_count < static_cast<int>(std::size(copies))) copies[n.copy_count++] = {across, l, t, r, b};
+            });
+        }
         if (shape.grow != 1) n.factor_y = shape.grow, n.anchor_y = kPanelMiddle * height;
     }
     // Over the HUD on a screen wider than 16:9, the race's texts (its prompts, the countdown, the time and the place)
@@ -646,9 +656,13 @@ void renderer_game_draw(const SurfaceState& surface, const DrawState& state, flo
 }
 
 void renderer_game_frame_shown() {
-    // Under the in-game menu the same frame is shown again and again: counted, the HUD's dials were forgotten (it went
-    // away behind the menu) and the game's own menu was a new one, not yet in shape, in the first frame after.
-    if (game_paused()) return;
+    // Only the game's own frames count, not its last picture presented again: every blank under the in-game menu (F1), where
+    // the HUD's dials were forgotten and the game's own menu was a new one, not yet in shape, in the first frame after; and
+    // ten times a second while a frame takes longer than that (service_present), where the HUD went away until the next one.
+    static uint32_t counted = 0;
+    const uint32_t shown = nv2a_frames_shown();
+    if (shown == counted) return;
+    counted = shown;
     ++g_frame;
     ++g_presents_since_menu;
     hud_frame_shown();

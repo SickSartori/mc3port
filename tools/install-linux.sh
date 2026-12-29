@@ -14,9 +14,18 @@ command -v wine >/dev/null 2>&1 || { echo "wine not found: install Wine first (R
 echo "Using $(wine --version 2>/dev/null || echo 'a Wine that does not say its version')."
 
 mkdir -p "$dest" "$bin" "$apps"
-cp -f "$here/mc3.exe" "$here/mc3runtime.dll" "$here/d3dcompiler_47_microsoft.dll" "$here/mc3port.png" "$here/README.txt" "$dest/"
 # Up to 0.3.0 the documents were next to mc3.exe; they are in docs now.
-rm -rf "$dest/licenses" "$dest/docs" "$dest"/*.md "$dest/LICENSE" && cp -r "$here/docs" "$dest/"
+rm -rf "$dest/licenses" "$dest/docs" "$dest"/*.md "$dest/LICENSE"
+# The package's shaders come from Microsoft's compiler, and compiler.txt says so: without it mc3.exe takes them for Wine's, some
+# of which are wrong, and removes them all. Those already there from another compiler, or from who knows which, go now.
+# mc3.exe writes that line too, ended as Windows does.
+[ "$(cat "$dest/shader_cache/compiler.txt" 2>/dev/null | tr -d '\r')" = microsoft ] || rm -rf "$dest/shader_cache"
+mkdir -p "$dest/shader_cache" && echo microsoft > "$dest/shader_cache/compiler.txt"
+# The whole package: the program, its pictures, translations and shaders. What the player added there stays, and
+# settings and saves of a game played in this folder do not take the place of the installed ones.
+for item in "$here"/*; do
+    case ${item##*/} in install.sh | mc3port.ini | xbox_hdd | logs | prefix*) ;; *) cp -rf "$item" "$dest/" ;; esac
+done
 # Settings, saves, log and shader cache next to mc3.exe (README.md, "Portable"): everything in one folder.
 : > "$dest/portable.txt"
 
@@ -28,7 +37,7 @@ if [ ! -f "$WINEPREFIX/system.reg" ]; then
     wineserver -w
 fi
 
-# Whether Direct3D 11 starts in this Wine: mc3.exe --check-graphics ends with code 3 when it does not (any other
+# Whether Direct3D 11 starts in this Wine: mc3.exe --check-graphics ends with code 4 when it does not (any other
 # result, an older mc3.exe included, says nothing). Without it the game's window stays black: said here, with what
 # to install, and the installation goes on all the same.
 graphics=0
@@ -37,7 +46,7 @@ if command -v timeout >/dev/null 2>&1; then
 else
     (cd "$dest" && wine mc3.exe --check-graphics) >/dev/null 2>&1 || graphics=$?
 fi
-if [ "$graphics" -eq 3 ]; then
+if [ "$graphics" -eq 4 ]; then
     echo ""
     echo "WARNING: Direct3D 11 does not start in this Wine, so the game's window would stay black."
     echo "mc3port is a 32-bit program: it needs the 32-bit Vulkan and OpenGL libraries, and a graphics driver with Vulkan."

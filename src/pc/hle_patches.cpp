@@ -24,6 +24,7 @@
 #include "pc/nv2a.h"
 #include "pc/renderer_d3d11.h"
 #include "pc/settings.h"
+#include "pc/xact_voices.h"
 
 namespace xport::pc {
 namespace {
@@ -586,6 +587,44 @@ __declspec(naked) void nitro_gauge_hook() {
     }
 }
 
+// The dials: the speedometer's draw (0xDA500, ebx = the widget, its player at +0xC) where it takes the car (+0x440, its
+// speed in m/s at +0xB0; none in the garage) to turn the needle by speed over the dial's end (one over it at +0x3C), and
+// the rev counter's (0xD3C20) where it takes the engine (+0x43C: its speed at +8 and the most at +0x40, in radians a
+// second). mc3port's HUD shows them in figures and on dials of its own. The same bytes in the European and USA executables.
+void __stdcall speedometer_drawn(const uint8_t* widget) {
+    const uint8_t* car = *reinterpret_cast<const uint8_t* const*>(widget + 0x440);
+    hud_speed(*reinterpret_cast<const uint32_t*>(widget + 0x0C), car ? *reinterpret_cast<const float*>(car + 0xB0) * 2.237f : 0,
+              1 / *reinterpret_cast<const float*>(widget + 0x3C));
+}
+__declspec(naked) void speedometer_hook() {
+    __asm {
+        pushad
+        push ebx
+        call speedometer_drawn
+        popad
+        mov eax, dword ptr [ebx + 440h]  // the 6 bytes the jump covers
+        push 0x000DA51A
+        ret
+    }
+}
+void __stdcall rev_counter_drawn(const uint8_t* widget) {
+    const uint8_t* engine = *reinterpret_cast<const uint8_t* const*>(widget + 0x43C);
+    constexpr float kRpm = 9.5493f;  // a radian a second
+    hud_revs(*reinterpret_cast<const uint32_t*>(widget + 0x0C), *reinterpret_cast<const float*>(engine + 0x08) * kRpm,
+             *reinterpret_cast<const float*>(engine + 0x40) * kRpm);
+}
+__declspec(naked) void rev_counter_hook() {
+    __asm {
+        pushad
+        push ebx
+        call rev_counter_drawn
+        popad
+        mov ecx, dword ptr [ebx + 43Ch]  // the 6 bytes the jump covers
+        push 0x000D3C3A
+        ret
+    }
+}
+
 // The cheats are for one's own games: off in a network one, as the game does with its own "no damage" code.
 bool in_network_game() {
     const auto* session = *reinterpret_cast<const uint8_t* const*>(0x0053F2E0);
@@ -647,14 +686,26 @@ uint32_t xact_list_length(const uint8_t* head) {
     return count;
 }
 
+// The game's 80 sound slots (0x564508, 0xBC bytes each) begin with the source that places the slot's sound: a voice too.
+// A slot that gets a new source writes it over the old one (0x33A47D), which it releases only once a frame, if its sound
+// has ended by then (0x33A6F0): the voice of a source lost that way never came back.
+uint32_t g_lost_sources_freed = 0, g_lost_sources_held = 0;  // held: by its sound, which frees it when it ends
+
+uint32_t slots_with_source() {
+    uint32_t count = 0;
+    for (uint32_t slot = 0; slot < 80; ++slot) count += *reinterpret_cast<const uint32_t*>(0x564508 + slot * 0xBC) != 0;
+    return count;
+}
+
 void log_xact_state(const char* what) {
     const uint8_t* engine = *reinterpret_cast<const uint8_t* const*>(0x410FA8);
     if (!engine) return;
     const auto value = [engine](uint32_t at) { return *reinterpret_cast<const uint32_t*>(engine + at); };
     log_line("xact: %s: %u 2D and %u 3D voices free, %u released voices kept, %u waiting for a read, %u wave banks, "
-             "%u sounds",
+             "%u sounds, %u slots with a source, %u lost sources released (%u still playing)",
              what, value(0x80), value(0x88), xact_list_length(engine + 0x1C), xact_list_length(engine + 0x24),
-             xact_list_length(engine + 0x44), xact_list_length(engine + 0x5C));
+             xact_list_length(engine + 0x44), xact_list_length(engine + 0x5C), slots_with_source(),
+             g_lost_sources_freed + g_lost_sources_held, g_lost_sources_held);
 }
 
 void log_wave_bank_failure(int32_t result) {
@@ -683,6 +734,27 @@ __declspec(naked) void register_streamed_wave_bank_original() {
         push 0x00405A80
         ret
     }
+}
+
+__declspec(naked) void create_sound_source_original() {
+    __asm {
+        push esi
+        push edi
+        push 0x00407515
+        push 0x00405A80
+        ret
+    }
+}
+
+// IXACTEngine::CreateSoundSource, which only the slots' code calls: the source still in the slot is released first.
+int32_t __stdcall create_sound_source(void* engine, uint32_t flags, void** source) {
+    if (*source) {
+        const uint32_t references = reinterpret_cast<uint32_t(__stdcall*)(void*)>(0x4079FB)(*source);
+        ++(references ? g_lost_sources_held : g_lost_sources_freed);
+        *source = nullptr;
+    }
+    using Function = int32_t(__stdcall*)(void*, uint32_t, void**);
+    return reinterpret_cast<Function>(&create_sound_source_original)(engine, flags, source);
 }
 
 int32_t __stdcall register_wave_bank(void* engine, void* data, uint32_t size, void** bank) {
@@ -967,6 +1039,96 @@ __declspec(naked) void camera_shake_wave_hook() {
         call camera_shake_wave
         add esp, 28
         pop eax
+        ret
+    }
+}
+
+// --- how much of a shake stays in the camera, at 60 and 120 fps (issue 67) ---
+//
+// The shakes are added to the camera's own matrix (0x2C4F50, its only call at 0x2C5C67), and the next frame the camera
+// moves on from there: it goes back to its place by a part of the way that follows the frame's time, while a whole
+// shake is added every frame. At 120 fps they piled up, up to four times as far as in a race on the Xbox: at a turbo's
+// start the camera swung round to the car's side. The frame shown keeps the whole shake; the camera now goes on with
+// the frame's part of an Xbox frame of it, so that as much stays in a second at any frame rate.
+
+struct ShakenCamera {
+    float* matrix = nullptr;  // the camera's: three axes and the position
+    float shown[12], next[12];
+};
+std::map<uint32_t, ShakenCamera> g_shaken_cameras;  // by the player's cameras (0x2C5B30), one a player
+
+void __cdecl camera_shake(uint32_t cameras, float* matrix, const float* car) {
+    ShakenCamera& camera = g_shaken_cameras[cameras];
+    float before[12];
+    std::copy(matrix, matrix + 12, before);
+    void* const shakes = *reinterpret_cast<void**>(cameras + 0x14);
+    reinterpret_cast<void(__thiscall*)(void*, float*, const float*)>(0x2C4F50)(shakes, matrix, car);
+    camera.matrix = matrix;
+    std::copy(matrix, matrix + 12, camera.shown);
+    // The axes in between two are a hair short of 1: the camera takes its angles from them and makes them anew (0x362940).
+    const float part = std::clamp(*g_frame_time * g_xbox_frame_rate, 0.0f, 1.0f);
+    for (int i = 0; i < 12; ++i) camera.next[i] = before[i] + (matrix[i] - before[i]) * part;
+}
+
+// Before the cameras move on: the matrix the last shake left, unless the camera changed or something else moved it.
+void __cdecl camera_shake_kept(uint32_t cameras) {
+    const auto found = g_shaken_cameras.find(cameras);
+    if (found == g_shaken_cameras.end() || !found->second.matrix) return;
+    ShakenCamera& camera = found->second;
+    const uint32_t view = *reinterpret_cast<uint32_t*>(cameras + 0xC);
+    float* const matrix = reinterpret_cast<float*>(*reinterpret_cast<uint32_t*>(view + 0x2C) + 0xC);
+    if (matrix == camera.matrix && std::memcmp(matrix, camera.shown, sizeof(camera.shown)) == 0)
+        std::copy(camera.next, camera.next + 12, matrix);
+    camera.matrix = nullptr;
+}
+
+// Replaces the call at 0x2C5C62 (esi the player's cameras, ecx the matrix, edx the car's position), back at 0x2C5C6C.
+__declspec(naked) void camera_shake_hook() {
+    __asm {
+        push edx
+        push ecx
+        push esi
+        call camera_shake
+        add esp, 12
+        push 0x002C5C6C
+        ret
+    }
+}
+
+// The start of the cameras' update (0x2C5B30, ecx the player's cameras), then its first instructions.
+__declspec(naked) void cameras_update_hook() {
+    __asm {
+        push ecx
+        push ecx
+        call camera_shake_kept
+        add esp, 4
+        pop ecx
+        push esi
+        mov esi, ecx
+        mov eax, dword ptr [esi + 5Ch]
+        push 0x002C5B36
+        ret
+    }
+}
+
+// --- flights over the city in the menus, by time (issue 67) ---
+//
+// The camera's flight from one menu to another (mc3FeView, 0x15A1E0) lasts CityTransitions (3) counted 0.033 a frame:
+// a second and a half at the 60 frames a second the menus had on the Xbox, half of it at 120 fps.
+
+const float* const g_flight_step = reinterpret_cast<const float*>(0x448CA0);  // the game's 0.033
+
+// Replaces "addss xmm1, [0x448CA0]" at 0x15A799 (the flags of the comparison before it are used after), back at
+// 0x15A7A1.
+__declspec(naked) void city_flight_step() {
+    __asm {
+        mov eax, g_flight_step
+        movss xmm2, dword ptr [eax]
+        mov eax, g_frame_time
+        mulss xmm2, dword ptr [eax]
+        mulss xmm2, g_xbox_frame_rate
+        addss xmm1, xmm2
+        push 0x0015A7A1
         ret
     }
 }
@@ -1460,6 +1622,12 @@ const JumpPatch kJumpPatches[] = {
     {"special ability chosen", 0x00289EB0, {0xA0, 0xF0, 0xF2, 0x53, 0x00}, reinterpret_cast<const void*>(&ability_unlocked)},
     {"nitrous bottles, for the HUD", 0x000D4486, {0x8B, 0x8F, 0x80, 0x01, 0x00, 0x00},
      reinterpret_cast<const void*>(&nitro_gauge_hook)},
+    {"speedometer, for the HUD", 0x000DA514, {0x8B, 0x83, 0x40, 0x04, 0x00, 0x00},
+     reinterpret_cast<const void*>(&speedometer_hook)},
+    {"rev counter, for the HUD", 0x000D3C34, {0x8B, 0x8B, 0x3C, 0x04, 0x00, 0x00},
+     reinterpret_cast<const void*>(&rev_counter_hook)},
+    {"XACT CreateSoundSource", 0x0040750E, {0x56, 0x57, 0xE8, 0x6B, 0xE5, 0xFF, 0xFF},
+     reinterpret_cast<const void*>(&create_sound_source)},
     {"XACT RegisterWaveBank", 0x00407590, {0x56, 0x57, 0xE8, 0xE9, 0xE4, 0xFF, 0xFF},
      reinterpret_cast<const void*>(&register_wave_bank)},
     {"XACT RegisterStreamedWaveBank", 0x004075D3, {0x56, 0x57, 0xE8, 0xA6, 0xE4, 0xFF, 0xFF},
@@ -1476,6 +1644,11 @@ const JumpPatch kJumpPatches[] = {
      reinterpret_cast<const void*>(&particle_picture)},
     {"camera shake, random by Xbox frames", 0x002C4DB0, {0x83, 0xEC, 0x0C, 0xF3, 0x0F, 0x10, 0x05, 0x70, 0x2D, 0x4B, 0x00},
      reinterpret_cast<const void*>(&camera_shake_wave_hook)},
+    {"camera shake, what stays of it", 0x002C5C62, {0x52, 0x51, 0x8B, 0x4E, 0x14, 0xE8, 0xE4, 0xF2, 0xFF, 0xFF},
+     reinterpret_cast<const void*>(&camera_shake_hook)},
+    {"cameras' update", 0x002C5B30, {0x56, 0x8B, 0xF1, 0x8B, 0x46, 0x5C}, reinterpret_cast<const void*>(&cameras_update_hook)},
+    {"city flights in the menus, by time", 0x0015A799, {0xF3, 0x0F, 0x58, 0x0D, 0xA0, 0x8C, 0x44, 0x00},
+     reinterpret_cast<const void*>(&city_flight_step)},
     {"hill camera, by the frame's time", 0x003555A8, {0x85, 0xC0, 0xF3, 0x0F, 0x11, 0x4C, 0x24, 0x04},
      reinterpret_cast<const void*>(&hill_camera_share)},
     {"camera at speed, by the frame's time", 0x002CF7AE, {0xF3, 0x0F, 0x10, 0x8E, 0x68, 0x02, 0x00, 0x00},
@@ -1541,8 +1714,14 @@ const Patch kPatches[] = {
 
 }  // namespace
 
-// MC3_TRACE_XACT=1: XACT's counts every 10 s (diagnostic), from DirectSoundDoWork on the game's thread.
-void trace_xact() {
+// From DirectSoundDoWork, on the game's thread and inside XACT's lock (0x4073D9). MC3_TRACE_XACT=1 (diagnostic): XACT's
+// counts every 10 s as well.
+void watch_xact_voices() {
+    static uint64_t report_at = 0;
+    const uint8_t* engine = *reinterpret_cast<const uint8_t* const*>(0x410FA8);
+    if (engine && voices_running_out(*reinterpret_cast<const uint32_t*>(engine + 0x80), GetTickCount64(), report_at)) {
+        log_xact_state("few voices left");
+    }
     static const bool enabled = GetEnvironmentVariableA("MC3_TRACE_XACT", nullptr, 0) != 0;
     static uint64_t next = 0;
     if (!enabled || GetTickCount64() < next) return;

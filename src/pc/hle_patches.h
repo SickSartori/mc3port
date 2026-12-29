@@ -30,7 +30,7 @@ void set_cheat(Cheat which, int value);
 // follows how long its frames really stay on screen (see hle_patches.cpp, frame step).
 void time_frame_shown(uint32_t vblanks);
 
-// MC3_TRACE_XACT=1: logs XACT's voice counts every 10 s.
-void trace_xact();
+// Logs who holds XACT's voices when few are left; with MC3_TRACE_XACT=1 also every 10 s.
+void watch_xact_voices();
 
 }  // namespace xport::pc

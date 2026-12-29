@@ -41,6 +41,16 @@ constexpr uint32_t kAdpcmBlockFrames = 64;
 constexpr uint32_t kPacketFlushed = 0x80004004;
 constexpr float kFullVolumeGain = 0.9f;
 
+// The 10 ms chunks a film's sound is behind after the device ran out of it, `since` seconds after its queue was filled:
+// what the queue held was heard.
+// shortcut: a gap over 0.3 s is left alone, the sound late as before: with the whole game stopped that long, a skip of
+// any length made Bink stop the film for a second to start its sound again. Upgrade if long gaps are ever reported.
+constexpr uint32_t missed_chunks(double since) {
+    const double missed = since - kQueuedChunks * 0.01;
+    return missed > 0 && missed < 0.31 ? static_cast<uint32_t>(missed * 100) : 0;
+}
+static_assert(missed_chunks(0) == 0 && missed_chunks(0.049) == 0 && missed_chunks(0.245) == 20 && missed_chunks(0.5) == 0);
+
 std::mutex g_mutex;
 std::vector<Voice*> g_voices;
 std::vector<CompletedPacket> g_completed;
@@ -368,6 +378,20 @@ void mix_stream_voice(Voice& voice, float* out, uint32_t frames) {
     }
 }
 
+// Moves a film's sound on unheard, for a gap in the output: Bink keeps the picture to the clock, so the sound that
+// resumed where it was stayed late on it to the film's end. Only a film's: an effect started in the gap would lose its
+// beginning, and the scenes made with the game's own engine follow its clock, at most 1/15 s a frame.
+void skip_film_sound(uint32_t chunks) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    std::array<float, kFramesPerChunk * 2> unheard{};
+    for (Voice* voice : g_voices) {
+        if (voice->is_stream || is_effects_voice(*voice)) continue;  // Bink's is the only plain buffer
+        for (uint32_t n = 0; n < chunks && voice->playing && !voice->paused; ++n, ++voice->active_chunks) {
+            mix_buffer_voice(*voice, unheard.data(), kFramesPerChunk);
+        }
+    }
+}
+
 void mix(float* out, uint32_t frames) {
     frames = std::min(frames, kFramesPerChunk);
     std::memset(out, 0, frames * 2 * sizeof(float));
@@ -405,13 +429,14 @@ void mix(float* out, uint32_t frames) {
     loading_music_mix(out, frames, kOutputRate);
     // Master level, then the effects' limiter on their own, then both added and the last limiter (LimitedBuses) for
     // the moments when a loud effect and a loud music peak fall together. With headroom and mix-in voices applied the
-    // game's own levels leave room, so little is taken off. Read every chunk: the in-game menu changes it.
-    const float master_gain = kFullVolumeGain * std::clamp(setting("volume"), 0.0f, 100.0f) / 100.0f;
+    // game's own levels leave room, so little is taken off.
     for (uint32_t i = 0; i < frames * 2; ++i) {
-        out[i] *= master_gain;
-        effects[i] *= master_gain;
+        out[i] *= kFullVolumeGain;
+        effects[i] *= kFullVolumeGain;
     }
-    const LimitedBuses::Turned turned = g_buses.combine(out, effects, frames);
+    // The volume is read every chunk: the in-game menu changes it.
+    const float volume = std::clamp(setting("volume"), 0.0f, 100.0f) / 100.0f;
+    const LimitedBuses::Turned turned = g_buses.combine(out, effects, frames, volume);
     g_statistics.limited_effects += turned.effects;
     g_statistics.limited_samples += turned.mix;
     float peak = 0;
@@ -561,10 +586,15 @@ void output_thread(HANDLE ready, bool* ok) {
     std::array<float, kFramesPerChunk * 2> nothing;
     constexpr uint32_t kPatience = 25;  // waits in a row, half a second
     uint32_t unanswered = 0;
+    auto filled = std::chrono::steady_clock::now();
     for (;;) {
         XAUDIO2_VOICE_STATE state;
         source->GetState(&state, XAUDIO2_VOICE_NOSAMPLESPLAYED);
-        if (primed && state.BuffersQueued == 0) ++g_statistics.underruns;  // the device played silence meanwhile
+        if (primed && state.BuffersQueued == 0) {
+            ++g_statistics.underruns;  // the device played silence meanwhile
+            const std::chrono::duration<double> since = std::chrono::steady_clock::now() - filled;
+            if (!game_paused()) skip_film_sound(missed_chunks(since.count()));
+        }
         primed = true;
         while (state.BuffersQueued < kQueuedChunks) {
             auto& chunk = ring[next];
@@ -581,6 +611,7 @@ void output_thread(HANDLE ready, bool* ok) {
             source->SubmitSourceBuffer(&buffer);
             ++state.BuffersQueued;
         }
+        filled = std::chrono::steady_clock::now();
         if (WaitForSingleObject(chunk_done, 20) == WAIT_OBJECT_0) {
             if (unanswered >= kPatience) log_line("audio: the output device plays again");
             unanswered = 0;

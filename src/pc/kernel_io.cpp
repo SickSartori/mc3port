@@ -24,6 +24,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <vector>
 
@@ -39,6 +40,7 @@
 #include "pc/input_hle.h"
 #include "pc/paths.h"
 #include "pc/physical_memory.h"
+#include "pc/read_ahead.h"
 #include "pc/settings.h"
 #include "pc/translation.h"
 
@@ -830,6 +832,41 @@ void slow_disc_read(uint64_t position, uint32_t bytes) {
     Sleep(static_cast<DWORD>(ms));
 }
 
+// The music's next piece, read ahead by a thread of its own (read_ahead.h). Only the pieces a song goes on with, 360 KB
+// one after the other: a song's first one is not known before, and the short reads (voices, the banks' headers) jump.
+SongsAhead g_music_ahead;
+constexpr uint32_t kMusicPiece = 0x10000;  // the shorter ones are not a song's
+
+bool is_music(const FileObject& file, uint32_t length) {
+    return length >= kMusicPiece && lower(file.location.xbox_path).find("\\audio\\xstreams\\") != std::string::npos;
+}
+
+void read_music_ahead(int song, const XdvdfsImage::Entry& entry, uint64_t offset, uint32_t length) {
+    static std::once_flag started;
+    std::call_once(started, [] {
+        for (int i = 0; i < SongsAhead::kSongs; ++i) {
+            std::thread([i] {
+                if (const unsigned long cores = emulation_cores()) SetThreadAffinityMask(GetCurrentThread(), cores);
+                for (;;) g_music_ahead.read_next(i);
+            }).detach();
+        }
+    });
+    g_music_ahead.ask(song, entry.sector, offset, length, [entry](uint64_t at, void* destination, size_t size) {
+        LARGE_INTEGER start, end, frequency;
+        QueryPerformanceCounter(&start);
+        const size_t read = g_disc->read(entry, at, destination, size);
+        QueryPerformanceCounter(&end);
+        QueryPerformanceFrequency(&frequency);
+        slow_disc_read(entry.sector * 2048ull + at, static_cast<uint32_t>(read));
+        const double ms = static_cast<double>(end.QuadPart - start.QuadPart) * 1000.0 / static_cast<double>(frequency.QuadPart);
+        if (ms >= 20) {
+            log_line("disc: music read ahead in %.1f ms, off the game's thread (offset %llX, %X bytes)", ms,
+                     static_cast<unsigned long long>(at), static_cast<uint32_t>(size));
+        }
+        return read;
+    });
+}
+
 NTSTATUS __stdcall NtReadFile(uint32_t handle, uint32_t event, uint32_t apc_routine, uint32_t apc_context,
                               XIoStatusBlock* io_status, void* buffer, uint32_t length, const int64_t* byte_offset) {
     ProfileScope scope(ProfileTime::file_reads);
@@ -850,8 +887,12 @@ NTSTATUS __stdcall NtReadFile(uint32_t handle, uint32_t event, uint32_t apc_rout
         read = static_cast<uint32_t>(read_archive_overlay(*file->archive_mods, base, offset, buffer, length));
         if (read == 0 && length) status = offset >= file->archive_mods->size ? kStatusEndOfFile : kStatusUnsuccessful;
     } else if (file->kind == FileObject::Kind::DiscFile) {
+        const bool music = is_music(*file, length);
+        const int song = music ? g_music_ahead.take(file->disc_entry.sector, offset, buffer, length) : -1;
         if (offset >= file->disc_entry.size && length) {
             status = kStatusEndOfFile;
+        } else if (song >= 0) {
+            read = length;
         } else {
             // Timed with the performance counter (GetTickCount64 moves in steps of 15.6 ms), with the thread's own CPU
             // time over the read: a read that is slow while the thread ran is the drive or Windows, one where the
@@ -895,6 +936,7 @@ NTSTATUS __stdcall NtReadFile(uint32_t handle, uint32_t event, uint32_t apc_rout
                          event || apc_routine ? ", asked async" : "");
             }
         }
+        if (music && read == length) read_music_ahead(song, file->disc_entry, offset + read, length);
     } else if (file->host != INVALID_HANDLE_VALUE) {
         OVERLAPPED overlapped{};
         overlapped.Offset = static_cast<DWORD>(offset);

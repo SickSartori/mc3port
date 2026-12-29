@@ -18,7 +18,8 @@
   ],
   "start": {
     "program": ["mc3.exe"],
-    "args": ["{input:game}"]
+    "args": ["{input:game}"],
+    "opens": "game"
   },
   "prepare": {
     "program": ["mc3.exe"],
@@ -257,6 +258,7 @@
   "actions": [
     { "id": "open_saves", "label": "Open the saves folder", "open": "saves" },
     { "id": "open_logs", "label": "Open the logs folder", "help": "The log of each session, for a report.", "open": "logs" },
+    { "id": "open_mods", "label": "Open the mods folder", "help": "Files here are used instead of the disc's.", "open": "mods" },
     {
       "id": "clear_shader_cache",
       "label": "Clear the shader cache",
@@ -283,6 +285,15 @@
       { "path": "{local}/mc3port/logs", "if": "{local}/mc3port/mc3port.ini" },
       { "path": "{documents}/mc3port/logs" }
     ],
+    "mods": [
+      { "path": "{install}/mods", "if": "{install}/portable.txt" },
+      { "path": "{install}/mods", "if": "{install}/mc3port.ini" },
+      { "path": "{documents}/mc3port/mods", "if": "{documents}/mc3port/xbox_hdd" },
+      { "path": "{documents}/mc3port/mods", "if": "{documents}/mc3port/mc3port.ini" },
+      { "path": "{local}/mc3port/mods", "if": "{local}/mc3port/xbox_hdd" },
+      { "path": "{local}/mc3port/mods", "if": "{local}/mc3port/mc3port.ini" },
+      { "path": "{documents}/mc3port/mods" }
+    ],
     "data": [
       { "path": "{install}", "if": "{install}/portable.txt" },
       { "path": "{install}", "if": "{install}/mc3port.ini" },
@@ -295,10 +306,12 @@
   },
   "exit_codes": {
     "2": "mc3port could not use your disc image: it is missing, incomplete, or another version or region. It needs the European (PAL) or USA release of Midnight Club 3: DUB Edition Remix, as a complete .iso: pick it again on the game's page.",
-    "3": "mc3port could not start Direct3D 11, which it needs to draw the game. Update the graphics driver; on Linux, install the 32-bit Vulkan and OpenGL libraries (see the README, Linux)."
+    "4": "mc3port could not start Direct3D 11, which it needs to draw the game. Update the graphics driver; on Linux, install the 32-bit Vulkan and OpenGL libraries (see the README, Linux)."
   },
   "system": {
-    "windows": { "version": "10", "graphics": { "d3d11": "11.0" } }
+    "windows": { "version": "10", "graphics": { "d3d11": "11.0" } },
+    "minimum": { "os": "Windows 10 or 11 (64-bit)", "gpu": "A graphics card with Direct3D 11" },
+    "notes": "A fast processor core matters more than a powerful graphics card."
   },
   "looks": { "graphics": "d3d11" }
 }

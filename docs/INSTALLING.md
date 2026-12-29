@@ -80,7 +80,8 @@ tested by me yet**: real Linux graphics drivers, controllers, the Steam Deck, th
 - **A recent Wine with 32-bit support** (tested: Wine 11.0; mc3port is a 32-bit program). On Debian and Ubuntu this
   means the `i386` architecture and the 32-bit OpenGL and Vulkan libraries (`libgl1:i386`, `libegl1:i386`,
   `libvulkan1:i386`); without them Wine has no Direct3D 11 and the window stays black. The packages from
-  [WineHQ](https://gitlab.winehq.org/wine/wine/-/wikis/Download) bring the rest.
+  [WineHQ](https://gitlab.winehq.org/wine/wine/-/wikis/Download) bring the rest. On Arch, `wine` needs `libpulse` too, or
+  the game has no sound (`pacman -S wine libpulse`).
 - **The Linux package**, `mc3port-<version>-linux-wine.tar.gz`: extract it and run `sh mc3port/install.sh`. It copies
   mc3port to `~/.local/share/mc3port`, makes a Wine prefix of its own there, checks that Direct3D 11 starts (and says
   what to install if it does not), and adds the `mc3port` command and an applications menu entry. Run it again to update. Settings and saves are in that one folder; the script says how to

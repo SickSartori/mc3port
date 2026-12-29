@@ -1,5 +1,54 @@
 # Changelog
 
+## 0.4.6 (2026-12-29)
+
+### Fixed
+
+- **HUD mc3port shows the car's real speed and revs.** It read them from the game's needles as if every car had the same
+  dials: the speed was 8% low, and 36% in the fastest cars, whose dial goes to 250 mph (198 mph showed as 127). The
+  speedometer now ends at 180, 200 or 250 mph and the rev counter where the car's engine does.
+- **Fewer stops of the picture while driving on some PCs** (issues 29 and 68): the game reads its music from the disc
+  image while it makes the picture, 360 KB every 20 seconds or so, and in the logs of both issues each of those reads
+  stood still for 200 ms, on fast drives, for a reason not known yet. mc3port now reads a song's next piece ahead, on a
+  thread of its own, and keeps it in memory, for the last four songs. In the last of those logs that covers 31 of the 40 long reads of the
+  music: the first piece of a song can't be known before, and the voices and some of the city's data can still stop the
+  picture as before. Tried here with a delay added to the reads: it never happened by itself on our PCs.
+- **The camera shake no longer builds up above 30 fps** (issue 67): with the game's camera shake on, each frame's shake
+  was added to what the frames before had left, and at 120 fps the camera swung more than three times as far as at 30
+  fps, up to showing the car's side when a turbo starts. The shake near top speed was stronger too.
+- **The flights over the city in the menus last as long at any frame rate** (issue 67): a second and a half, as at 60
+  fps. At 120 fps they took half of it, at 30 fps twice as long.
+- **A film's voices stay with the picture after a gap in the sound**: when a busy PC let the sound run out for a moment
+  during one of the game's films, it resumed from where it was, and stayed that late on the picture to the film's end. It
+  now skips what the gap took, for gaps of up to 0.3 seconds.
+- **The squares behind LOADING reach its letters again** (issue 36): in 16:9 and 21:9 the box and the word had their right
+  shape and the squares behind them did not, so they were wider and started halfway through the word. They are square
+  again, and there they fill the whole box: the Xbox leaves its left side and its corners black, and so does 4:3 here.
+- **A sound's voice the game could lose is given back**: when a sound of the street starts in the place of one that has
+  just ended, as in a big crash, the game can forget the voice the old one held, one of 168. It happened here once in four
+  minutes of driving; made to happen at every sound, it used up the voices in 15 seconds and the sounds went missing, and
+  now it doesn't. It may be part of what some players hear after a long session, when sounds go missing: in the logs of
+  four of them nearly all the voices were gone. Those logs show more than this explains.
+- **HUD mc3port no longer flickers on a slow PC, nor goes away when the game stops for a moment**: when frames took longer
+  than a tenth of a second, the last picture, shown again meanwhile, counted as new frames, and the dials and the radar went
+  away until the next one. On an overloaded PC, at 7 to 17 fps, they did so 22 times in 48 seconds, and now not once.
+- **At a low volume, loud effects no longer cover the music** (issue 71): mc3port turns down the effects when crashes and
+  scraping pile up, so that the music stays audible, but it did so after applying the volume, and at a low one it never
+  stepped in: at 5%, in that issue's log, scraping reached nine times the level it should have next to the music. The
+  balance is now the same at every volume. At 100 nothing changes. It may not be all of the popping that issue is about.
+- **With Wine the picture is right**: old pictures showed through the sky and the cars' paint, and HUD mc3port had no
+  dials, because Wine leaves out the way mc3port cleared the picture. Proton was not touched by it.
+- **Without Vulkan under Proton, mc3port says what is missing** instead of closing with nothing on the screen.
+- **The Linux package's script installs all of the package**: the ready-made shaders, the HUDs' pictures, the launcher's
+  backgrounds and the Brazilian Portuguese translation were left out.
+
+### Changed
+
+- **On RecompLauncher** the game's page has a button for the mods folder and says what PC the game needs, and a crash is no
+  longer explained as Direct3D 11 not starting: the two ended with the same exit code.
+- **The log says what holds the game's sound voices** when few of them have been free for ten seconds, for the reports of
+  sounds that go missing.
+
 ## 0.4.5 (2026-12-26)
 
 ### Added
