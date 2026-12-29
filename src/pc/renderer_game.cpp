@@ -661,7 +661,7 @@ void renderer_game_frame_shown() {
     // ten times a second while a frame takes longer than that (service_present), where the HUD went away until the next one.
     static uint32_t counted = 0;
     const uint32_t shown = nv2a_frames_shown();
-    if (shown == counted) return;
+    if (shown == counted) return hud_frame_repeated();
     counted = shown;
     ++g_frame;
     ++g_presents_since_menu;

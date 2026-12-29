@@ -48,6 +48,8 @@ struct HudBox {
 const std::vector<HudBox>& hud_boxes();
 // renderer_present: what this frame's draws showed becomes what the HUD draws.
 void hud_frame_shown();
+// The same picture is shown again: the game has no new frame yet.
+void hud_frame_repeated();
 
 struct HudFonts {
     ImFont* numbers;  // dial numbers, the gear

@@ -531,6 +531,12 @@ void hud_revs(uint32_t player, float rpm, float most) {
     gauges.rpm = std::max(rpm, 0.0f), gauges.most_rpm = most;
 }
 
+// A picture with the dials keeps them, however long it stays. One without them (a map or a menu just opened) still loses
+// the last frame's in a moment: 1 is a frame that had them, 2 the first without.
+void hud_frame_repeated() {
+    if (g_presents_without >= 2) ++g_presents_without;
+}
+
 void hud_frame_shown() {
     if (g_special.presents_since < 1000) ++g_special.presents_since;
     for (Radar& radar : g_radars) {
