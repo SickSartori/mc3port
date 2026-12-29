@@ -10,12 +10,12 @@
 #include <vector>
 
 #include "pc/decal_pages.h"
-#include "pc/game_pause.h"
 #include "pc/hle_patches.h"
 #include "pc/hud.h"
 #include "pc/input_hle.h"
 #include "pc/log.h"
 #include "pc/menu_shape.h"
+#include "pc/nv2a.h"
 #include "pc/physical_memory.h"
 #include "pc/renderer_d3d11.h"
 #include "pc/settings.h"
@@ -656,9 +656,13 @@ void renderer_game_draw(const SurfaceState& surface, const DrawState& state, flo
 }
 
 void renderer_game_frame_shown() {
-    // Under the in-game menu the same frame is shown again and again: counted, the HUD's dials were forgotten (it went
-    // away behind the menu) and the game's own menu was a new one, not yet in shape, in the first frame after.
-    if (game_paused()) return;
+    // Only the game's own frames count, not its last picture presented again: every blank under the in-game menu (F1), where
+    // the HUD's dials were forgotten and the game's own menu was a new one, not yet in shape, in the first frame after; and
+    // ten times a second while a frame takes longer than that (service_present), where the HUD went away until the next one.
+    static uint32_t counted = 0;
+    const uint32_t shown = nv2a_frames_shown();
+    if (shown == counted) return;
+    counted = shown;
     ++g_frame;
     ++g_presents_since_menu;
     hud_frame_shown();
