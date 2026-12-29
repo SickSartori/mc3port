@@ -20,12 +20,12 @@
 #include "pc/frame_step.h"
 #include "pc/game_pause.h"
 #include "pc/input_hle.h"
+#include "pc/lock_outer.h"
 #include "pc/log.h"
 #include "pc/nv2a.h"
 #include "pc/renderer_d3d11.h"
 #include "pc/settings.h"
 #include "pc/xact_voices.h"
-#include "pc/xbox_types.h"
 
 namespace xport::pc {
 namespace {
@@ -499,43 +499,37 @@ __declspec(naked) void wma_turn_check() {
     }
 }
 
-// XACT plays a custom playlist's next song from a thread of the list's own (0x410B07): it takes the list's lock (+7Ch),
-// opens the file and makes the sound, which takes XACT's lock (0x410FBC). The game's thread, inside XACT's lock, takes the
+// XACT plays a custom playlist's next song from a thread of the list's own (0x410B07): under the list's lock (+7Ch) it opens
+// the file (+1Ch) and starts the sound, which takes XACT's lock (0x410FBC). The game's thread, inside XACT's lock, takes the
 // list's when it stops a song of the list (0x4106EC): each waited for the other and the game stopped for good as a song
-// ended (issue 74). The list's thread takes XACT's first here, and gives it back while the list's is not free, as others
-// take the list's and then XACT's. Replaces "push ebx; call RtlEnterCriticalSection" at 0x410B2C and the leave at 0x410B9C.
-XCriticalSection* const kXactLock = reinterpret_cast<XCriticalSection*>(0x410FBC);
-
-void lock_call(uint32_t import, XCriticalSection* lock) {
-    (*reinterpret_cast<void(__stdcall* const*)(XCriticalSection*)>(import))(lock);
-}
-void __stdcall playlist_locks_enter(XCriticalSection* list) {
-    for (;;) {
-        lock_call(0x447738, kXactLock);
-        if (_InterlockedCompareExchange(reinterpret_cast<volatile long*>(&list->lock_count), 0, -1) == -1) break;
-        lock_call(0x447734, kXactLock);
-        Sleep(1);
+// ended (issue 74). In place of "call 0x40EDB3" (start the sound) at 0x410B8A, after the file is open: XACT's lock held while
+// a slow drive opened it stopped the picture.
+struct GameLock {  // a critical section of the game's, through the kernel functions it imports
+    uint32_t section;
+    template <class Result>
+    Result call(uint32_t import) const {
+        return (*reinterpret_cast<Result(__stdcall* const*)(uint32_t)>(import))(section);
     }
-    list->owning_thread = kXactLock->owning_thread;
-    list->recursion_count = 1;
+    void lock() const { call<void>(0x447738); }
+    void unlock() const { call<void>(0x447734); }
+    bool try_lock() const { return call<uint8_t>(0x447838) != 0; }
+};
+int32_t __stdcall start_playlist_song(uint8_t* list, uint32_t bank, const void* cue, void** started) {
+    const GameLock lists{address_of(list + 0x7C)}, xact{0x410FBC};
+    uint32_t& state = *reinterpret_cast<uint32_t*>(list + 0x5C);  // 2 a song plays, 3 it stopped, 4 the list is going
+    const uint32_t& file = *reinterpret_cast<const uint32_t*>(list + 0x1C);  // closed when another song is asked for
+    if (!lock_outer(lists, xact, [&] { return state != 4 && file != 0xFFFFFFFF; })) return 0;
+    if (state == 3) state = 2;  // the last song's stop, which came in between
+    using Function = int32_t(__stdcall*)(uint32_t, const void*, void**);
+    const int32_t result = reinterpret_cast<Function>(0x40EDB3)(bank, cue, started);
+    xact.unlock();
+    return result;
 }
-void __stdcall playlist_locks_leave(XCriticalSection* list) {
-    lock_call(0x447734, list);
-    lock_call(0x447734, kXactLock);
-}
-__declspec(naked) void playlist_enter_hook() {
+__declspec(naked) void start_playlist_song_hook() {
     __asm {
-        push ebx
-        call playlist_locks_enter
-        push 00410B33h
-        ret
-    }
-}
-__declspec(naked) void playlist_leave_hook() {
-    __asm {
-        push ebx
-        call playlist_locks_leave
-        push 00410BA3h
+        push esi  // before the call's own three
+        call start_playlist_song
+        push 00410B8Fh
         ret
     }
 }
@@ -1668,10 +1662,8 @@ const JumpPatch kJumpPatches[] = {
      reinterpret_cast<const void*>(&speedometer_hook)},
     {"rev counter, for the HUD", 0x000D3C34, {0x8B, 0x8B, 0x3C, 0x04, 0x00, 0x00},
      reinterpret_cast<const void*>(&rev_counter_hook)},
-    {"playlist thread, both locks in the game's order", 0x00410B2C, {0x53, 0xFF, 0x15, 0x38, 0x77, 0x44, 0x00},
-     reinterpret_cast<const void*>(&playlist_enter_hook)},
-    {"playlist thread, both locks given back", 0x00410B9C, {0x53, 0xFF, 0x15, 0x34, 0x77, 0x44, 0x00},
-     reinterpret_cast<const void*>(&playlist_leave_hook)},
+    {"playlist thread, the next song's start", 0x00410B8A, {0xE8, 0x24, 0xE2, 0xFF, 0xFF},
+     reinterpret_cast<const void*>(&start_playlist_song_hook)},
     {"XACT CreateSoundSource", 0x0040750E, {0x56, 0x57, 0xE8, 0x6B, 0xE5, 0xFF, 0xFF},
      reinterpret_cast<const void*>(&create_sound_source)},
     {"XACT RegisterWaveBank", 0x00407590, {0x56, 0x57, 0xE8, 0xE9, 0xE4, 0xFF, 0xFF},

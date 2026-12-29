@@ -5,8 +5,9 @@
 ### Fixed
 
 - **The game no longer stops for good as a song of your own playlist ends** (issue 74). The game's music code could end up
-  with two of its threads each waiting for the other, when a playlist's next song was opened just as the last one was
-  being stopped. It came down to a few milliseconds, so most changes of song went well. The game's own music never did it.
+  with two of its threads each waiting for the other, when a playlist's next song was started just as the last one was
+  being stopped. On a fast drive it came down to a few milliseconds, so most changes of song went well; with a slow one
+  imitated here, the first change was enough. The game's own music never did it.
 
 ## 0.4.6 (2026-12-29)
 
