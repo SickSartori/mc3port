@@ -25,6 +25,7 @@
 #include "pc/renderer_d3d11.h"
 #include "pc/settings.h"
 #include "pc/xact_voices.h"
+#include "pc/xbox_types.h"
 
 namespace xport::pc {
 namespace {
@@ -494,6 +495,47 @@ __declspec(naked) void wma_turn_check() {
         mov g_wma_empty_turns, 0
     back:
         push 00425A2Ah
+        ret
+    }
+}
+
+// XACT plays a custom playlist's next song from a thread of the list's own (0x410B07): it takes the list's lock (+7Ch),
+// opens the file and makes the sound, which takes XACT's lock (0x410FBC). The game's thread, inside XACT's lock, takes the
+// list's when it stops a song of the list (0x4106EC): each waited for the other and the game stopped for good as a song
+// ended (issue 74). The list's thread takes XACT's first here, and gives it back while the list's is not free, as others
+// take the list's and then XACT's. Replaces "push ebx; call RtlEnterCriticalSection" at 0x410B2C and the leave at 0x410B9C.
+XCriticalSection* const kXactLock = reinterpret_cast<XCriticalSection*>(0x410FBC);
+
+void lock_call(uint32_t import, XCriticalSection* lock) {
+    (*reinterpret_cast<void(__stdcall* const*)(XCriticalSection*)>(import))(lock);
+}
+void __stdcall playlist_locks_enter(XCriticalSection* list) {
+    for (;;) {
+        lock_call(0x447738, kXactLock);
+        if (_InterlockedCompareExchange(reinterpret_cast<volatile long*>(&list->lock_count), 0, -1) == -1) break;
+        lock_call(0x447734, kXactLock);
+        Sleep(1);
+    }
+    list->owning_thread = kXactLock->owning_thread;
+    list->recursion_count = 1;
+}
+void __stdcall playlist_locks_leave(XCriticalSection* list) {
+    lock_call(0x447734, list);
+    lock_call(0x447734, kXactLock);
+}
+__declspec(naked) void playlist_enter_hook() {
+    __asm {
+        push ebx
+        call playlist_locks_enter
+        push 00410B33h
+        ret
+    }
+}
+__declspec(naked) void playlist_leave_hook() {
+    __asm {
+        push ebx
+        call playlist_locks_leave
+        push 00410BA3h
         ret
     }
 }
@@ -1626,6 +1668,10 @@ const JumpPatch kJumpPatches[] = {
      reinterpret_cast<const void*>(&speedometer_hook)},
     {"rev counter, for the HUD", 0x000D3C34, {0x8B, 0x8B, 0x3C, 0x04, 0x00, 0x00},
      reinterpret_cast<const void*>(&rev_counter_hook)},
+    {"playlist thread, both locks in the game's order", 0x00410B2C, {0x53, 0xFF, 0x15, 0x38, 0x77, 0x44, 0x00},
+     reinterpret_cast<const void*>(&playlist_enter_hook)},
+    {"playlist thread, both locks given back", 0x00410B9C, {0x53, 0xFF, 0x15, 0x34, 0x77, 0x44, 0x00},
+     reinterpret_cast<const void*>(&playlist_leave_hook)},
     {"XACT CreateSoundSource", 0x0040750E, {0x56, 0x57, 0xE8, 0x6B, 0xE5, 0xFF, 0xFF},
      reinterpret_cast<const void*>(&create_sound_source)},
     {"XACT RegisterWaveBank", 0x00407590, {0x56, 0x57, 0xE8, 0xE9, 0xE4, 0xFF, 0xFF},
