@@ -338,5 +338,27 @@ int main() {
     const PieceShape leaving = shaped(600.9f, 1362, 80, 416, false), arrow = shaped(690, 724, 230.8f, 240.2f, false);
     CHECK(near_to(leaving.anchor, 720) && leaving.factor > 1);
     CHECK(near_to(arrow.factor, 0.75f * kSpread) && near_to(arrow.anchor, 360));
+
+    // A film's subtitles (no scene) are drawn as the pause family's: without kSpread, from their first frame on.
+    const PieceShape subtitle = menu_piece_shape(300, 309, 376, 392, 720, 0.84375f, true, MenuPieces{}, 1, false, 1);
+    CHECK(near_to(subtitle.factor, 0.84375f) && near_to(subtitle.anchor, 360));
+
+    // The race editor's texts stand where a 4:3 picture in the middle has them (640 pixels wide, from its own middle),
+    // its two columns and the song's title, on wider pictures too; its titles as the other menus'.
+    for (const float narrow : {0.84375f, 0.84375f * 0.75f}) {
+        const auto at = [&](float x, float left, float top, float bottom) {
+            const PieceShape s = editor_text_shape(left, left + 9, top, bottom, 720, 480, narrow);
+            return s.anchor + (x - s.anchor) * s.factor;
+        };
+        const auto in_4_3 = [&](float x) { return 360 + (x - 320) * narrow; };
+        CHECK(std::fabs(at(54, 54, 80, 95) - in_4_3(54)) < 0.01f);      // "Selected Checkpoint"
+        CHECK(std::fabs(at(669, 660, 100, 115) - in_4_3(589)) < 0.01f);  // the end of "Height: 150"
+        CHECK(std::fabs(at(459, 450, 314, 331) - in_4_3(459)) < 0.01f);  // the end of the help's longest line
+        CHECK(std::fabs(at(500, 490, 291, 308) - in_4_3(500)) < 0.01f);  // and of a longer one, in another language
+        CHECK(std::fabs(at(361, 356, 351, 370) - in_4_3(321)) < 0.01f);  // the song's title
+        CHECK(near_to(editor_text_shape(105, 130, 37, 63, 720, 480, narrow).factor, narrow * kSpread));  // ORDERED RACE
+        const PieceShape start = editor_text_shape(541, 568, 348, 383, 720, 480, narrow);  // a checkpoint's "S"
+        CHECK(near_to(start.factor, narrow) && near_to(start.anchor, 554.5f));
+    }
     return test_result();
 }

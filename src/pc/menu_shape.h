@@ -171,8 +171,11 @@ struct PieceShape {
 // the L and R boxes of the map stayed at the side while their texts moved.
 // `scene`: over a 3D scene. The loading and legal screens are not, so never a panel on the right: their textured pieces
 // (letters, the logo) are narrowed in the first frame too, told by nothing of the last one (issue 36).
+// `spread`: 1 for what is drawn as the pause family's though no panel is up, the subtitles over a film: with kSpread
+// their letters came out 0.89 of their width.
 inline PieceShape menu_piece_shape(float left, float right, float top, float bottom, float width, float narrow,
-                                   bool textured, const MenuPieces& seen, float wider = 1, bool scene = true) {
+                                   bool textured, const MenuPieces& seen, float wider = 1, bool scene = true,
+                                   float spread = kSpread) {
     if (left <= 0.6f && right >= width - 0.6f) return {};
     const float middle = width / 2;
     const bool covers = std::min(right, width) - std::max(left, 0.0f) >= 0.9f * width;
@@ -182,7 +185,7 @@ inline PieceShape menu_piece_shape(float left, float right, float top, float bot
         // that side, anything else towards the middle; backgrounds stay.
         if (wider >= 1 || covers) return {};
         if (const float size = seen.panel_so_far(width)) return {narrow * wider * size, width, size};
-        return {narrow * wider * kSpread, middle};
+        return {narrow * wider * spread, middle};
     }
     // A panel on the right is narrowed whole, towards that side: its texts stay centred in it (towards the middle of the
     // picture they moved left while the panel still reached the side). What lies left of any panel is not its own.
@@ -190,7 +193,7 @@ inline PieceShape menu_piece_shape(float left, float right, float top, float bot
         return covers || right < width / 5 ? PieceShape{} : PieceShape{narrow * wider * size, width, size};
     }
     // The rest is narrowed by kSpread more.
-    const float to = narrow * wider * kSpread;
+    const float to = narrow * wider * spread;
     const auto narrowed = [&](float x) { return middle + (x - middle) * to; };
     if (textured) {
         if (covers) return {};
@@ -217,6 +220,22 @@ inline PieceShape menu_piece_shape(float left, float right, float top, float bot
         return {narrowed(right) / right, 0};
     }
     return {to, middle};
+}
+
+// The race editor's small texts, its box's two lines and its help, are drawn as the pause family's, though the box, the
+// help's panel and their titles are spread as the other menus: with kSpread too they came out 0.89 of their width. The
+// game starts them as far from the picture's left side on 720 pixels as on 640 (54), ends the box's second column as
+// far from the right side (51), and centres the song's title: each goes where a 4:3 picture in the middle has it.
+// The titles, the only text above 0.16 of the height, stay as the other menus' (`narrow` with `wider` in it already). A
+// checkpoint's own letter, 35 of 480 tall (the titles' 26 at most), stands over it in the city and stays there.
+inline PieceShape editor_text_shape(float left, float right, float top, float bottom, float width, float height,
+                                    float narrow) {
+    const float middle = width / 2, side = width * kSpread / 2;
+    if (bottom - top > 0.06f * height) return {narrow, (left + right) / 2};
+    if (top < 0.16f * height) return {narrow * kSpread, middle};
+    const bool second = bottom <= 0.25f * height && left >= width * 2 / 3;  // the box's second column
+    const float from = top >= 0.72f * height ? middle : second ? width - side : side;
+    return {narrow, (middle - from * narrow) / (1 - narrow)};
 }
 
 // The squares behind LOADING stand in steps, 9, 10 and 11 to a row: the game leaves the box black in its upper left corner,

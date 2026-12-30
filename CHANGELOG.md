@@ -17,6 +17,9 @@
   grows as it goes, and its first and last letters, the tallest, were taken for pieces of the HUD.
 - **The pause menu is known by its own panel** in widescreen, whatever else is drawn on the left of the screen: taken for
   another kind of menu it came out squished, as in the picture of issue 73. What was on the left there is not known yet.
+- **The subtitles over the game's films and the race editor's texts are no longer squished** in widescreen: they were a
+  tenth narrower than the Xbox draws them, as the replay's list was. In the editor that is the box at the top and its help.
+  A checkpoint's letter stays over its point there, where it slid towards the middle of the screen.
 - **mc3port starts from a folder with any letters in its name.** A Windows user name or a folder with letters the PC's
   language does not have (Cyrillic or Japanese on an English Windows, or the Polish ł) closed it at the first start
   without a word, and again each time a setting was saved. Needs Windows 10 version 1903 or later.

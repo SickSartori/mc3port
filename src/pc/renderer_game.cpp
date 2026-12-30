@@ -43,6 +43,7 @@ unsigned g_frame = 0, g_radar_frame[2]{~0u / 2, ~0u / 2};
 bool radar_shown(size_t i) { return g_frame - g_radar_frame[i] <= 1; }
 unsigned g_replay_list_frame = ~0u / 2;  // the last frame with a replay's list of buttons
 unsigned g_race_clock_frame = ~0u / 2;  // the last frame with a race's clock
+unsigned g_film_shown_frame = ~0u / 2;  // the last frame a film was drawn in, enlarged or not
 MenuPieces g_menu_pieces;  // what the menus drawn over the scene showed last (menu_shape.h)
 // The buffer drawn into last, and whether the map's background is in it: see `intro` in aspect_narrowing.
 uint32_t g_flat_surface = 0;
@@ -397,9 +398,15 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
         } else if (on_map) {
             shape = map_piece_shape(g_map_texts, menu->screen_left, menu->screen_right, menu->screen_top,
                                     menu->screen_bottom, width, height, menu_narrow, texture != 0, wider);
+        } else if (texture && scene_now && !input_in_world() && !input_in_garage() && !g_menu_pieces.panel(width) && !covers) {
+            // Flat text over a scene that is neither the garage nor the city: the race editor's. The main menus, the
+            // network's and the credits' are written on buildings (seen on 30 Dec 2026: no flat letter in any of them).
+            shape = editor_text_shape(menu->screen_left, menu->screen_right, menu->screen_top, menu->screen_bottom, width,
+                                      height, menu_narrow * wider);
         } else if (!garage) {
             shape = menu_piece_shape(menu->screen_left, menu->screen_right, menu->screen_top, menu->screen_bottom,
-                                     width, menu_narrow, texture != 0, g_menu_pieces, wider, scene_now);
+                                     width, menu_narrow, texture != 0, g_menu_pieces, wider, scene_now,
+                                     texture && g_frame == g_film_shown_frame ? 1 : kSpread);
         }
         if (shape.factor != 1) n.factor = shape.factor, n.anchor = shape.anchor;
         // The only pattern narrowed: the squares behind LOADING (menu_piece_shape), 20.2 by 18.
@@ -473,13 +480,15 @@ bool film_texture(const TextureStage& stage) {
            stage.descriptor.rect == (640u << 16 | 480u);
 }
 
-unsigned g_film_frame = ~0u - 1;  // the last frame a film was enlarged in
+unsigned g_film_frame = ~0u - 1;  // the last frame a film was enlarged in (setting film_fill)
 RendererNarrowing g_film;           // and how
 
 RendererNarrowing film_narrowing(const DrawState& state) {
     RendererNarrowing n;
     static const bool fill = setting_at_start("film_fill") != 0 && setting_at_start("widescreen") != 0;
-    if (!fill || !film_texture(state.textures[0])) return n;
+    if (!film_texture(state.textures[0])) return n;
+    g_film_shown_frame = g_frame;
+    if (!fill) return n;
     const ShownPicture picture = renderer_shown_picture();
     if (!picture.width || !picture.height) return n;
     const float zoom = picture.surface_width / 640.0f;
