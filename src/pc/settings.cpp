@@ -8,6 +8,7 @@
 #include <cstring>
 #include <fstream>
 #include <map>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -300,9 +301,15 @@ namespace {
 
 // Replaces the key's line in the file, or appends it with the key's comment.
 void save_line(const char* key, const std::string& value, const char* comment) {
+    static std::mutex saving;  // the window saves its place from its own thread, the launcher from another
+    std::lock_guard<std::mutex> lock(saving);
     std::vector<std::string> lines;
     {
         std::ifstream in(g_file);
+        if (std::error_code ignored; !in && std::filesystem::exists(g_file, ignored)) {  // in use: not written over with this line alone
+            log_line("settings: could not read %s, %s is not saved", g_file.filename().string().c_str(), key);
+            return;
+        }
         for (std::string line; std::getline(in, line);) lines.push_back(line);
     }
     bool replaced = false;

@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstring>
 #include <string>
+#include <thread>
 
 #include "pc/launcher_style.h"
 #include "pc/settings.h"
@@ -94,6 +95,25 @@ int main() {
     setting_save("sharpen", 0.25f);
     CloseHandle(full);
     CHECK(read_file(file) == long_file);
+
+    // The file held by another program: this setting is not saved, and the others stay in it.
+    const HANDLE held = CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    CHECK(held != INVALID_HANDLE_VALUE);
+    setting_save("sharpen", 0.25f);
+    CloseHandle(held);
+    CHECK(read_file(file) == long_file);
+
+    // The window saves its place while the launcher saves a setting, from two threads: nothing in the file gets lost.
+    {
+        std::thread window([] { for (int i = 0; i < 100; ++i) setting_save("window_left", static_cast<float>(i)); });
+        for (int i = 0; i < 100; ++i) setting_save("volume", static_cast<float>(i));
+        window.join();
+        const std::string both = read_file(file);
+        CHECK(both.find("# one of many lines") != std::string::npos);
+        CHECK(both.find("window_left = 99") != std::string::npos);
+        CHECK(both.find("volume = 99") != std::string::npos);
+        CHECK(both.find("sharpen = 0.5") != std::string::npos);
+    }
 
     return test_result();
 }

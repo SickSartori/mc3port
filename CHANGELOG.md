@@ -13,6 +13,8 @@
   without a word, and again each time a setting was saved. Needs Windows 10 version 1903 or later.
 - **Settings and playlists are kept when the disk fills up while they are written**: a file cut short could take the place
   of the good one.
+- **Your settings no longer get lost** when the window is moved or resized at the moment the launcher saves something else:
+  `mc3port.ini` could be left with a few lines only, and the disc, the style and the rest went back to their defaults.
 - **Play no longer hangs for 21 seconds on a network that does not answer**, where the launcher was still waiting for its
   update check: about 8 now.
 
