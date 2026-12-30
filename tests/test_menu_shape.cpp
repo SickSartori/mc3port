@@ -142,12 +142,36 @@ int main() {
     wider.add(130, 1248.9f, 100, 140, width, strip);
     wider.next_frame();
     CHECK(!wider.on_the_right(width));
-    // With something on the left (the map, the garage), or nothing off the right side (a box in the middle), it is not.
+    // With something on the left (the garage), or nothing off the right side (a box in the middle), it is not. But where
+    // the panel's own pieces are seen the menu is still narrowed as one, and what lies on the left stays (issue 73).
     MenuPieces both = panel;
     both.add(299.9f, 1248.9f, 139.6f, 238.2f, width, strip);
     both.note(60, 80, width);
     both.next_frame();
-    CHECK(!both.on_the_right(width));
+    CHECK(!both.on_the_right(width) && both.panel(width) == kPanelSize);
+    CHECK(menu_piece_shape(380, 395, 100, 113.5f, width, narrow, true, both).factor == narrow * kPanelSize);
+    CHECK(menu_piece_shape(60, 80, 100, 113.5f, width, narrow, true, both).factor == 1);
+    // The black beside the loading screen's picture, the tutorials' panel leaving the map, the garage's line, the pause
+    // menu's bar under the chosen row and the circle between two scenes are no such pieces.
+    MenuPieces others;
+    others.note(60, 80, width);
+    others.add(700.3f, 1028.7f, 0, 480, width, strip);
+    others.add(600.9f, 1362, 80, 416, width, strip);
+    others.add(51.7f, 727.3f, 412, 415, width, strip);
+    others.add(188.9f, 453.4f, 322.6f, 344.3f, width, strip);
+    others.add(331.5f, 1008.3f, -323.9f, 259.3f, width, strip);  // the circle that closes on a scene
+    others.next_frame();
+    CHECK(others.panel(width) == 0);
+    // The Controller menu's panel, down to 443 of 480 (issue 75): larger too, but its foot stays on the screen, which
+    // shows the picture to 470. Across and down alike.
+    MenuPieces tall;
+    tall.add(192, 1140.9f, 139.6f, 389.7f, width, strip);
+    tall.add(244.9f, 949.7f, 441, 443.5f, width, strip);
+    tall.next_frame();
+    const PieceShape foot = menu_piece_shape(244.9f, 949.7f, 441, 443.5f, width, narrow, false, tall);
+    const float middle = kPanelMiddle * 480;
+    CHECK(foot.grow > 1.05f && foot.grow < kPanelSize && near_to(foot.factor, narrow * foot.grow));
+    CHECK(middle + (443.5f - middle) * foot.grow < 468);
     MenuPieces box;
     box.note(260, 460, width);
     box.next_frame();
@@ -314,5 +338,27 @@ int main() {
     const PieceShape leaving = shaped(600.9f, 1362, 80, 416, false), arrow = shaped(690, 724, 230.8f, 240.2f, false);
     CHECK(near_to(leaving.anchor, 720) && leaving.factor > 1);
     CHECK(near_to(arrow.factor, 0.75f * kSpread) && near_to(arrow.anchor, 360));
+
+    // A film's subtitles (no scene) are drawn as the pause family's: without kSpread, from their first frame on.
+    const PieceShape subtitle = menu_piece_shape(300, 309, 376, 392, 720, 0.84375f, true, MenuPieces{}, 1, false, 1);
+    CHECK(near_to(subtitle.factor, 0.84375f) && near_to(subtitle.anchor, 360));
+
+    // The race editor's texts stand where a 4:3 picture in the middle has them (640 pixels wide, from its own middle),
+    // its two columns and the song's title, on wider pictures too; its titles as the other menus'.
+    for (const float narrow : {0.84375f, 0.84375f * 0.75f}) {
+        const auto at = [&](float x, float left, float top, float bottom) {
+            const PieceShape s = editor_text_shape(left, left + 9, top, bottom, 720, 480, narrow);
+            return s.anchor + (x - s.anchor) * s.factor;
+        };
+        const auto in_4_3 = [&](float x) { return 360 + (x - 320) * narrow; };
+        CHECK(std::fabs(at(54, 54, 80, 95) - in_4_3(54)) < 0.01f);      // "Selected Checkpoint"
+        CHECK(std::fabs(at(669, 660, 100, 115) - in_4_3(589)) < 0.01f);  // the end of "Height: 150"
+        CHECK(std::fabs(at(459, 450, 314, 331) - in_4_3(459)) < 0.01f);  // the end of the help's longest line
+        CHECK(std::fabs(at(500, 490, 291, 308) - in_4_3(500)) < 0.01f);  // and of a longer one, in another language
+        CHECK(std::fabs(at(361, 356, 351, 370) - in_4_3(321)) < 0.01f);  // the song's title
+        CHECK(near_to(editor_text_shape(105, 130, 37, 63, 720, 480, narrow).factor, narrow * kSpread));  // ORDERED RACE
+        const PieceShape start = editor_text_shape(541, 568, 348, 383, 720, 480, narrow);  // a checkpoint's "S"
+        CHECK(near_to(start.factor, narrow) && near_to(start.anchor, 554.5f));
+    }
     return test_result();
 }

@@ -8,6 +8,7 @@
 #include <cstring>
 #include <fstream>
 #include <map>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -188,10 +189,10 @@ bool write_weights() {
             out << key << " = " << g_values[key] << "\n";
         }
         out.close();
-        if (!out) { log_line("settings: cannot write %s", temporary.string().c_str()); return false; }
+        if (!out) { log_line("settings: cannot write %s", temporary.filename().string().c_str()); return false; }
     }
     if (!MoveFileExW(temporary.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-        log_line("settings: cannot replace %s (error %lu)", target.string().c_str(), GetLastError());
+        log_line("settings: cannot replace %s (error %lu)", target.filename().string().c_str(), GetLastError());
         return false;
     }
     return true;
@@ -209,7 +210,7 @@ void settings_load(const std::filesystem::path& file) {
     g_file_new = !std::filesystem::exists(file);
     if (g_file_new) {
         write_defaults(file);
-        log_line("settings: %s written with the defaults", file.string().c_str());
+        log_line("settings: %s written with the defaults", file.filename().string().c_str());
     }
     std::ifstream in(file);
     std::string line;
@@ -240,7 +241,7 @@ void settings_load(const std::filesystem::path& file) {
             if (is_track_weight(key))
                 g_values[key] = static_cast<float>(std::atof(trim(entry.substr(entry.find('=') + 1)).c_str()));
         }
-        if (weight_input.bad()) log_line("settings: error reading %s", weights.string().c_str());
+        if (weight_input.bad()) log_line("settings: error reading %s", weights.filename().string().c_str());
     }
 
     // Before 0.2.5 render_scale was a whole 1 to 4: 2 and 4 become the nearest named resolution (1080p, 2160p).
@@ -300,9 +301,15 @@ namespace {
 
 // Replaces the key's line in the file, or appends it with the key's comment.
 void save_line(const char* key, const std::string& value, const char* comment) {
+    static std::mutex saving;  // the window saves its place from its own thread, the launcher from another
+    std::lock_guard<std::mutex> lock(saving);
     std::vector<std::string> lines;
     {
         std::ifstream in(g_file);
+        if (std::error_code ignored; !in && std::filesystem::exists(g_file, ignored)) {  // in use: not written over with this line alone
+            log_line("settings: could not read %s, %s is not saved", g_file.filename().string().c_str(), key);
+            return;
+        }
         for (std::string line; std::getline(in, line);) lines.push_back(line);
     }
     bool replaced = false;
@@ -317,18 +324,20 @@ void save_line(const char* key, const std::string& value, const char* comment) {
         lines.push_back(std::string(key) + " = " + value);
     }
     // Written beside the file and renamed over it: a crash in between leaves the old file, not an empty one.
-    const std::filesystem::path temporary = g_file.string() + ".tmp";
+    auto temporary = g_file;
+    temporary += ".tmp";
     {
         std::ofstream out(temporary, std::ios::trunc);
         for (const std::string& line : lines) out << line << "\n";
+        out.close();  // the last part reaches the disk here: a full one is seen only after
         if (!out) {
-            log_line("settings: could not write %s", temporary.string().c_str());
+            log_line("settings: could not write %s", temporary.filename().string().c_str());
             return;
         }
     }
     std::error_code error;
     std::filesystem::rename(temporary, g_file, error);
-    if (error) log_line("settings: could not replace %s: %s", g_file.string().c_str(), error.message().c_str());
+    if (error) log_line("settings: could not replace %s: %s", g_file.filename().string().c_str(), error.message().c_str());
 }
 
 }  // namespace

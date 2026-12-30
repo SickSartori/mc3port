@@ -25,6 +25,13 @@ constexpr int kPatternAlike = 24;  // seen: 128 and 60 squares of the map's and 
 // pause family, their letters come out as wide as in 4:3.
 constexpr float kSpread = 640.0f / 720.0f;
 
+// The pause menu's family (the panel on the right) a little larger on a wide screen, as the menus on the buildings come
+// nearer (asked 8 Dec 2026): across and down alike, its right side and its middle kept.
+constexpr float kPanelSize = 1.15f;
+constexpr float kPanelMiddle = 0.41f;  // of the picture's height: the pause panel's middle (from about 0.16 to 0.66)
+// How far down a panel's foot may come so: the window shows the picture to 470 of 480.
+constexpr float kPanelFoot = 0.97f;
+
 // What the last frame's untextured pieces tell of the next one's: how many are of a size (the menus' checkered
 // backgrounds are hundreds of squares alike, their drawn icons and boxes a few of a size), and where drawn lines leave
 // the picture by a side (the map's lower left curve).
@@ -40,6 +47,11 @@ public:
         drawn_ = true;
         place(left, right, width);
         const float wide = right - left, tall = bottom - top;
+        // The panel's own pieces, its header, its body and its foot: from 179 to 300 of 720, to 938 and further. Not those
+        // of the circle that closes on a scene, which run over the top or the foot of the picture.
+        const float height = width * 2 / 3;  // the picture is 720 by 480
+        if (left >= width / 5 && left <= width / 2 && right >= 1.2f * width && top >= 0 && bottom <= height)
+            now_.panel_foot = std::max(now_.panel_foot, bottom / height);
         Alike& same = now_.sizes[key(quarters(wide), quarters(tall))];
         ++same.count, same.left = std::min(same.left, left);
         // A small piece across a side; not a square of a pattern, which lies anywhere.
@@ -69,9 +81,14 @@ public:
     // off the right side. Of 720, the pause menu's reaches left to 266 (its checkered header scrolls), its wider
     // confirmation box to 179, a tournament's standings start about 218 (issue 45); the map, the garage and the loading
     // screens start left of 100.
-    bool on_the_right(float width) const { return last_.off_right && last_.leftmost >= width / 5; }
+    bool on_the_right(float width) const { return last_.on_the_right(width); }
+    // Or with the panel's own pieces seen, whatever else lies on the left: one piece there and the whole menu was
+    // narrowed as those that are not a panel (issue 73).
+    // How much larger that panel is made, 0 without one: less for one so tall that its foot would leave the screen (the
+    // Controller menu's, down to 443 of 480).
+    float panel(float width) const { return last_.panel(width); }
     // The same, of what this frame has drawn so far: a menu's first frame has no last one to tell by.
-    bool on_the_right_so_far(float width) const { return now_.off_right && now_.leftmost >= width / 5; }
+    float panel_so_far(float width) const { return now_.panel(width); }
     // How many of the last frame's were this size, a quarter of a pixel either way: the squares of a pattern differ by
     // no more, and the pause menu's drawn curve has pieces half a pixel off its header's squares.
     // Of the frame before too, the larger: the garage now and then draws a frame without its grey squares, and the
@@ -112,6 +129,12 @@ private:
         Band bands[2];
         float leftmost = 1e9f;
         bool off_right = false;
+        float panel_foot = 0;  // how far down its own pieces reach, of the picture's height; 0: none seen
+        bool on_the_right(float width) const { return off_right && leftmost >= width / 5; }
+        float panel(float width) const {
+            if (panel_foot <= kPanelMiddle) return panel_foot > 0 || on_the_right(width) ? kPanelSize : 0;
+            return std::clamp((kPanelFoot - kPanelMiddle) / (panel_foot - kPanelMiddle), 1.0f, kPanelSize);
+        }
     };
     // Of what shows on the picture without covering it (a cover tells nothing of where the menu is).
     void place(float left, float right, float width) {
@@ -135,11 +158,6 @@ struct PieceShape {
     float grow = 1;  // also made this much taller, about kPanelMiddle (the panel on the right)
 };
 
-// The pause menu's family (the panel on the right) a little larger on a wide screen, as the menus on the buildings come
-// nearer (asked 8 Dec 2026): across and down alike, its right side and its middle kept.
-constexpr float kPanelSize = 1.15f;
-constexpr float kPanelMiddle = 0.41f;  // of the picture's height: the pause panel's middle (from about 0.16 to 0.66)
-
 // How a piece of a picture `width` wide is narrowed by `narrow` towards the middle. Every piece is narrowed alike, so
 // the lines, curves and boxes drawn from several pieces stay joined (narrowing some and not their neighbours tore the
 // corners of the garage's and the pause menu's frames). Kept: what covers the picture; and of the untextured pieces
@@ -153,8 +171,11 @@ constexpr float kPanelMiddle = 0.41f;  // of the picture's height: the pause pan
 // the L and R boxes of the map stayed at the side while their texts moved.
 // `scene`: over a 3D scene. The loading and legal screens are not, so never a panel on the right: their textured pieces
 // (letters, the logo) are narrowed in the first frame too, told by nothing of the last one (issue 36).
+// `spread`: 1 for what is drawn as the pause family's though no panel is up, the subtitles over a film: with kSpread
+// their letters came out 0.89 of their width.
 inline PieceShape menu_piece_shape(float left, float right, float top, float bottom, float width, float narrow,
-                                   bool textured, const MenuPieces& seen, float wider = 1, bool scene = true) {
+                                   bool textured, const MenuPieces& seen, float wider = 1, bool scene = true,
+                                   float spread = kSpread) {
     if (left <= 0.6f && right >= width - 0.6f) return {};
     const float middle = width / 2;
     const bool covers = std::min(right, width) - std::max(left, 0.0f) >= 0.9f * width;
@@ -163,15 +184,16 @@ inline PieceShape menu_piece_shape(float left, float right, float top, float bot
         // for a frame: a panel on the right, told by its own pieces (drawn first) as the frame goes, is narrowed towards
         // that side, anything else towards the middle; backgrounds stay.
         if (wider >= 1 || covers) return {};
-        const bool panel = seen.on_the_right_so_far(width);
-        if (panel) return {narrow * wider * kPanelSize, width, kPanelSize};
-        return {narrow * wider * kSpread, middle};
+        if (const float size = seen.panel_so_far(width)) return {narrow * wider * size, width, size};
+        return {narrow * wider * spread, middle};
     }
     // A panel on the right is narrowed whole, towards that side: its texts stay centred in it (towards the middle of the
-    // picture they moved left while the panel still reached the side).
-    if (seen.known() && seen.on_the_right(width)) return covers ? PieceShape{} : PieceShape{narrow * wider * kPanelSize, width, kPanelSize};
+    // picture they moved left while the panel still reached the side). What lies left of any panel is not its own.
+    if (const float size = seen.known() ? seen.panel(width) : 0) {
+        return covers || right < width / 5 ? PieceShape{} : PieceShape{narrow * wider * size, width, size};
+    }
     // The rest is narrowed by kSpread more.
-    const float to = narrow * wider * kSpread;
+    const float to = narrow * wider * spread;
     const auto narrowed = [&](float x) { return middle + (x - middle) * to; };
     if (textured) {
         if (covers) return {};
@@ -198,6 +220,22 @@ inline PieceShape menu_piece_shape(float left, float right, float top, float bot
         return {narrowed(right) / right, 0};
     }
     return {to, middle};
+}
+
+// The race editor's small texts, its box's two lines and its help, are drawn as the pause family's, though the box, the
+// help's panel and their titles are spread as the other menus: with kSpread too they came out 0.89 of their width. The
+// game starts them as far from the picture's left side on 720 pixels as on 640 (54), ends the box's second column as
+// far from the right side (51), and centres the song's title: each goes where a 4:3 picture in the middle has it.
+// The titles, the only text above 0.16 of the height, stay as the other menus' (`narrow` with `wider` in it already). A
+// checkpoint's own letter, 35 of 480 tall (the titles' 26 at most), stands over it in the city and stays there.
+inline PieceShape editor_text_shape(float left, float right, float top, float bottom, float width, float height,
+                                    float narrow) {
+    const float middle = width / 2, side = width * kSpread / 2;
+    if (bottom - top > 0.06f * height) return {narrow, (left + right) / 2};
+    if (top < 0.16f * height) return {narrow * kSpread, middle};
+    const bool second = bottom <= 0.25f * height && left >= width * 2 / 3;  // the box's second column
+    const float from = top >= 0.72f * height ? middle : second ? width - side : side;
+    return {narrow, (middle - from * narrow) / (1 - narrow)};
 }
 
 // The squares behind LOADING stand in steps, 9, 10 and 11 to a row: the game leaves the box black in its upper left corner,

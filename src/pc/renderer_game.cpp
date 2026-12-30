@@ -43,6 +43,7 @@ unsigned g_frame = 0, g_radar_frame[2]{~0u / 2, ~0u / 2};
 bool radar_shown(size_t i) { return g_frame - g_radar_frame[i] <= 1; }
 unsigned g_replay_list_frame = ~0u / 2;  // the last frame with a replay's list of buttons
 unsigned g_race_clock_frame = ~0u / 2;  // the last frame with a race's clock
+unsigned g_film_shown_frame = ~0u / 2;  // the last frame a film was drawn in, enlarged or not
 MenuPieces g_menu_pieces;  // what the menus drawn over the scene showed last (menu_shape.h)
 // The buffer drawn into last, and whether the map's background is in it: see `intro` in aspect_narrowing.
 uint32_t g_flat_surface = 0;
@@ -199,8 +200,14 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     const bool replay = replay_playing();
     if (replay && over_shown_scene && texture != 0 && top >= 0.835f * height && right < width / 2) g_replay_list_frame = g_frame;
     const bool replay_list = replay && g_frame - g_replay_list_frame <= 1;
-    const bool letter = !hud_enabled() && !replay_list && hud_song_title_shown() && (radar_up || !on_map && input_in_world()) && texture != 0 &&
-                        top >= 0.72f * height && bottom <= 0.835f * height && bottom - top <= 0.055f * height &&
+    // In split screen the title is the upper player's, over the radar and the dials of that half (its letters end at 186
+    // and 205 of 480). Taken for a race's other piece, the letters of a long line came out wide on both sides.
+    const int title_half = radar_shown(0) ? 0 : 1;
+    const float title_top = (title_half ? 0.72f : 0.335f) * height, title_bottom = (title_half ? 0.835f : 0.44f) * height;
+    // A race's first title comes 5 s before the picture (black until then) and stays up for 7.5 s in all.
+    const bool title_up = hud_song_title_shown(title_half ? 6000 : 12000);
+    const bool letter = !hud_enabled() && !replay_list && title_up && (radar_up || !on_map && input_in_world()) && texture != 0 &&
+                        top >= title_top && bottom <= title_bottom && bottom - top <= 0.055f * height &&
                         right - left < width / 4;
     // The longest lines start over the radar's ring, where letters and the ring's icons share the place ("di B...ig
     // Tymers", "d...i Baby"): what tells them apart is the font's pages, which the radar never uses. A letter on a page
@@ -242,6 +249,11 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
         }))
         g_dials_surface = surface.color_address;
     const bool song_title = letter && !radar && !dial;
+    // The replay's list of buttons: all of it towards the left as the radar is, not towards the middle and narrower still as
+    // a menu's text (issue 76). Not a song's title come up over it, whose lines lie between the list's (their letters end
+    // at 374 and 390 of 480, brackets 4 lower; the list's at 382, 401 and further down).
+    const bool title_line = hud_song_title_shown() && (bottom < 0.79f * height || (bottom > 0.808f * height && bottom < 0.825f * height));
+    const bool list = replay_list && over_shown_scene && texture != 0 && top >= 0.72f * height && !title_line;
     if (song_title) g_title_pages[texture] = now;
     // The rows from the letters outside the dials, once their boxes are known: in the first frame the speedometer's
     // figures pass for the title's and made a row 3 lines too high, which took the artist's letters.
@@ -264,18 +276,18 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
         for (const TitleRow& r : g_title_rows)
             if (now - r.seen < 200) half = std::max(half, width / 2 - r.left);
         float room = width / 2;  // from the middle to the nearest of the radar and the speedometer, as shown
-        if (now - g_radar_seen[1] < 1000) room = std::min(room, width / 2 - g_radar_box[1].right * hud_narrow);
+        if (now - g_radar_seen[title_half] < 1000) room = std::min(room, width / 2 - g_radar_box[title_half].right * hud_narrow);
         for (const HudBox& box : dials)
-            if (box.left > width / 2 && box.top < 0.835f * height && box.bottom > 0.72f * height)
+            if (box.left > width / 2 && box.top < title_bottom && box.bottom > title_top)
                 room = std::min(room, width - (width - box.left) * hud_narrow - width / 2);
         room -= 0.01f * width;  // a small gap
         fit = kTitleSize;
         if (half * wider * fit > room && room > 0) fit = std::max(0.75f, room / (half * wider));
     }
-    if (over_shown_scene && (narrow < 0.99f && (radar || dial) || fit < 1)) {
-        n.anchor = radar ? 0 : dial ? width : width / 2;
+    if (over_shown_scene && (narrow < 0.99f && (radar || dial || list) || fit < 1)) {
+        n.anchor = radar || list ? 0 : dial ? width : width / 2;
         n.factor = song_title ? fit * wider : narrow;
-        if (fit < 1) n.factor_y = fit, n.anchor_y = 0.78f * height;  // the title's middle (y 355 to 395)
+        if (fit < 1) n.factor_y = fit, n.anchor_y = (title_half ? 0.78f : 0.39f) * height;  // the title's middle (y 355 to 395)
     }
     // The race's other pieces (the times, the lap and the place, the arrow, the side arcs) keep their shape too, towards
     // their side as the radar and the dials (asked 8 Dec 2026; with mc3port's HUD too, 25 Dec). By one mapping of the
@@ -287,8 +299,11 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     // Nor the map's lower lines, opened while driving (its legend's last line, Back and OK: issue 36).
     // Nor a replay's list of buttons, which lies across that height: its lines, and the tall and low letters of a word,
     // took different shapes.
+    // Nor what a panel on the right has down there: the Controller menu's last rows went to the sides one letter at a
+    // time (issue 75). A menu just closed tells nothing: after Restart Race the prompt is the next thing drawn.
+    const bool panel_up = g_presents_since_menu <= 2 && g_menu_pieces.panel(width) > 0;
     const bool intro = !hud_enabled() && !radar_up && dials.empty() && scene_now && input_in_world() && !input_in_garage() &&
-                       !on_map && !replay && top >= 0.8f * height;
+                       !on_map && !replay && !panel_up && texture != 0 && top >= 0.8f * height;
     // Only what is drawn after this frame's dials: a floating prompt taken too crossed the zones letter by letter and
     // came out part narrow, part wide.
     const bool in_hud = dials.empty() || surface.color_address == g_dials_surface;
@@ -304,7 +319,9 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     const bool split = dials.empty() || radar_shown(0) || std::any_of(dials.begin(), dials.end(), [&](const HudBox& box) {
                            return box.bottom < height / 2;
                        });
-    const bool message = texture != 0 && top <= 0.495f * height && bottom - top <= 0.08f * height &&
+    // Up to 0.15 of the height, not a letter's own 0.06: some grow as they fade ("Follow Vanessa!"), and the capitals at
+    // its ends, the first to pass 0.08, went to the sides without the rest (issue 77).
+    const bool message = texture != 0 && top <= 0.495f * height && bottom - top <= (split ? 0.08f : 0.15f) * height &&
                          (split ? bottom >= 0.51f * height : top >= (race_clock ? 0.2f : 0.15f) * height);
     if (over_shown_scene && narrow < 0.99f && (radar_up || !dials.empty() || intro) && in_hud &&
         n.factor == 1 && !message &&
@@ -387,9 +404,15 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
         } else if (on_map) {
             shape = map_piece_shape(g_map_texts, menu->screen_left, menu->screen_right, menu->screen_top,
                                     menu->screen_bottom, width, height, menu_narrow, texture != 0, wider);
+        } else if (texture && scene_now && !input_in_world() && !input_in_garage() && !g_menu_pieces.panel(width) && !covers) {
+            // Flat text over a scene that is neither the garage nor the city: the race editor's. The main menus, the
+            // network's and the credits' are written on buildings (seen on 30 Dec 2026: no flat letter in any of them).
+            shape = editor_text_shape(menu->screen_left, menu->screen_right, menu->screen_top, menu->screen_bottom, width,
+                                      height, menu_narrow * wider);
         } else if (!garage) {
             shape = menu_piece_shape(menu->screen_left, menu->screen_right, menu->screen_top, menu->screen_bottom,
-                                     width, menu_narrow, texture != 0, g_menu_pieces, wider, scene_now);
+                                     width, menu_narrow, texture != 0, g_menu_pieces, wider, scene_now,
+                                     texture && g_frame == g_film_shown_frame ? 1 : kSpread);
         }
         if (shape.factor != 1) n.factor = shape.factor, n.anchor = shape.anchor;
         // The only pattern narrowed: the squares behind LOADING (menu_piece_shape), 20.2 by 18.
@@ -463,13 +486,15 @@ bool film_texture(const TextureStage& stage) {
            stage.descriptor.rect == (640u << 16 | 480u);
 }
 
-unsigned g_film_frame = ~0u - 1;  // the last frame a film was enlarged in
+unsigned g_film_frame = ~0u - 1;  // the last frame a film was enlarged in (setting film_fill)
 RendererNarrowing g_film;           // and how
 
 RendererNarrowing film_narrowing(const DrawState& state) {
     RendererNarrowing n;
     static const bool fill = setting_at_start("film_fill") != 0 && setting_at_start("widescreen") != 0;
-    if (!fill || !film_texture(state.textures[0])) return n;
+    if (!film_texture(state.textures[0])) return n;
+    g_film_shown_frame = g_frame;
+    if (!fill) return n;
     const ShownPicture picture = renderer_shown_picture();
     if (!picture.width || !picture.height) return n;
     const float zoom = picture.surface_width / 640.0f;

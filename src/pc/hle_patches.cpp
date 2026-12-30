@@ -20,6 +20,7 @@
 #include "pc/frame_step.h"
 #include "pc/game_pause.h"
 #include "pc/input_hle.h"
+#include "pc/lock_outer.h"
 #include "pc/log.h"
 #include "pc/nv2a.h"
 #include "pc/renderer_d3d11.h"
@@ -494,6 +495,41 @@ __declspec(naked) void wma_turn_check() {
         mov g_wma_empty_turns, 0
     back:
         push 00425A2Ah
+        ret
+    }
+}
+
+// XACT plays a custom playlist's next song from a thread of the list's own (0x410B07): under the list's lock (+7Ch) it opens
+// the file (+1Ch) and starts the sound, which takes XACT's lock (0x410FBC). The game's thread, inside XACT's lock, takes the
+// list's when it stops a song of the list (0x4106EC): each waited for the other and the game stopped for good as a song
+// ended (issue 74). In place of "call 0x40EDB3" (start the sound) at 0x410B8A, after the file is open: XACT's lock held while
+// a slow drive opened it stopped the picture.
+struct GameLock {  // a critical section of the game's, through the kernel functions it imports
+    uint32_t section;
+    template <class Result>
+    Result call(uint32_t import) const {
+        return (*reinterpret_cast<Result(__stdcall* const*)(uint32_t)>(import))(section);
+    }
+    void lock() const { call<void>(0x447738); }
+    void unlock() const { call<void>(0x447734); }
+    bool try_lock() const { return call<uint8_t>(0x447838) != 0; }
+};
+int32_t __stdcall start_playlist_song(uint8_t* list, uint32_t bank, const void* cue, void** started) {
+    const GameLock lists{address_of(list + 0x7C)}, xact{0x410FBC};
+    uint32_t& state = *reinterpret_cast<uint32_t*>(list + 0x5C);  // 2 a song plays, 3 it stopped, 4 the list is going
+    const uint32_t& file = *reinterpret_cast<const uint32_t*>(list + 0x1C);  // closed when another song is asked for
+    if (!lock_outer(lists, xact, [&] { return state != 4 && file != 0xFFFFFFFF; })) return 0;
+    if (state == 3) state = 2;  // the last song's stop, which came in between
+    using Function = int32_t(__stdcall*)(uint32_t, const void*, void**);
+    const int32_t result = reinterpret_cast<Function>(0x40EDB3)(bank, cue, started);
+    xact.unlock();
+    return result;
+}
+__declspec(naked) void start_playlist_song_hook() {
+    __asm {
+        push esi  // before the call's own three
+        call start_playlist_song
+        push 00410B8Fh
         ret
     }
 }
@@ -1626,6 +1662,8 @@ const JumpPatch kJumpPatches[] = {
      reinterpret_cast<const void*>(&speedometer_hook)},
     {"rev counter, for the HUD", 0x000D3C34, {0x8B, 0x8B, 0x3C, 0x04, 0x00, 0x00},
      reinterpret_cast<const void*>(&rev_counter_hook)},
+    {"playlist thread, the next song's start", 0x00410B8A, {0xE8, 0x24, 0xE2, 0xFF, 0xFF},
+     reinterpret_cast<const void*>(&start_playlist_song_hook)},
     {"XACT CreateSoundSource", 0x0040750E, {0x56, 0x57, 0xE8, 0x6B, 0xE5, 0xFF, 0xFF},
      reinterpret_cast<const void*>(&create_sound_source)},
     {"XACT RegisterWaveBank", 0x00407590, {0x56, 0x57, 0xE8, 0xE9, 0xE4, 0xFF, 0xFF},
