@@ -10,12 +10,11 @@
   imitated here, the first change was enough. The game's own music never did it.
 - **mc3port starts from a folder with any letters in its name.** A Windows user name or a folder with letters the PC's
   language does not have (Cyrillic or Japanese on an English Windows, or the Polish ł) closed it at the first start
-  without a word, and again each time a setting was saved. On Windows 10 before version 1903 it now starts and saves its
-  settings too, but mods in such a folder can still close it.
+  without a word, and again each time a setting was saved. Needs Windows 10 version 1903 or later.
 - **Settings and playlists are kept when the disk fills up while they are written**: a file cut short could take the place
   of the good one.
 - **Play no longer hangs for 21 seconds on a network that does not answer**, where the launcher was still waiting for its
-  update check: 8 at most now.
+  update check: about 8 now.
 
 ## 0.4.6 (2026-12-29)
 
