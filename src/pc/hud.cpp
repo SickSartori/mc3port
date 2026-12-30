@@ -633,21 +633,35 @@ void dial(ImDrawList* list, const HudFonts& fonts, ImVec2 c, float radius, float
 std::mutex g_song_mutex;
 std::string g_song_text;
 ULONGLONG g_song_at = 0;
+// A split screen race sets its first title as "Player 1 press START" comes up, which stays for as long as the players
+// take. The game keeps the title for the race (seen 17 s later), so it waits here too, for the race's dials.
+bool g_song_waits = false;
+constexpr ULONGLONG kSongShown = 6000;
+
+// How long the title has been up, with g_song_mutex held; kSongShown while it waits.
+ULONGLONG song_title_age() {
+    if (g_song_waits) {
+        if (g_boxes.load() == &g_no_boxes) return kSongShown;
+        g_song_waits = false;
+        g_song_at = GetTickCount64();
+    }
+    return GetTickCount64() - g_song_at;
+}
 
 // The title in a dark band low between the radar and the dials: the song in white (without its quotes), the rest
 // (the artist's line) smaller in the HUD's colour. With no dials too (the camera before a race). Only with mc3port's
 // HUD: with the game's the game writes it (hle_patches.cpp).
 void draw_song_title(ImDrawList* list, const HudFonts& fonts, const ShownPicture& pic, ImU32 accent) {
-    constexpr ULONGLONG kShown = 6000, kFade = 400;  // kShown as in hud_song_title_shown
+    constexpr ULONGLONG kFade = 400;
     std::string text;
     ULONGLONG age;
     {
         std::lock_guard<std::mutex> lock(g_song_mutex);
-        age = GetTickCount64() - g_song_at;
-        if (g_song_text.empty() || age >= kShown) return;
+        age = song_title_age();
+        if (g_song_text.empty() || age >= kSongShown) return;
         text = g_song_text;
     }
-    const float fade = std::min({1.0f, age / static_cast<float>(kFade), (kShown - age) / static_cast<float>(kFade)});
+    const float fade = std::min({1.0f, age / static_cast<float>(kFade), (kSongShown - age) / static_cast<float>(kFade)});
     const size_t line_end = text.find('\n');
     std::string song = text.substr(0, line_end);
     if (song.size() > 2 && song.front() == '"' && song.back() == '"') song = song.substr(1, song.size() - 2);
@@ -678,12 +692,14 @@ void hud_song_title(const char* text) {
     std::lock_guard<std::mutex> lock(g_song_mutex);
     g_song_text = text ? text : "";
     g_song_at = GetTickCount64();
+    // Both players' dials are drawn once, just before those screens; a race of one player's comes long after a split one.
+    g_song_waits = g_boxes.load() == &g_no_boxes && g_frames - g_gauges[1].drawn <= 60;
     log_line("hud: song title \"%s\"", g_song_text.c_str());
 }
 
-bool hud_song_title_shown(unsigned milliseconds) {
+bool hud_song_title_shown() {
     std::lock_guard<std::mutex> lock(g_song_mutex);
-    return !g_song_text.empty() && GetTickCount64() - g_song_at < milliseconds;
+    return !g_song_text.empty() && song_title_age() < kSongShown;
 }
 
 // The special ability's arc round the radar, in degrees clockwise from up, and its mark; the nitrous's on the

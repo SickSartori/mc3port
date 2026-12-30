@@ -78,5 +78,20 @@ int main() {
                              {false, true, 0x41, 636, 366, 24, 26, 0.016f, 0.648f, 0.328f, 0.992f, 0.50f, true},
                              {false, true, 0x41, 640, 371, 15, 14, 0.500f, 0.852f, 0.664f, 1, 1, true},
                              {false, true, 0x51, 573, 372, 76, 76, 0, 0, 0.844f, 0.844f, 0.90f, true}}));
+
+    // Its first song's title waits through "Player 1 press START" for the race; with one player it shows at once.
+    for (int i = 0; i < 40; ++i) hud_frame_shown();
+    hud_speed(1, 0, 175);
+    hud_song_title("a song");
+    CHECK(!hud_song_title_shown());
+    for (int i = 0; i < 1000; ++i) hud_frame_shown();
+    CHECK(!hud_song_title_shown());
+    hud_speed(0, 0, 175);
+    frame_as_expected(drive);
+    frame_as_expected(drive);
+    CHECK(hud_song_title_shown());
+    for (int i = 0; i < 1000; ++i) hud_frame_shown();
+    hud_song_title("another");
+    CHECK(hud_song_title_shown());
     return test_result();
 }

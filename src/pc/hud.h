@@ -64,6 +64,6 @@ void hud_revs(uint32_t player, float rpm, float most);
 // The game set the song's title it shows on a song change (its text, UTF-8): mc3port's HUD draws it in its own style.
 void hud_song_title(const char* text);
 // A title is on screen now: hud_draw is needed with the game's HUDs too.
-bool hud_song_title_shown(unsigned milliseconds = 6000);
+bool hud_song_title_shown();
 
 }  // namespace xport::pc

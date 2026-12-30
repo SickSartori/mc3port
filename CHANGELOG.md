@@ -24,6 +24,8 @@
   left and right came out wider than those in the middle.
 - **The game's own dials no longer flash with mc3port's HUD** as a race or a drive begins: for one frame they were there
   in place of mc3port's, with the nitrous and the special ability's gauges.
+- **In split screen the song's title waits for the race** with mc3port's HUD, as the game's own does: it was shown over
+  "Player 1 press START", and by the time both players had pressed it was gone, or nearly.
 - **mc3port starts from a folder with any letters in its name.** A Windows user name or a folder with letters the PC's
   language does not have (Cyrillic or Japanese on an English Windows, or the Polish ł) closed it at the first start
   without a word, and again each time a setting was saved. Needs Windows 10 version 1903 or later.
