@@ -158,5 +158,6 @@ if(WIN32)
         target_link_libraries(test_game_disc PRIVATE bcrypt comdlg32 shell32 user32)
         add_test(NAME disc_real COMMAND test_game_disc real)
         set_tests_properties(disc_real PROPERTIES SKIP_RETURN_CODE 77)
+        set_tests_properties(test_game_disc disc_real PROPERTIES RESOURCE_LOCK test_disc_folder)  # they share a folder
     endif()
 endif()
