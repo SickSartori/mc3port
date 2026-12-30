@@ -22,6 +22,8 @@
   A checkpoint's letter stays over its point there, where it slid towards the middle of the screen.
 - **A long song title in split screen keeps the shape of its letters** in widescreen with the game's HUD: the ones on its
   left and right came out wider than those in the middle.
+- **The game's own dials no longer flash with mc3port's HUD** as a race or a drive begins: for one frame they were there
+  in place of mc3port's, with the nitrous and the special ability's gauges.
 - **mc3port starts from a folder with any letters in its name.** A Windows user name or a folder with letters the PC's
   language does not have (Cyrillic or Japanese on an English Windows, or the Polish ł) closed it at the first start
   without a word, and again each time a setting was saved. Needs Windows 10 version 1903 or later.
