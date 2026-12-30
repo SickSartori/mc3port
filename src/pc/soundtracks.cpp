@@ -355,8 +355,8 @@ std::string save_music(const std::filesystem::path& music, const std::vector<Mus
     {
         std::ofstream out(building / L"ST.DB", std::ios::binary);
         out.write(reinterpret_cast<const char*>(database.data()), static_cast<std::streamsize>(database.size()));
+        out.close();
         if (!out) {
-            out.close();
             std::filesystem::remove_all(building, error);
             return "cannot write ST.DB";
         }

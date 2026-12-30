@@ -18,7 +18,9 @@ bool same(float a, float b) { return std::fabs(a - b) < 0.001f; }
 
 int main() {
     TemporaryFolder folder("mc3port-test-settings");
-    const std::filesystem::path file = folder.path / "mc3port.ini";
+    // In a folder no code page has all the letters of, as a player's name can be: its path as plain text throws.
+    const std::filesystem::path file = folder.path / L"Игры ゲーム" / "mc3port.ini", temporary = file.parent_path() / "mc3port.ini.tmp";
+    std::filesystem::create_directories(file.parent_path());
 
     // No file: the defaults, and a file holding them.
     settings_load(file);
@@ -49,7 +51,7 @@ int main() {
     CHECK(saved.find("# a comment") != std::string::npos);
     CHECK(saved.find("#sharpen = 0.9") != std::string::npos);
     CHECK(saved.find("  sharpen=0.25") == std::string::npos);
-    CHECK(!std::filesystem::exists(file.string() + ".tmp"));
+    CHECK(!std::filesystem::exists(temporary));
     settings_load(file);
     CHECK(same(setting("sharpen"), 0.75f));
     CHECK(same(setting("frame_rate"), 30));
@@ -79,6 +81,19 @@ int main() {
     write_file(file, original("anisotropy"));
     settings_load(file);
     CHECK(same(setting("headlights"), 120));
+
+    // A disk that fills up while the file's last part is written (a lock on that part stands for it): the player's file
+    // stays as it was, not replaced by one cut short.
+    std::string long_file = "settings_revision = 1\nheadlights = 120\nsharpen = 0.5\n";
+    while (long_file.size() < 7000) long_file += "# one of many lines\n";
+    write_file(file, long_file);
+    settings_load(file);
+    const HANDLE full = CreateFileW(temporary.c_str(), GENERIC_READ | GENERIC_WRITE,
+                                    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, CREATE_ALWAYS, 0, nullptr);
+    CHECK(LockFile(full, 5000, 0, 0x7FFFFFFF, 0));
+    setting_save("sharpen", 0.25f);
+    CloseHandle(full);
+    CHECK(read_file(file) == long_file);
 
     return test_result();
 }
