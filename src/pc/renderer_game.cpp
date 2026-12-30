@@ -200,8 +200,14 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     const bool replay = replay_playing();
     if (replay && over_shown_scene && texture != 0 && top >= 0.835f * height && right < width / 2) g_replay_list_frame = g_frame;
     const bool replay_list = replay && g_frame - g_replay_list_frame <= 1;
-    const bool letter = !hud_enabled() && !replay_list && hud_song_title_shown() && (radar_up || !on_map && input_in_world()) && texture != 0 &&
-                        top >= 0.72f * height && bottom <= 0.835f * height && bottom - top <= 0.055f * height &&
+    // In split screen the title is the upper player's, over the radar and the dials of that half (its letters end at 186
+    // and 205 of 480). Taken for a race's other piece, the letters of a long line came out wide on both sides.
+    const int title_half = radar_shown(0) ? 0 : 1;
+    const float title_top = (title_half ? 0.72f : 0.335f) * height, title_bottom = (title_half ? 0.835f : 0.44f) * height;
+    // A race's first title comes 5 s before the picture (black until then) and stays up for 7.5 s in all.
+    const bool title_up = hud_song_title_shown(title_half ? 6000 : 12000);
+    const bool letter = !hud_enabled() && !replay_list && title_up && (radar_up || !on_map && input_in_world()) && texture != 0 &&
+                        top >= title_top && bottom <= title_bottom && bottom - top <= 0.055f * height &&
                         right - left < width / 4;
     // The longest lines start over the radar's ring, where letters and the ring's icons share the place ("di B...ig
     // Tymers", "d...i Baby"): what tells them apart is the font's pages, which the radar never uses. A letter on a page
@@ -270,9 +276,9 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
         for (const TitleRow& r : g_title_rows)
             if (now - r.seen < 200) half = std::max(half, width / 2 - r.left);
         float room = width / 2;  // from the middle to the nearest of the radar and the speedometer, as shown
-        if (now - g_radar_seen[1] < 1000) room = std::min(room, width / 2 - g_radar_box[1].right * hud_narrow);
+        if (now - g_radar_seen[title_half] < 1000) room = std::min(room, width / 2 - g_radar_box[title_half].right * hud_narrow);
         for (const HudBox& box : dials)
-            if (box.left > width / 2 && box.top < 0.835f * height && box.bottom > 0.72f * height)
+            if (box.left > width / 2 && box.top < title_bottom && box.bottom > title_top)
                 room = std::min(room, width - (width - box.left) * hud_narrow - width / 2);
         room -= 0.01f * width;  // a small gap
         fit = kTitleSize;
@@ -281,7 +287,7 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     if (over_shown_scene && (narrow < 0.99f && (radar || dial || list) || fit < 1)) {
         n.anchor = radar || list ? 0 : dial ? width : width / 2;
         n.factor = song_title ? fit * wider : narrow;
-        if (fit < 1) n.factor_y = fit, n.anchor_y = 0.78f * height;  // the title's middle (y 355 to 395)
+        if (fit < 1) n.factor_y = fit, n.anchor_y = (title_half ? 0.78f : 0.39f) * height;  // the title's middle (y 355 to 395)
     }
     // The race's other pieces (the times, the lap and the place, the arrow, the side arcs) keep their shape too, towards
     // their side as the radar and the dials (asked 8 Dec 2026; with mc3port's HUD too, 25 Dec). By one mapping of the

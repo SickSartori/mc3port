@@ -665,9 +665,9 @@ void hud_song_title(const char* text) {
     log_line("hud: song title \"%s\"", g_song_text.c_str());
 }
 
-bool hud_song_title_shown() {
+bool hud_song_title_shown(unsigned milliseconds) {
     std::lock_guard<std::mutex> lock(g_song_mutex);
-    return !g_song_text.empty() && GetTickCount64() - g_song_at < 6000;
+    return !g_song_text.empty() && GetTickCount64() - g_song_at < milliseconds;
 }
 
 // The special ability's arc round the radar, in degrees clockwise from up, and its mark; the nitrous's on the

@@ -20,6 +20,8 @@
 - **The subtitles over the game's films and the race editor's texts are no longer squished** in widescreen: they were a
   tenth narrower than the Xbox draws them, as the replay's list was. In the editor that is the box at the top and its help.
   A checkpoint's letter stays over its point there, where it slid towards the middle of the screen.
+- **A long song title in split screen keeps the shape of its letters** in widescreen with the game's HUD: the ones on its
+  left and right came out wider than those in the middle.
 - **mc3port starts from a folder with any letters in its name.** A Windows user name or a folder with letters the PC's
   language does not have (Cyrillic or Japanese on an English Windows, or the Polish ł) closed it at the first start
   without a word, and again each time a setting was saved. Needs Windows 10 version 1903 or later.
