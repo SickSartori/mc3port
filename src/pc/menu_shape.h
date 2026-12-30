@@ -25,6 +25,13 @@ constexpr int kPatternAlike = 24;  // seen: 128 and 60 squares of the map's and 
 // pause family, their letters come out as wide as in 4:3.
 constexpr float kSpread = 640.0f / 720.0f;
 
+// The pause menu's family (the panel on the right) a little larger on a wide screen, as the menus on the buildings come
+// nearer (asked 8 Dec 2026): across and down alike, its right side and its middle kept.
+constexpr float kPanelSize = 1.15f;
+constexpr float kPanelMiddle = 0.41f;  // of the picture's height: the pause panel's middle (from about 0.16 to 0.66)
+// How far down a panel's foot may come so: the window shows the picture to 470 of 480.
+constexpr float kPanelFoot = 0.97f;
+
 // What the last frame's untextured pieces tell of the next one's: how many are of a size (the menus' checkered
 // backgrounds are hundreds of squares alike, their drawn icons and boxes a few of a size), and where drawn lines leave
 // the picture by a side (the map's lower left curve).
@@ -40,6 +47,11 @@ public:
         drawn_ = true;
         place(left, right, width);
         const float wide = right - left, tall = bottom - top;
+        // The panel's own pieces, its header, its body and its foot: from 179 to 300 of 720, to 938 and further. Not those
+        // of the circle that closes on a scene, which run over the top or the foot of the picture.
+        const float height = width * 2 / 3;  // the picture is 720 by 480
+        if (left >= width / 5 && left <= width / 2 && right >= 1.2f * width && top >= 0 && bottom <= height)
+            now_.panel_foot = std::max(now_.panel_foot, bottom / height);
         Alike& same = now_.sizes[key(quarters(wide), quarters(tall))];
         ++same.count, same.left = std::min(same.left, left);
         // A small piece across a side; not a square of a pattern, which lies anywhere.
@@ -69,9 +81,14 @@ public:
     // off the right side. Of 720, the pause menu's reaches left to 266 (its checkered header scrolls), its wider
     // confirmation box to 179, a tournament's standings start about 218 (issue 45); the map, the garage and the loading
     // screens start left of 100.
-    bool on_the_right(float width) const { return last_.off_right && last_.leftmost >= width / 5; }
+    bool on_the_right(float width) const { return last_.on_the_right(width); }
+    // Or with the panel's own pieces seen, whatever else lies on the left: one piece there and the whole menu was
+    // narrowed as those that are not a panel (issue 73).
+    // How much larger that panel is made, 0 without one: less for one so tall that its foot would leave the screen (the
+    // Controller menu's, down to 443 of 480).
+    float panel(float width) const { return last_.panel(width); }
     // The same, of what this frame has drawn so far: a menu's first frame has no last one to tell by.
-    bool on_the_right_so_far(float width) const { return now_.off_right && now_.leftmost >= width / 5; }
+    float panel_so_far(float width) const { return now_.panel(width); }
     // How many of the last frame's were this size, a quarter of a pixel either way: the squares of a pattern differ by
     // no more, and the pause menu's drawn curve has pieces half a pixel off its header's squares.
     // Of the frame before too, the larger: the garage now and then draws a frame without its grey squares, and the
@@ -112,6 +129,12 @@ private:
         Band bands[2];
         float leftmost = 1e9f;
         bool off_right = false;
+        float panel_foot = 0;  // how far down its own pieces reach, of the picture's height; 0: none seen
+        bool on_the_right(float width) const { return off_right && leftmost >= width / 5; }
+        float panel(float width) const {
+            if (panel_foot <= kPanelMiddle) return panel_foot > 0 || on_the_right(width) ? kPanelSize : 0;
+            return std::clamp((kPanelFoot - kPanelMiddle) / (panel_foot - kPanelMiddle), 1.0f, kPanelSize);
+        }
     };
     // Of what shows on the picture without covering it (a cover tells nothing of where the menu is).
     void place(float left, float right, float width) {
@@ -134,11 +157,6 @@ struct PieceShape {
     float factor = 1, anchor = 0;
     float grow = 1;  // also made this much taller, about kPanelMiddle (the panel on the right)
 };
-
-// The pause menu's family (the panel on the right) a little larger on a wide screen, as the menus on the buildings come
-// nearer (asked 8 Dec 2026): across and down alike, its right side and its middle kept.
-constexpr float kPanelSize = 1.15f;
-constexpr float kPanelMiddle = 0.41f;  // of the picture's height: the pause panel's middle (from about 0.16 to 0.66)
 
 // How a piece of a picture `width` wide is narrowed by `narrow` towards the middle. Every piece is narrowed alike, so
 // the lines, curves and boxes drawn from several pieces stay joined (narrowing some and not their neighbours tore the
@@ -163,13 +181,14 @@ inline PieceShape menu_piece_shape(float left, float right, float top, float bot
         // for a frame: a panel on the right, told by its own pieces (drawn first) as the frame goes, is narrowed towards
         // that side, anything else towards the middle; backgrounds stay.
         if (wider >= 1 || covers) return {};
-        const bool panel = seen.on_the_right_so_far(width);
-        if (panel) return {narrow * wider * kPanelSize, width, kPanelSize};
+        if (const float size = seen.panel_so_far(width)) return {narrow * wider * size, width, size};
         return {narrow * wider * kSpread, middle};
     }
     // A panel on the right is narrowed whole, towards that side: its texts stay centred in it (towards the middle of the
-    // picture they moved left while the panel still reached the side).
-    if (seen.known() && seen.on_the_right(width)) return covers ? PieceShape{} : PieceShape{narrow * wider * kPanelSize, width, kPanelSize};
+    // picture they moved left while the panel still reached the side). What lies left of any panel is not its own.
+    if (const float size = seen.known() ? seen.panel(width) : 0) {
+        return covers || right < width / 5 ? PieceShape{} : PieceShape{narrow * wider * size, width, size};
+    }
     // The rest is narrowed by kSpread more.
     const float to = narrow * wider * kSpread;
     const auto narrowed = [&](float x) { return middle + (x - middle) * to; };

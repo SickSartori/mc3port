@@ -8,6 +8,15 @@
   with two of its threads each waiting for the other, when a playlist's next song was started just as the last one was
   being stopped. On a fast drive it came down to a few milliseconds, so most changes of song went well; with a slow one
   imitated here, the first change was enough. The game's own music never did it.
+- **The Controller menu's last rows are whole again** in widescreen with the game's HUD (issue 75): each letter low on the
+  screen went its own way, towards the sides, apart from the rest of its line. The panel's foot, which ended below the
+  screen, shows too.
+- **The replay's list of buttons keeps the shape of its letters and its place by the left side** in widescreen (issue 76),
+  as the radar and "To Skip" before a race: it was a tenth too narrow and stood where the 4:3 picture has it.
+- **The ends of "Follow Vanessa!" stay with the rest as it fades** in widescreen with the game's HUD (issue 77): the text
+  grows as it goes, and its first and last letters, the tallest, were taken for pieces of the HUD.
+- **The pause menu is known by its own panel** in widescreen, whatever else is drawn on the left of the screen: taken for
+  another kind of menu it came out squished, as in the picture of issue 73. What was on the left there is not known yet.
 - **mc3port starts from a folder with any letters in its name.** A Windows user name or a folder with letters the PC's
   language does not have (Cyrillic or Japanese on an English Windows, or the Polish ł) closed it at the first start
   without a word, and again each time a setting was saved. Needs Windows 10 version 1903 or later.
