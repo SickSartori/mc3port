@@ -129,8 +129,10 @@ NitroState g_nitro[2];  // by the game's player
 // with the car. Read from the angle, as on one dial for all, the speed was 8% low, and 36% in a car on the 250 mph one.
 struct Gauges {
     std::atomic<float> mph{0}, dial_end{175}, rpm{0}, most_rpm{7000};
+    std::atomic<int> drawn{-1000};  // the frame (g_frames) the game last drew the speedometer in
 };
 Gauges g_gauges[2];
+std::atomic<int> g_frames{0};  // the game's frames shown
 std::atomic<int> g_last_gauges{0};  // the one just written: the only one there is without split screen
 // The HUD colour the player chose in the garage: the game tints only the nitrous gauge (and the radar's ring) with it,
 // so it is read there and kept for cars without nitrous. Orange until one is seen, the game's default.
@@ -287,6 +289,12 @@ int g_presents_without = 0;  // presents since the last dial was read
 // (hud_frame_shown), so a frame cut short loses nothing.
 constexpr int kGoneAfter = 3;
 
+// The game has begun to draw its dials and none is read yet: a race's first frame, or the first after a pause. What
+// tells its pieces apart is learnt in that frame, so it showed the game's own dials for one frame.
+bool dials_starting() {
+    return g_players.empty() && g_frames - std::max(g_gauges[0].drawn.load(), g_gauges[1].drawn.load()) <= kGoneAfter;
+}
+
 }  // namespace
 
 // hud_style 0 and 1 and hud_aspect apply at once: read once a frame (hud_settings_refresh), not at every draw.
@@ -341,6 +349,7 @@ bool hud_take_quad(const HudQuad& q) {
     const float u1 = std::max({q.u[0], q.u[1], q.u[2], q.u[3]}), v1 = std::max({q.v[0], q.v[1], q.v[2], q.v[3]});
     const bool aligned = axis_aligned(q);
     Reading& r = g_reading;
+    const bool starting = hide && dials_starting();
 
     if (q.left_half) {
         const float side = std::hypot(q.x[1] - q.x[0], q.y[1] - q.y[0]);
@@ -365,10 +374,8 @@ bool hud_take_quad(const HudQuad& q) {
             }
             return false;
         }
-        if (!hide || !q.program || !aligned || !g_gauge_texture || q.texture != g_gauge_texture || width < 20 ||
-            g_players.size() != 1) {
-            return false;
-        }
+        if (!hide || !q.program || !aligned || !g_gauge_texture || q.texture != g_gauge_texture || width < 20) return false;
+        if (g_players.size() != 1) return starting;
         if (q.colour[3] < 0.6f && height > 3 * width) {
             // The track, twice a frame; after the first, two fills from its foot (seen in a drive, 28 Nov 2026): the
             // charge, growing as the car goes and falling back, then the charges stored, 45 of the track's 212 pixels
@@ -405,6 +412,8 @@ bool hud_take_quad(const HudQuad& q) {
             }
         }
         if (starts_next_frame(r, q.texture, left, top)) publish(r);
+        // The nitrous: known by its place beside the speedometer, which this frame has not drawn yet.
+        if (starting && g_gauge_texture && q.texture == g_gauge_texture && height <= 3 * width) return true;
         for (const Player& p : g_players) {
             const float size = p.speed.size();
             if (std::fabs(left - p.speed.left - kNitroLeft * size) < 0.05f * size &&
@@ -452,7 +461,12 @@ bool hud_take_quad(const HudQuad& q) {
         // Left out once a needle or a digit has shown what the texture is (from the next frame), so that no other
         // square goes missing.
         // At least 30 across; 20 in split screen, where the gear's circle is 24 (seen 2 Dec 2026).
-        if (std::fabs(width - height) < 0.12f * std::max(width, height) && width >= (g_players.size() == 2 ? 20 : 30)) {
+        // In the first frame they are told by their place in the texture: the letters beside them are as square. The faces
+        // fill its upper left corner (0.844 of it the speedometer's, 0.625 the rev counter's), the gear's circle starts at
+        // 0.016,0.648.
+        const bool first = starting && ((u0 < 0.002f && v0 < 0.002f && u1 > 0.6f && u1 < 0.9f && std::fabs(u1 - v1) < 0.01f) ||
+                                        (std::fabs(u0 - 0.016f) < 0.004f && std::fabs(v0 - 0.648f) < 0.004f));
+        if (std::fabs(width - height) < 0.12f * std::max(width, height) && width >= (g_players.size() == 2 || first ? 20 : 30)) {
             Dial face;
             face.seen = true, face.left = left, face.top = top, face.right = right, face.bottom = bottom;
             for (size_t i = 0; i < r.early_needles.size(); ++i) {
@@ -464,7 +478,7 @@ bool hud_take_quad(const HudQuad& q) {
             }
             r.faces.push_back(face);
             r.face_textures.push_back(q.texture);
-            return hide && (g_dial_textures.count(q.texture) != 0 || g_gear_textures.count(q.texture) != 0);
+            return hide && (first || g_dial_textures.count(q.texture) != 0 || g_gear_textures.count(q.texture) != 0);
         }
         return false;
     }
@@ -523,6 +537,7 @@ void hud_nitro(uint32_t player, int bottles, float left) {
 void hud_speed(uint32_t player, float mph, float dial_end) {
     Gauges& gauges = g_gauges[player & 1];
     gauges.mph = std::max(mph, 0.0f), gauges.dial_end = dial_end;
+    gauges.drawn = g_frames.load();
     g_last_gauges = player & 1;
 }
 
@@ -532,6 +547,7 @@ void hud_revs(uint32_t player, float rpm, float most) {
 }
 
 void hud_frame_shown() {
+    ++g_frames;
     if (g_special.presents_since < 1000) ++g_special.presents_since;
     for (Radar& radar : g_radars) {
         if (radar.presents_since < 1000) ++radar.presents_since;
@@ -617,21 +633,35 @@ void dial(ImDrawList* list, const HudFonts& fonts, ImVec2 c, float radius, float
 std::mutex g_song_mutex;
 std::string g_song_text;
 ULONGLONG g_song_at = 0;
+// A split screen race sets its first title as "Player 1 press START" comes up, which stays for as long as the players
+// take. The game keeps the title for the race (seen 17 s later), so it waits here too, for the race's dials.
+bool g_song_waits = false;
+constexpr ULONGLONG kSongShown = 6000;
+
+// How long the title has been up, with g_song_mutex held; kSongShown while it waits.
+ULONGLONG song_title_age() {
+    if (g_song_waits) {
+        if (g_boxes.load() == &g_no_boxes) return kSongShown;
+        g_song_waits = false;
+        g_song_at = GetTickCount64();
+    }
+    return GetTickCount64() - g_song_at;
+}
 
 // The title in a dark band low between the radar and the dials: the song in white (without its quotes), the rest
 // (the artist's line) smaller in the HUD's colour. With no dials too (the camera before a race). Only with mc3port's
 // HUD: with the game's the game writes it (hle_patches.cpp).
 void draw_song_title(ImDrawList* list, const HudFonts& fonts, const ShownPicture& pic, ImU32 accent) {
-    constexpr ULONGLONG kShown = 6000, kFade = 400;  // kShown as in hud_song_title_shown
+    constexpr ULONGLONG kFade = 400;
     std::string text;
     ULONGLONG age;
     {
         std::lock_guard<std::mutex> lock(g_song_mutex);
-        age = GetTickCount64() - g_song_at;
-        if (g_song_text.empty() || age >= kShown) return;
+        age = song_title_age();
+        if (g_song_text.empty() || age >= kSongShown) return;
         text = g_song_text;
     }
-    const float fade = std::min({1.0f, age / static_cast<float>(kFade), (kShown - age) / static_cast<float>(kFade)});
+    const float fade = std::min({1.0f, age / static_cast<float>(kFade), (kSongShown - age) / static_cast<float>(kFade)});
     const size_t line_end = text.find('\n');
     std::string song = text.substr(0, line_end);
     if (song.size() > 2 && song.front() == '"' && song.back() == '"') song = song.substr(1, song.size() - 2);
@@ -662,12 +692,14 @@ void hud_song_title(const char* text) {
     std::lock_guard<std::mutex> lock(g_song_mutex);
     g_song_text = text ? text : "";
     g_song_at = GetTickCount64();
+    // Both players' dials are drawn once, just before those screens; a race of one player's comes long after a split one.
+    g_song_waits = g_boxes.load() == &g_no_boxes && g_frames - g_gauges[1].drawn <= 60;
     log_line("hud: song title \"%s\"", g_song_text.c_str());
 }
 
-bool hud_song_title_shown(unsigned milliseconds) {
+bool hud_song_title_shown() {
     std::lock_guard<std::mutex> lock(g_song_mutex);
-    return !g_song_text.empty() && GetTickCount64() - g_song_at < milliseconds;
+    return !g_song_text.empty() && song_title_age() < kSongShown;
 }
 
 // The special ability's arc round the radar, in degrees clockwise from up, and its mark; the nitrous's on the

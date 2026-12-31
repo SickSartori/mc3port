@@ -204,9 +204,7 @@ RendererNarrowing aspect_narrowing(const SurfaceState& surface, float left, floa
     // and 205 of 480). Taken for a race's other piece, the letters of a long line came out wide on both sides.
     const int title_half = radar_shown(0) ? 0 : 1;
     const float title_top = (title_half ? 0.72f : 0.335f) * height, title_bottom = (title_half ? 0.835f : 0.44f) * height;
-    // A race's first title comes 5 s before the picture (black until then) and stays up for 7.5 s in all.
-    const bool title_up = hud_song_title_shown(title_half ? 6000 : 12000);
-    const bool letter = !hud_enabled() && !replay_list && title_up && (radar_up || !on_map && input_in_world()) && texture != 0 &&
+    const bool letter = !hud_enabled() && !replay_list && hud_song_title_shown() && (radar_up || !on_map && input_in_world()) && texture != 0 &&
                         top >= title_top && bottom <= title_bottom && bottom - top <= 0.055f * height &&
                         right - left < width / 4;
     // The longest lines start over the radar's ring, where letters and the ring's icons share the place ("di B...ig
